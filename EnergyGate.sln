@@ -1,0 +1,46 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.33209.295
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "apps", "apps", "{CAD96580-30D2-4C44-9CBC-DFAEEE28A5B8}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libs", "libs", "{AAD2B036-AC60-44C7-B6D8-417865400CE5}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EnergyGate.Apps.ConsoleClient", "src\apps\EnergyGate.Apps.Console\EnergyGate.Apps.ConsoleClient.csproj", "{B775F58F-0121-46E6-960A-E2F85D26F4EA}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EnergyGate.Domen", "src\libs\EnergyGate.Domen\EnergyGate.Domen.csproj", "{9DD3169D-46AD-4053-9DDC-F063FA31B7B4}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EnergyGate.EntityFramework", "src\libs\EnergyGate.EntityFramework\EnergyGate.EntityFramework.csproj", "{7B6C7482-2787-44FC-8989-6DA6602F4C00}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B775F58F-0121-46E6-960A-E2F85D26F4EA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B775F58F-0121-46E6-960A-E2F85D26F4EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B775F58F-0121-46E6-960A-E2F85D26F4EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B775F58F-0121-46E6-960A-E2F85D26F4EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9DD3169D-46AD-4053-9DDC-F063FA31B7B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9DD3169D-46AD-4053-9DDC-F063FA31B7B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9DD3169D-46AD-4053-9DDC-F063FA31B7B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9DD3169D-46AD-4053-9DDC-F063FA31B7B4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7B6C7482-2787-44FC-8989-6DA6602F4C00}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7B6C7482-2787-44FC-8989-6DA6602F4C00}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7B6C7482-2787-44FC-8989-6DA6602F4C00}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7B6C7482-2787-44FC-8989-6DA6602F4C00}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B775F58F-0121-46E6-960A-E2F85D26F4EA} = {CAD96580-30D2-4C44-9CBC-DFAEEE28A5B8}
+		{9DD3169D-46AD-4053-9DDC-F063FA31B7B4} = {AAD2B036-AC60-44C7-B6D8-417865400CE5}
+		{7B6C7482-2787-44FC-8989-6DA6602F4C00} = {AAD2B036-AC60-44C7-B6D8-417865400CE5}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {099563F2-5532-484D-9E4D-12B8F206CC79}
+	EndGlobalSection
+EndGlobal
