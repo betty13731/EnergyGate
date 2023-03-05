@@ -1,13 +1,19 @@
 ﻿using System.Text;
 using System.Drawing;
 using H.NotifyIcon.Core;
+using EnergyGate.EntityFramework.Abstractions;
+using Microsoft.EntityFrameworkCore;
 using EnergyGate.EntityFramework;
-using System;
+using EnergyGate.DeviceFactory.Implementation;
+using Microsoft.Extensions.Logging;
+using EnergyGate.DeviceFactory.Abstractions;
+using System.Net.NetworkInformation;
+using EnergyGate.Options;
 namespace EnergyGate.Apps.ConsoleClient;
 
 public class ConsoleService : IConsoleService
 {
-    private readonly IApplicationContext _context;
+    private readonly IServiceProvider _serviceProvider;
     private readonly Dictionary<string, string> _tables = new()
     {
         {
@@ -23,9 +29,14 @@ public class ConsoleService : IConsoleService
             "Enter with ';': ClientId (int); CurrencyId (int)"
          }
      };
-    public ConsoleService(IApplicationContext context)
+  
+    private readonly EnergyDeviceFactory _deviceFactory;
+    private readonly IDevicesContext _context;
+    public ConsoleService(IServiceProvider serviceProvider,EnergyDeviceFactory deviceFactory,IDevicesContext deviceContext)
     {
-        _context = context;
+        _context = deviceContext;
+        _serviceProvider = serviceProvider;
+        _deviceFactory = deviceFactory;
     }
     public void Run()
     {
@@ -161,30 +172,56 @@ public class ConsoleService : IConsoleService
             }
         }
     }
-
-    private void ShowAllTables()
+    private async Task<IPStatus> GetIPStatus(string ip ) {
+        var replyStatus = IPStatus.Unknown;
+        var message = $"{ip} Status:";
+        try {
+            var ping = new Ping();
+            var pingReply = await ping.SendPingAsync(ip);
+            replyStatus = pingReply.Status;
+            message = $"{message}{replyStatus}";
+        }
+        catch (Exception ex) {
+            message = $"{message}{ex.Message}";
+        }
+        //_logger?.LogInformation(message);
+        return replyStatus;
+    }
+    private async void ShowAllTables()
     {
+        var dbOptions = (DbConnectionOptions)_serviceProvider.GetService(typeof(DbConnectionOptions));
+        var dbServerStatus = await GetIPStatus(dbOptions?.Server);
+        if (dbServerStatus != IPStatus.Success) return;
+        if (!(_context as DbContext).Database.CanConnect()) return;
+
         var builder = new StringBuilder();
 
         foreach (var table in _tables.Keys)
         {
             builder.Append($"{table}\n");
-            switch (table)
+            switch(table)
             {
                 case "ComPorts":
-                    builder.Append(_context.ComPorts
-                   .Select(x => x.ToString())
-                   .ToList()
-                   .Aggregate((cur, next) => cur + '\n' + next));
+                    {                      
+                        var port = _context?.DevicesQueries.ListPorts("192.168.116.188")?.Result?.FirstOrDefault();
+                        CancellationToken cs = new CancellationToken();
+                        var portDevice = _deviceFactory?.GetPortDevice(port);
+                        if (portDevice.Status) 
+                        {
+                            await portDevice.Pool(cs);
+                        }
+                    }
                     break;
                 case "Devices":
-                    builder.Append(_context.Devices
-                    .Select(x => x.ToString())
-                    .ToList()
-                    .Aggregate((cur, next) => cur + '\n' + next));
+                    {
+                        builder.Append(_context.AccPoints.AsNoTracking().OrderByDescending(o => o.VirtualPortId)
+                               .Select(x => x.ToString())
+                               .ToList()
+                               .Aggregate((cur, next) => cur + '\n' + next));
+
+                    }
                     break;
-                //case "Errors":
-                //    builder.Append(_context.Errors  
+                //case "Errors": builder.Append(_context.Errors.AsNoTracking().OrderByDescending(o => o.ErrorDate).Take(5)
                 //                .Select(x => x.ToString())
                 //                .ToList()
                 //                .Aggregate((cur, next) => cur + '\n' + next));
@@ -194,8 +231,8 @@ public class ConsoleService : IConsoleService
         }
         Console.WriteLine(builder);
     }
-
-    static async void CreateSecond()
+   
+static async void CreateSecond()
     {
         // ReSharper disable once UseAwaitUsing
         using var iconStream2 = H.Resources.icon_ico.AsStream();
