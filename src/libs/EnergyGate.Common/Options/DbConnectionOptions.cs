@@ -1,4 +1,4 @@
-﻿namespace EnergyGate.Options;
+﻿namespace EnergyGate.Common.Options;
 public class DbConnectionOptions
 {
     public string Server { get; set; }

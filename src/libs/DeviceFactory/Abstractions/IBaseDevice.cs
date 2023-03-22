@@ -1,6 +1,6 @@
 ﻿namespace EnergyGate.DeviceFactory.Abstractions;
-
+using EnergyGate.Common.Options;
 public interface IBaseDevice
 {
-    public bool Status { get; }
+    StatusOptions DeviceStatus { get; }
 }

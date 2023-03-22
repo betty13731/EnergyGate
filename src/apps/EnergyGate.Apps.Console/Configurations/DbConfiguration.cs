@@ -1,5 +1,4 @@
-﻿using Serilog;
-using EnergyGate.Options;
+﻿using EnergyGate.Common.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using EnergyGate.EntityFramework.Abstractions;
@@ -23,24 +22,28 @@ public static class DbConfiguration
                      mysqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
 
                  })
+            .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
            .LogTo(Console.WriteLine, LogLevel.Error)
            //.EnableSensitiveDataLogging()
            .EnableDetailedErrors();
         })
         .AddScoped<IDevicesContext, DevicesContext>()
         .AddScoped<IDevicesQueries, DevicesQueries>()
+        .AddScoped<IPointDbHelper, PointDbHelper>()
+        .AddScoped<IPointDataContext, PointDataContext>()
         .AddPooledDbContextFactory<PointDataContext>(options => {
-             options.UseMySql(dbOptions?.GetConnectionString(), new MySqlServerVersion(new Version(5, 7, 33)),
-                  mysqlOptions => {
-                      mysqlOptions.MaxBatchSize(100);
-                      mysqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
+            options.UseMySql(dbOptions?.GetConnectionString(), new MySqlServerVersion(new Version(5, 7, 33)),
+                 mysqlOptions => {
+                     mysqlOptions.MaxBatchSize(100);
+                     mysqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
 
-                  })
-            .LogTo(Console.WriteLine, LogLevel.Error)
-            //  .EnableSensitiveDataLogging()
-            .EnableDetailedErrors();
-         })
-         .AddScoped<PointDataScopedFactory>()
-         .AddScoped(sp => sp.GetRequiredService<PointDataScopedFactory>().CreateDbContext());
+                 })
+           .LogTo(Console.WriteLine, LogLevel.Error)
+           //  .EnableSensitiveDataLogging()
+           .EnableDetailedErrors();
+        });
+
+      //  services.AddScoped<PointDataScopedFactory>();
+      // services.AddScoped(sp => sp.GetRequiredService<PointDataScopedFactory>().CreateDbContext());
     }
 }

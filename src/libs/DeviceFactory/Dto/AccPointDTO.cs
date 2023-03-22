@@ -32,7 +32,7 @@ public class AccPointDTO
     {
         return $"Id/Addr: {Id}/{Addr} {Caption}";
     }
-    private byte[] _addr;
+    private byte[]? _addr;
     public byte[] GetAddr() 
     {
         if (_addr == null)

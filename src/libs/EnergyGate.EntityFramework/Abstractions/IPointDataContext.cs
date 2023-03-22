@@ -5,10 +5,14 @@ namespace EnergyGate.EntityFramework.Abstractions;
 
 public interface IPointDataContext
 {  
-    public DbSet<Error> Errors { get; set; } 
+    DbSet<Error> Errors { get; set; }  
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken());
 }
 public interface IAccPoint
 {
-    public int AccPointId { get; set; }
+    int AccPointId { get; set; }
+}
+public interface IPointDbHelper {
+    
+    Task<bool> ExecuteBatchCommand(IEnumerable<PointDbCommandContext> pointDatas,CancellationToken Cancel = default);
 }

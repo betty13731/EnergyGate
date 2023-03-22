@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
-using Microsoft.EntityFrameworkCore;
 using System.IO.Ports;
 using System.Text;
 
@@ -18,7 +17,7 @@ public class AccPoint
     public string VirtualPortName { get; set; } = "COM0";
     public int Speed { get; set; } = 9600;
     public Parity Parity { get; set; } = Parity.None;
-    public string Password { get; set; } = "000000";
+    public string? Password { get; set; } = "000000";
     public float Ktu { get; set; }
     public float Kti { get; set; }
     public bool K_use_db { get; set; } = false;
@@ -48,9 +47,12 @@ public class AccPoint
 
     public virtual DevType DevTypes { get; set; }
     public virtual VirtualPort VirtualPorts { get; set; }
+    public virtual List<Param> Params { get; set; }
+    public virtual bool IsLinePhaseVoltage => Params.Where(a => a.tag_id.Equals(9)).Any();
+    public virtual bool IsInstantValues => Params.Where(a => a.tag_id.Equals(10)).Any();
     public override string ToString()
     {
-        return $"{nameof(AccPoint)} {DevTypes} Id/Addr: {Id}/{Addr} {Caption} {VirtualPorts}";
+        return $"{VirtualPorts} {nameof(AccPoint)} {DevTypes} Id/Addr [{Id}/{Addr} {Caption}]";
     }
     private byte[]? _addrArr;
     public byte[]? AddrArr 
@@ -79,15 +81,17 @@ public class AccPoint
     }
     public byte[]? GetPassword()
     {
+        byte[]? result;
         if (IsHexPass)
         {
-            return Encoding.UTF8.GetBytes(Password);
+            result = Encoding.UTF8.GetBytes(Password);
         }
         else
         {
-            return Password.Select(ch =>
+            result  = Password.Select(ch =>
                  Convert.ToByte(Char.GetNumericValue(ch))
             ).ToArray();
         }
+        return result;
     }
 }

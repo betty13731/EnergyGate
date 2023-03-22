@@ -2,6 +2,6 @@
 
 public interface IVirtualPort:IBaseDevice
 {
-    public IVirtualPortConnect Connect { get; }
-    public Task Pool(CancellationToken cancellation);
+    IVirtualPortConnect Connect { get; }
+    Task Pool(CancellationToken cancellation);
 }

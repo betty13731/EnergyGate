@@ -3,6 +3,7 @@ using EnergyGate.Domen;
 using Microsoft.Extensions.Logging;
 using System.IO.Ports;
 using EnergyGate.EntityFramework.Abstractions;
+using System.Reflection.Metadata;
 
 namespace EnergyGate.EntityFramework;
 
@@ -14,6 +15,7 @@ public class DevicesContext : DbContext, IDevicesContext
     public DbSet<VirtualPort> VirtualPorts { get; set; }
     public DbSet<AccPoint> AccPoints { get; set; }
     public DbSet<DevType> DevTypes { get; set; }
+    public DbSet<Param> Params {get; set; }
     protected readonly ILogger<IDevicesContext> _logger;
 
  //   public DevicesContext(IDevicesQueries queries, ILogger<IDevicesContext> logger) { _logger = logger; }
@@ -44,6 +46,10 @@ public class DevicesContext : DbContext, IDevicesContext
         .Entity<DevType>()
                 .HasMany(c => c.AccPoints)
                 .WithOne(e=>e.DevTypes);
+        modelBuilder
+           .Entity<AccPoint>()
+                   .HasMany(c => c.Params)
+           .WithOne(e => e.AccPoints);
         // .IsRequired();
         modelBuilder
            .Entity<AccPoint>()
@@ -87,6 +93,7 @@ public class DevicesContext : DbContext, IDevicesContext
         .HasConversion(
             v => (v ? 1 : 0),
             v => v.Equals(0) ? false : true);
+        modelBuilder.Entity<AccPoint>().HasQueryFilter(b => b.Active.Equals(true));
     }
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken()) {
         return base.SaveChangesAsync(cancellationToken);
@@ -97,14 +104,17 @@ public class DevicesQueries : IDevicesQueries
 {
     private DevicesContext? _dbContext;
 
-    public virtual async Task<IEnumerable<VirtualPort>?> ListPorts(string ip = "",CancellationToken cancellationToken = new CancellationToken())
+    public virtual async Task<IEnumerable<VirtualPort>?> GetPortsByIp(string ip = "",CancellationToken cancellationToken = new CancellationToken())
     {
-        var result = (IQueryable<VirtualPort>?) _dbContext?.VirtualPorts.Where(p => p.NetAddress.Equals(ip)).OrderByDescending(o => o.TypeVirtualPort)
-                            .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes);
-        
-        return await result.ToListAsync();
+        var result = await _dbContext?.VirtualPorts.Where(p => p.NetAddress.StartsWith(ip)).OrderByDescending(o => o.TypeVirtualPort)
+                            .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes).Include(a => a.AccPoints).ThenInclude(p => p.Params).ToListAsync();                         
+        return result;
     }
-   
+    public virtual async Task<IEnumerable<VirtualPort>?> GetPortsByType(TypeVirtualPort type = TypeVirtualPort.UNKNOWN, CancellationToken cancellationToken = new CancellationToken()) {
+        var result = await _dbContext?.VirtualPorts.Where(p => p.TypeVirtualPort.Equals(type)).OrderByDescending(o => o.TypeVirtualPort)
+                            .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes).Include(a => a.AccPoints).ThenInclude(p => p.Params).ToListAsync();
+        return result;
+    }
     public void SetDbContext(DevicesContext dbContext) {
         _dbContext = dbContext;
     }

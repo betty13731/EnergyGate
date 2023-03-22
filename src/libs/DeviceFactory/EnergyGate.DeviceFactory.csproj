@@ -4,7 +4,7 @@
     <TargetFramework>net7.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Platforms>AnyCPU;ARM32;ARM64</Platforms>
+    <Platforms>AnyCPU;ARM32;ARM64;x64</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EnergyGate.Common\EnergyGate.Common.csproj" />
     <ProjectReference Include="..\EnergyGate.EntityFramework\EnergyGate.EntityFramework.csproj" />
   </ItemGroup>
 

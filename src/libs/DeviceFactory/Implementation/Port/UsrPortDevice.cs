@@ -1,22 +1,24 @@
-﻿using EnergyGate.DeviceFactory.Model;
-using EnergyGate.DeviceFactory.Abstractions;
+﻿using EnergyGate.DeviceFactory.Abstractions;
 using Microsoft.Extensions.Logging;
 using System.Net.NetworkInformation;
 using IdentityModel.Client;
 using EnergyGate.Domen;
-namespace EnergyGate.DeviceFactory.Implementation;
+using EnergyGate.EntityFramework.Abstractions;
+using EnergyGate.DeviceFactory.Implementation.Base;
 
-public class UsrPortDevice:VirtualPortDevice
+namespace EnergyGate.DeviceFactory.Implementation.Port;
+
+public class UsrPortDevice : VirtualPortDevice
 {
     private string? rebootRequest;
-    public UsrPortDevice(VirtualPort virtualPortDTO, ILogger<IBaseDevice> logger) : base(virtualPortDTO, logger)
+    public UsrPortDevice(VirtualPort virtualPortDTO, IPointDbHelper dbHelper, ILogger<IBaseDevice> logger) : base(virtualPortDTO, dbHelper, logger)
     {
-        rebootRequest = $"http://{portDTO.NetAddress}/login.cgi";
+        rebootRequest = $"http://{portDTO?.NetAddress}/login.cgi";
     }
     public override async void RebootDevice()
     {
         var attempts = 5;
-        while (attempts != 0) 
+        while (attempts != 0)
         {
             try
             {
@@ -32,14 +34,14 @@ public class UsrPortDevice:VirtualPortDevice
             }
             catch (Exception ex)
             {
-                _logger?.LogError($"RebootUSR {portDTO.NetAddress} {ex.Message}");
+                _logger?.LogError($"RebootUSR {this} {ex.Message}");
             }
-           
+
             if (GetIPStatus().Equals(IPStatus.TimedOut))
             {
-                break;                
+                break;
             }
             attempts--;
-        }        
+        }
     }
-}  
+}

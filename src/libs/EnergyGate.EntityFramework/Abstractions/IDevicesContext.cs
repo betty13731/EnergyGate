@@ -5,14 +5,15 @@ namespace EnergyGate.EntityFramework.Abstractions;
 
 public interface IDevicesContext
 {
-    public DbSet<VirtualPort> VirtualPorts { get; set; }
-    public DbSet<AccPoint> AccPoints { get; set; }
-    public DbSet<DevType> DevTypes { get; set; }
+    DbSet<VirtualPort> VirtualPorts { get; set; }
+    DbSet<AccPoint> AccPoints { get; set; }
+    DbSet<DevType> DevTypes { get; set; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken());
-    public IDevicesQueries DevicesQueries { get; }
+    IDevicesQueries DevicesQueries { get; }
 }
 public interface IDevicesQueries {
     void SetDbContext(DevicesContext dbContext);
 
-    Task<IEnumerable<VirtualPort>?> ListPorts(string ip = "",CancellationToken cancellationToken = new CancellationToken());
+    Task<IEnumerable<VirtualPort>?> GetPortsByIp(string ip = "",CancellationToken cancellationToken = new CancellationToken());
+    Task<IEnumerable<VirtualPort>?> GetPortsByType(TypeVirtualPort type = TypeVirtualPort.UNKNOWN, CancellationToken cancellationToken = new CancellationToken());
 }

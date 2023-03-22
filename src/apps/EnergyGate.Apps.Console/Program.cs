@@ -3,10 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using EnergyGate.Apps.ConsoleClient;
 using EnergyGate.Configurations;
-using EnergyGate.DeviceFactory.Implementation;
+using EnergyGate.DeviceFactory.Implementation.Command;
+using EnergyGate.DeviceFactory.Implementation.Factory;
+using EnergyGate.DeviceFactory.Abstractions;
 
 var host = Host.CreateDefaultBuilder()
-    .UseContentRoot(Directory.GetCurrentDirectory())    
+     .UseContentRoot(Directory.GetCurrentDirectory())    
      .ConfigureAppConfiguration(cfg =>
      {
          cfg.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
@@ -17,10 +19,12 @@ var host = Host.CreateDefaultBuilder()
          LogConfiguration.ConfigureLogger(services, _.Configuration);
          DbConfiguration.ConfigureDbContexts(services, _.Configuration);
          services.AddScoped<IConsoleService, ConsoleService>()
-         .AddSingleton<EnergyDeviceFactory>()
-         .AddSingleton<Mercury201Commands>()
-         .AddSingleton<SetPschCommands>()
-         .AddSingleton<Mercury230Commands>(); 
+         .AddScoped<EnergyDeviceFactory>()
+         .AddScoped<AccPointFactory>()
+         .AddScoped<PCommandFactory>()
+         .AddSingleton<IPCommands, Mercury201Commands>()
+         .AddSingleton<IPCommands, Mercury230Commands>()
+         .AddSingleton<IPCommands, SetPschCommands>();
      })     
     .Build();
 

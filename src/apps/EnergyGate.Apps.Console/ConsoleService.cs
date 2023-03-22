@@ -3,12 +3,12 @@ using System.Drawing;
 using H.NotifyIcon.Core;
 using EnergyGate.EntityFramework.Abstractions;
 using Microsoft.EntityFrameworkCore;
-using EnergyGate.EntityFramework;
-using EnergyGate.DeviceFactory.Implementation;
-using Microsoft.Extensions.Logging;
-using EnergyGate.DeviceFactory.Abstractions;
 using System.Net.NetworkInformation;
-using EnergyGate.Options;
+using EnergyGate.Common.Options;
+using EnergyGate.DeviceFactory.Implementation.Factory;
+using System.Diagnostics;
+using EnergyGate.Domen;
+
 namespace EnergyGate.Apps.ConsoleClient;
 
 public class ConsoleService : IConsoleService
@@ -32,6 +32,7 @@ public class ConsoleService : IConsoleService
   
     private readonly EnergyDeviceFactory _deviceFactory;
     private readonly IDevicesContext _context;
+    CancellationTokenSource cs = new CancellationTokenSource();
     public ConsoleService(IServiceProvider serviceProvider,EnergyDeviceFactory deviceFactory,IDevicesContext deviceContext)
     {
         _context = deviceContext;
@@ -81,6 +82,7 @@ public class ConsoleService : IConsoleService
         new PopupMenuItem("Exit", (_, _) =>
         {
             trayIcon.Dispose();
+            cs.Cancel();
             Environment.Exit(0);
         }),
     },
@@ -159,6 +161,7 @@ public class ConsoleService : IConsoleService
                 else if (line.StartsWith("exit"))
                 {
                     Console.WriteLine($"Exit.");
+                    cs.Cancel();
                     break;
                 }
                 else
@@ -189,11 +192,17 @@ public class ConsoleService : IConsoleService
     }
     private async void ShowAllTables()
     {
-        var dbOptions = (DbConnectionOptions)_serviceProvider.GetService(typeof(DbConnectionOptions));
-        var dbServerStatus = await GetIPStatus(dbOptions?.Server);
-        if (dbServerStatus != IPStatus.Success) return;
-        if (!(_context as DbContext).Database.CanConnect()) return;
-
+        var dbOptions = _serviceProvider.GetService(typeof(DbConnectionOptions));
+        if (dbOptions != null) 
+        {
+            if (!(dbOptions is DbConnectionOptions)) return;
+            {
+                var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
+                if (!serverStatus.Equals(IPStatus.Success)) return;
+            }
+            if (!(_context as DbContext).Database.CanConnect()) return;
+        }
+       
         var builder = new StringBuilder();
 
         foreach (var table in _tables.Keys)
@@ -203,29 +212,35 @@ public class ConsoleService : IConsoleService
             {
                 case "ComPorts":
                     {                      
-                        var port = _context?.DevicesQueries.ListPorts("192.168.116.188")?.Result?.FirstOrDefault();
-                        CancellationToken cs = new CancellationToken();
-                        var portDevice = _deviceFactory?.GetPortDevice(port);
-                        if (portDevice.Status) 
+                        var ports = _context?.DevicesQueries.GetPortsByType(TypeVirtualPort.MOXA)?.Result;
+                        var count = ports?.Count();
+                        if (count <= 0) return;
+                       
+                      
+                        var stopWatch = new Stopwatch();                      
+                        
+                        var portDevices = ports?.Select(p=>_deviceFactory.GetPortDevice(p)).ToList();
+                        ParallelOptions parallelOptions = new() {
+                            MaxDegreeOfParallelism = count ?? 0
+                        };
+                        while (!cs.IsCancellationRequested)
                         {
-                            await portDevice.Pool(cs);
+                            var countdownEvent = new CountdownEvent(count ?? 0);
+                            stopWatch.Start();
+                            
+                            await Task.Run(() => Parallel.ForEach(portDevices, (portDevice, token) =>
+                            {
+                                portDevice?.Pool(cs.Token).GetAwaiter();
+                                countdownEvent.Signal();
+                            }));
+
+                            countdownEvent.Wait();
+                            stopWatch.Stop();
+                            Console.WriteLine(stopWatch.Elapsed.ToString());
+                            countdownEvent.Dispose();
                         }
                     }
                     break;
-                case "Devices":
-                    {
-                        builder.Append(_context.AccPoints.AsNoTracking().OrderByDescending(o => o.VirtualPortId)
-                               .Select(x => x.ToString())
-                               .ToList()
-                               .Aggregate((cur, next) => cur + '\n' + next));
-
-                    }
-                    break;
-                //case "Errors": builder.Append(_context.Errors.AsNoTracking().OrderByDescending(o => o.ErrorDate).Take(5)
-                //                .Select(x => x.ToString())
-                //                .ToList()
-                //                .Aggregate((cur, next) => cur + '\n' + next));
-                //    break;
             }
             builder.AppendLine();
         }

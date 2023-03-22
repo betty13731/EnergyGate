@@ -1,10 +1,4 @@
-﻿using EnergyGate.Domen;
-using System;
-using System.Collections.Generic;
-using System.Runtime.Serialization;
-using System.Text;
-
-namespace EnergyGate.Exceptions;
+﻿namespace EnergyGate.Exceptions;
 
 public class ReadException : Exception
 {
