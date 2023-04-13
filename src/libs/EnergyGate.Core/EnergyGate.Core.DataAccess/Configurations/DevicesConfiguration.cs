@@ -1,0 +1,92 @@
+using Microsoft.EntityFrameworkCore;
+using EnergyGate.Core.Core.Domen;
+using System.IO.Ports;
+using EnergyGate.Common.Enums;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnergyGate.Core.DataAccess.Context;
+
+/// <summary>
+///  Служебный класс для работы с контекстом и соединением к БД
+/// </summary>
+
+public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
+{
+    public void Configure(EntityTypeBuilder<VirtualPort> modelBuilder)
+    {
+        modelBuilder  .HasMany(c => c.AccPoints)
+           .WithOne(e => e.VirtualPorts);
+        // .IsRequired();
+        modelBuilder
+                  .Property(e => e.TypeVirtualPort)
+            .HasConversion(
+                v => v.ToString(),
+                v => (TypeVirtualPort)Enum.Parse(typeof(TypeVirtualPort), v));
+        modelBuilder
+   .Property(e => e.IsPoll)
+         .HasConversion(
+             v => v ? 'y' : 'n',
+             v => v.Equals('n') ? false : true);
+    }
+}
+public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
+{
+    public void Configure(EntityTypeBuilder<AccPoint> modelBuilder)
+    {
+        //modelBuilder
+        //       .HasOne(c => c.DevTypes)
+        //       .WithMany(e => e.AccPoints);
+       
+        modelBuilder          
+                   .HasMany(c => c.Params)
+           .WithOne(e => e.AccPoints);
+        // .IsRequired();
+        modelBuilder
+           .Property<string>("com_port");
+    modelBuilder
+           .Property(e => e.Parity)
+           .HasConversion(
+               v => v.ToString(),
+               v => (Parity)Enum.Parse(typeof(Parity), v));
+        modelBuilder
+        .Property(e => e.K_use_db)
+           .HasConversion(
+               v => v ? 'Y' : 'N',
+               v => v.Equals('N') ? false : true);
+        modelBuilder
+       .Property(e => e.Active)
+          .HasConversion(
+              v => v ? 'y' : 'n',
+              v => v.Equals('n') ? false : true);
+        modelBuilder
+         .Property(e => e.IsPoll)
+            .HasConversion(
+                v => v ? 'n' : 'y',
+                v => v.Equals('n') ? true : false);
+        modelBuilder
+       .Property(e => e.Auto)
+          .HasConversion(
+              v => v ? 'r' : 'w',
+              v => v.Equals('r') ? true : false);
+        modelBuilder
+       .Property(e => e.IsHexPass)
+          .HasConversion(
+              v => v ? 'y' : 'n',
+              v => v.Equals('n') ? false : true);
+        modelBuilder
+     .Property(e => e.U1)
+        .HasConversion(
+            v => v ? 1 : 0,
+            v => v.Equals(0) ? false : true);
+        modelBuilder.HasQueryFilter(b => b.Active.Equals(true));
+    }
+}
+public class DevTypeConfiguration : IEntityTypeConfiguration<DevType>
+{
+    public void Configure(EntityTypeBuilder<DevType> modelBuilder)
+    {
+        //modelBuilder
+        //       .HasMany(c => c.AccPoints)
+        //        .WithOne(e => e.DevTypes);
+    }
+}

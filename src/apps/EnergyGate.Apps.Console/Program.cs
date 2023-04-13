@@ -5,7 +5,8 @@ using EnergyGate.Apps.ConsoleClient;
 using EnergyGate.Configurations;
 using EnergyGate.DeviceFactory.Implementation.Command;
 using EnergyGate.DeviceFactory.Implementation.Factory;
-using EnergyGate.DeviceFactory.Abstractions;
+using EnergyGate.Apps.ConsoleClient.Configurations;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 var host = Host.CreateDefaultBuilder()
      .UseContentRoot(Directory.GetCurrentDirectory())    
@@ -18,6 +19,7 @@ var host = Host.CreateDefaultBuilder()
      {
          LogConfiguration.ConfigureLogger(services, _.Configuration);
          DbConfiguration.ConfigureDbContexts(services, _.Configuration);
+         AutoMapperConfiguration.ConfigureMapper(services);
          services.AddScoped<IConsoleService, ConsoleService>()
          .AddScoped<EnergyDeviceFactory>()
          .AddScoped<AccPointFactory>()

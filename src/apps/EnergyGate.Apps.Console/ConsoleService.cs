@@ -1,45 +1,38 @@
-﻿using System.Text;
-using System.Drawing;
+﻿using System.Drawing;
 using H.NotifyIcon.Core;
-using EnergyGate.EntityFramework.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using System.Net.NetworkInformation;
 using EnergyGate.Common.Options;
 using EnergyGate.DeviceFactory.Implementation.Factory;
 using System.Diagnostics;
-using EnergyGate.Domen;
+using EnergyGate.Common.Enums;
+using Microsoft.Extensions.DependencyInjection;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using EnergyGate.Core.BusinessLogic.Abstractions;
 
 namespace EnergyGate.Apps.ConsoleClient;
 
 public class ConsoleService : IConsoleService
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly Dictionary<string, string> _tables = new()
-    {
-        {
-            "ComPorts",
-            "Enter with ';': FirstName; LastName; Email"
-        },
-        {
-            "Devices",
-            "Enter with ';': Name; Label"
-         },
-         {
-            "Errors",
-            "Enter with ';': ClientId (int); CurrencyId (int)"
-         }
-     };
-  
     private readonly EnergyDeviceFactory _deviceFactory;
-    private readonly IDevicesContext _context;
+
+    //  private readonly IVirtualPortSevice _virtualPortService;
     CancellationTokenSource cs = new CancellationTokenSource();
-    public ConsoleService(IServiceProvider serviceProvider,EnergyDeviceFactory deviceFactory,IDevicesContext deviceContext)
+    Stopwatch stopWatch = new Stopwatch();
+    private const string Title = "Опрос электросчетчиков.";
+    public bool IsPoll => stopWatch.IsRunning;
+    public ConsoleService(IServiceProvider serviceProvider, EnergyDeviceFactory deviceFactory)//,IVirtualPortSevice virtualPortService)
     {
-        _context = deviceContext;
+        // _virtualPortService = virtualPortService;
         _serviceProvider = serviceProvider;
         _deviceFactory = deviceFactory;
     }
-    public void Run()
+
+    private void ConsoleDisplayMessage(string text)
+    {
+        ConsoleHelper.WriteLine(text);
+    }
+    public async void Run()
     {
         using var iconStream = H.Resources.Red_ico.AsStream();
         using var icon = new Icon(iconStream);
@@ -53,29 +46,29 @@ public class ConsoleService : IConsoleService
         {
             Items =
     {
-        new PopupMenuItem("Create Second", (_, _) => CreateSecond()),
-        new PopupMenuSeparator(),
+       // new PopupMenuItem("Create Second", (_, _) => CreateSecond()),
+       // new PopupMenuSeparator(),
         new PopupMenuItem("Show Table", (_, _) => ShowMessage(trayIcon, "message")),
         new PopupMenuItem("Show Info", (_, _) => ShowInfo(trayIcon, "info")),
         new PopupMenuItem("Show Warning", (_, _) => ShowWarning(trayIcon, "warning")),
         new PopupMenuItem("Show Error", (_, _) => ShowError(trayIcon, "error")),
-        new PopupMenuItem("Show Custom", (_, _) => ShowCustom(trayIcon, "custom", icon)),
-        new PopupMenuSeparator(),
-        new PopupSubMenu("SubMenu")
-        {
-            Items =
-            {
-                new PopupMenuItem("Item 1", (_, _) => ShowMessage(trayIcon, "Item 1")),
-                new PopupSubMenu("SubMenu 2")
-                {
-                    Items =
-                    {
-                        new PopupMenuItem("Item 2", (_, _) => ShowMessage(trayIcon, "Item 2")),
-                    }
-                }
-            }
-        },
-        new PopupMenuSeparator(),
+    //    new PopupMenuItem("Show Custom", (_, _) => ShowCustom(trayIcon, "custom", icon)),
+        //new PopupMenuSeparator(),
+        //new PopupSubMenu("SubMenu")
+        //{
+        //    Items =
+        //    {
+        //        new PopupMenuItem("Item 1", (_, _) => ShowMessage(trayIcon, "Item 1")),
+        //        new PopupSubMenu("SubMenu 2")
+        //        {
+        //            Items =
+        //            {
+        //                new PopupMenuItem("Item 2", (_, _) => ShowMessage(trayIcon, "Item 2")),
+        //            }
+        //        }
+        //    }
+        //},
+        //new PopupMenuSeparator(),
         new PopupMenuItem("Remove", (_, _) => Remove(trayIcon)),
         new PopupMenuItem("Hide", (_, _) => Hide(trayIcon)),
         new PopupMenuSeparator(),
@@ -88,14 +81,14 @@ public class ConsoleService : IConsoleService
     },
         };
         trayIcon.Create();
-        
+
         Console.WriteLine("TrayIcon created.");
         Console.WriteLine("Available commands:");
-        Console.WriteLine("create-second   - Creates second tray icon");
-        Console.WriteLine("message [text]  - Shows notification without icon");
-        Console.WriteLine("warning [text]  - Shows notification with warning icon");
-        Console.WriteLine("error [text]    - Shows notification with error icon");
-        Console.WriteLine("custom [text]   - Shows notification with custom icon");
+        //Console.WriteLine("create-second   - Creates second tray icon");
+        //Console.WriteLine("message [text]  - Shows notification without icon");
+        //Console.WriteLine("warning [text]  - Shows notification with warning icon");
+        //Console.WriteLine("error [text]    - Shows notification with error icon");
+        //Console.WriteLine("custom [text]   - Shows notification with custom icon");
         Console.WriteLine("clear           - Clears notifications");
         Console.WriteLine("set-focus       - Sets focus on tray icon");
         Console.WriteLine("remove          - Removes tray icon");
@@ -108,33 +101,45 @@ public class ConsoleService : IConsoleService
         {
             try
             {
-                ShowAllTables();
+                var dbOptions = _serviceProvider.GetService(typeof(DbConnectionOptions));
+                if (dbOptions != null)
+                {
+                    if (!(dbOptions is DbConnectionOptions)) return;
+                    {
+                        var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
+                        if (!serverStatus.Equals(IPStatus.Success)) return;
+                    }
+                    // if (!(_context as DbContext).Database.CanConnect()) return;
+                }
+                await PortsInfinite(trayIcon, cs.Token);
+                await PortsPool(trayIcon,cs.Token);
                 var line = Console.ReadLine() ?? string.Empty;
-                if (line.StartsWith("create-second"))
-                {
-                    CreateSecond();
-                }
-                else if (line.StartsWith("message"))
-                {
-                    ShowMessage(trayIcon, line.Substring("message".Length).TrimStart());
-                }
-                else if (line.StartsWith("info"))
-                {
-                    ShowInfo(trayIcon, line.Substring("info".Length).TrimStart());
-                }
-                else if (line.StartsWith("warning"))
-                {
-                    ShowWarning(trayIcon, line.Substring("warning".Length).TrimStart());
-                }
-                else if (line.StartsWith("error"))
-                {
-                    ShowError(trayIcon, line.Substring("error".Length).TrimStart());
-                }
-                else if (line.StartsWith("custom"))
-                {
-                    ShowCustom(trayIcon, line.Substring("custom".Length).TrimStart(), icon);
-                }
-                else if (line.StartsWith("clear"))
+                //if (line.StartsWith("create-second"))
+                //{
+                //    CreateSecond();
+                //}
+                //else if (line.StartsWith("message"))
+                //{
+                //    ShowMessage(trayIcon, line.Substring("message".Length).TrimStart());
+                //}
+                //else if (line.StartsWith("info"))
+                //{
+                //    ShowInfo(trayIcon, line.Substring("info".Length).TrimStart());
+                //}
+                //else if (line.StartsWith("warning"))
+                //{
+                //    ShowWarning(trayIcon, line.Substring("warning".Length).TrimStart());
+                //}
+                //else if (line.StartsWith("error"))
+                //{
+                //    ShowError(trayIcon, line.Substring("error".Length).TrimStart());
+                //}
+                //else if (line.StartsWith("custom"))
+                //{
+                //    ShowCustom(trayIcon, line.Substring("custom".Length).TrimStart(), icon);
+                //}
+
+                if (line.StartsWith("clear"))
                 {
                     ClearNotifications(trayIcon);
                 }
@@ -161,7 +166,9 @@ public class ConsoleService : IConsoleService
                 else if (line.StartsWith("exit"))
                 {
                     Console.WriteLine($"Exit.");
+                    ClearNotifications(trayIcon);
                     cs.Cancel();
+                    ShowInfo(trayIcon, $"Прервано");
                     break;
                 }
                 else
@@ -175,7 +182,7 @@ public class ConsoleService : IConsoleService
             }
         }
     }
-    private async Task<IPStatus> GetIPStatus(string ip ) {
+    private async Task<IPStatus> GetIPStatus(string ip) {
         var replyStatus = IPStatus.Unknown;
         var message = $"{ip} Status:";
         try {
@@ -187,85 +194,135 @@ public class ConsoleService : IConsoleService
         catch (Exception ex) {
             message = $"{message}{ex.Message}";
         }
-        //_logger?.LogInformation(message);
         return replyStatus;
     }
-    private async void ShowAllTables()
+    private async Task PortsInfinite(TrayIcon icon,CancellationToken Cancel = default)
     {
-        var dbOptions = _serviceProvider.GetService(typeof(DbConnectionOptions));
-        if (dbOptions != null) 
+        int period = -1;
+        List<IVirtualPort> portsPool = new();
+        using (IServiceScope scope = _serviceProvider.CreateScope())
         {
-            if (!(dbOptions is DbConnectionOptions)) return;
+            var service = scope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
+            var ports = service.GetAllPorts(Cancel)?.Result;
+            foreach (var port in ports)
             {
-                var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
-                if (!serverStatus.Equals(IPStatus.Success)) return;
+                if (port is null || port.TypeVirtualPort is TypeVirtualPort.UNKNOWN) continue;
+                if (port.TypeVirtualPort is TypeVirtualPort.USR && port.ReqInterval == period) portsPool.Add(_deviceFactory.GetPortDevice(port));
             }
-            if (!(_context as DbContext).Database.CanConnect()) return;
         }
-       
-        var builder = new StringBuilder();
-
-        foreach (var table in _tables.Keys)
+        var count = portsPool?.Count() ?? 0;
+        if (count <= 0) return;
+        Task.Factory.StartNew(async () =>
         {
-            builder.Append($"{table}\n");
-            switch(table)
+            while (!Cancel.IsCancellationRequested)
             {
-                case "ComPorts":
-                    {                      
-                        var ports = _context?.DevicesQueries.GetPortsByType(TypeVirtualPort.MOXA)?.Result;
-                        var count = ports?.Count();
-                        if (count <= 0) return;
-                       
-                      
-                        var stopWatch = new Stopwatch();                      
-                        
-                        var portDevices = ports?.Select(p=>_deviceFactory.GetPortDevice(p)).ToList();
-                        ParallelOptions parallelOptions = new() {
-                            MaxDegreeOfParallelism = count ?? 0
-                        };
-                        while (!cs.IsCancellationRequested)
+                foreach (var port in portsPool)
+                {
+                    port.DisplayMessage += ConsoleDisplayMessage;
+                    var result = port.Pool(null, null, Cancel).GetAwaiter().GetResult();
+                    if (port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
+                    {
+                        var items = (from point in port.AccPoints
+                                     where point.AccPointDto.IsUpdated
+                                     select point.AccPointDto).ToList();
+                        using (IServiceScope scope = _serviceProvider.CreateAsyncScope())
                         {
-                            var countdownEvent = new CountdownEvent(count ?? 0);
-                            stopWatch.Start();
-                            
-                            await Task.Run(() => Parallel.ForEach(portDevices, (portDevice, token) =>
-                            {
-                                portDevice?.Pool(cs.Token).GetAwaiter();
-                                countdownEvent.Signal();
-                            }));
-
-                            countdownEvent.Wait();
-                            stopWatch.Stop();
-                            Console.WriteLine(stopWatch.Elapsed.ToString());
-                            countdownEvent.Dispose();
+                            var service = scope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
+                            await service.UpdatePoints(items, Cancel);
                         }
                     }
-                    break;
+
+                }
+                foreach (var port in portsPool)
+                {
+                    port.DisplayMessage -= ConsoleDisplayMessage;
+                }
+                await Task.Delay(1000);
             }
-            builder.AppendLine();
-        }
-        Console.WriteLine(builder);
+            Console.WriteLine("Exit");
+        }, Cancel);
     }
-   
-static async void CreateSecond()
+
+    private async Task PortsPool(TrayIcon icon, CancellationToken Cancel = default)
     {
-        // ReSharper disable once UseAwaitUsing
-        using var iconStream2 = H.Resources.icon_ico.AsStream();
-        using var icon2 = new Icon(iconStream2);
-        using var trayIcon2 = new TrayIcon("H.NotifyIcon.Apps.Console.SecondTrayIcon")
+        int period = 15;
+        List<IVirtualPort> portsPool =  new();
+        using (IServiceScope scope = _serviceProvider.CreateScope())
         {
-            Icon = icon2.Handle,
-            ToolTip = "Second Tray Icon",
-        };
-        trayIcon2.Create();
+            var service= scope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
+            var ports = service.GetAllPorts(Cancel)?.Result;
+            foreach (var port in ports)
+            {
+                if (port is null || port.TypeVirtualPort is TypeVirtualPort.UNKNOWN) continue;
+                if (port.TypeVirtualPort is TypeVirtualPort.MOXA && port.ReqInterval == period)
+                    portsPool.Add(_deviceFactory.GetPortDevice(port));
+            }
+        }
+        var count = portsPool?.Count() ?? 0;
+        if (count <= 0) return;                     
+                      
+        ParallelOptions parallelOptions = new() {MaxDegreeOfParallelism = 10};       
+        var countdownEvent = new CountdownEvent(count);       
+        while (!Cancel.IsCancellationRequested)
+        {
+            countdownEvent.Reset(count);
+            stopWatch.Restart();
 
-        Console.WriteLine("Second icon created. It will removed after 5 seconds.");
-
-        await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-
-        Console.WriteLine("Second icon removed.");
+            DateTime? pollDate = null;// DateTime.Now;
+            IEnumerable<(int id, DateTime date)>? powerDates = null;
+            List<(IVirtualPort port, IEnumerable<(int id, DateTime date)>? dates)> context = new();
+            if (pollDate is null)
+            {
+                using (IServiceScope scope = _serviceProvider.CreateScope())
+                {
+                    var service = scope.ServiceProvider.GetRequiredService<IPointDataService>();
+                    powerDates = await service.GetLastPowerDates(Cancel);
+                }
+            }         
+        
+            portsPool?.ForEach(port =>
+            {
+                port.DisplayMessage += ConsoleDisplayMessage;
+                if (powerDates is null)
+                {
+                    context?.Add((port, null));
+                }
+                else
+                {
+                    var dates = (from pair in powerDates
+                                 join point in port?.AccPoints on pair.id equals point.AccPointDto.Id
+                                 select pair).ToList() ?? null;
+                    context?.Add((port, dates));
+                }
+            });
+            Parallel.ForEach(context, (data, token) =>
+            {               
+                var result = data.port.Pool(pollDate,data.dates, Cancel).GetAwaiter().GetResult();
+                countdownEvent.Signal();
+            });       
+            countdownEvent.Wait();
+            portsPool?.ForEach(async port =>
+            {
+                if (port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
+                {
+                    var items = (from point in port.AccPoints
+                                 where point.AccPointDto.IsUpdated
+                                 select point.AccPointDto).ToList();
+                    using (IServiceScope scope = _serviceProvider.CreateAsyncScope())
+                    {
+                        var service = scope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
+                        await service.UpdatePoints(items, Cancel);
+                    }
+                }
+                port.DisplayMessage -= ConsoleDisplayMessage;
+            });
+            stopWatch.Stop();
+            ShowInfo(icon, $"Опрос {count} портов : {stopWatch.Elapsed}");
+            Console.WriteLine($"Опрос {count} портов : {stopWatch.Elapsed}");
+            await Task.Delay(10000, Cancel);
+        }
+        countdownEvent.Dispose();
     }
-
      void ShowMessage(TrayIcon trayIcon, string message)
     {
         trayIcon.ShowNotification(
@@ -278,7 +335,7 @@ static async void CreateSecond()
      void ShowInfo(TrayIcon trayIcon, string message)
     {
         trayIcon.ShowNotification(
-            title: nameof(NotificationIcon.Info),
+            title: $"{Title} {nameof(NotificationIcon.Info)}",
             message: message,
             icon: NotificationIcon.Info);
         Console.WriteLine(nameof(trayIcon.ShowNotification));
@@ -287,7 +344,7 @@ static async void CreateSecond()
     void ShowWarning(TrayIcon trayIcon, string message)
     {
         trayIcon.ShowNotification(
-            title: nameof(NotificationIcon.Warning),
+            title: $"{Title} {nameof(NotificationIcon.Warning)}",
             message: message,
             icon: NotificationIcon.Warning);
         Console.WriteLine(nameof(trayIcon.ShowNotification));
@@ -296,7 +353,7 @@ static async void CreateSecond()
     void ShowError(TrayIcon trayIcon, string message)
     {
         trayIcon.ShowNotification(
-            title: nameof(NotificationIcon.Error),
+            title: $"{Title} {nameof(NotificationIcon.Error)}",
             message: message,
             icon: NotificationIcon.Error);
         Console.WriteLine(nameof(trayIcon.ShowNotification));

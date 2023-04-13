@@ -14,11 +14,12 @@ public static class LogConfiguration
 
         Log.Logger = new LoggerConfiguration()
            .Enrich.FromLogContext()
-           .WriteTo.Console(restrictedToMinimumLevel:Serilog.Events.LogEventLevel.Error)
+         //  .WriteTo.Console(restrictedToMinimumLevel:Serilog.Events.LogEventLevel.Error)
         //   .WriteTo.Async(a => a.File(options.LogFileUrl, rollingInterval: RollingInterval.Day), blockWhenFull: true)
-           .WriteTo.File(options?.LogFileUrl?? "logs/log-.txt",restrictedToMinimumLevel:Serilog.Events.LogEventLevel.Error, rollingInterval: RollingInterval.Day)
+           .WriteTo.File(options?.LogFileUrl?? "logs/log-.txt",restrictedToMinimumLevel:Serilog.Events.LogEventLevel.Information, rollingInterval: RollingInterval.Day)
+         //  .WriteTo.SQLite(sqliteDbPath: "logs.db", restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Information,batchSize:100)
            .CreateLogger();
-
+      //  Serilog.Debugging.SelfLog.Enable(msg => Console.WriteLine(msg));
         services.AddLogging(loggingBuilder =>
             loggingBuilder.AddSerilog(dispose: true)
             .AddSimpleConsole());

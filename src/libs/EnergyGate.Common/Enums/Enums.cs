@@ -1,0 +1,41 @@
+﻿namespace EnergyGate.Common.Enums;
+
+public enum TypeVirtualPort
+{
+    UNKNOWN,
+    MOXA,
+    USR
+}
+public enum PointsFamily
+{
+    Mercury201,
+    Mercury230,
+    SetPsh
+}
+public enum PointCommandType
+{
+    GetStatus,
+    SetPassword,
+    GetSerialNumber,
+    GetInfo,
+    DeviceDate,
+    VariantIspoln,
+    KoeTransform,
+    TimeIntegr,
+    DisableInit,
+    CountsEnergy,
+    InstantEnergy,
+    U1Energy,
+    CurrentPointer,
+    ReadFromMemory
+}
+public enum DbCommandType
+{
+    None = 0,
+    UpdateInstant,
+    InsertEnergy,
+    InsertVoltage,
+    InsertError,
+    InsertPower,
+    PowerHistorySproc
+}

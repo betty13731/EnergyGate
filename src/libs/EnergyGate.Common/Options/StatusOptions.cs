@@ -9,10 +9,7 @@ public class StatusOptions
         Status = pStatus;
         if (pMessage != null) { Message = pMessage; }
     }
-    public override string ToString()
-    {
-        return $"Status:{Status} [{Message}]";
-    }
+    public override string ToString() => $"Status:{Status} [{Message}]";
     public void SetStatus(bool pStatus, string? pMessage = null)
     {
         Status = pStatus;
