@@ -14,5 +14,5 @@ public class VirtualPortDto
     public bool IsPoll { get; set; } = true;
 
     public virtual ICollection<AccPointDto> AccPoints { get; set; }
-    public override string ToString() => $"{nameof(VirtualPortDto)} Id:{Id} {Name} IP:{NetAddress} Type:{TypeVirtualPort}";
+    public override string ToString() => $"VirtualPort Id:{Id} {Name} IP:{NetAddress} Type:{TypeVirtualPort}";
 }

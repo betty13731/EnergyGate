@@ -50,12 +50,13 @@ public class SetPschDevice : AccPointDevice
                 if (!DeviceStatus.Status) break;
             }
 
-            if (DeviceStatus.Status && (powerDate !=null) && powerDate.Value < DateTime.Now.AddDays(-2))
+            if (DeviceStatus.Status && (powerDate !=null) && (powerDate < DateTime.Now.AddHours(-2)))
             {
                 if (IsHistory.HasValue && IsHistory.Value)
                 {
                     var result = await DoPower(virtualPortConnect, powerDate, Cancel);
                     response.AddRange(result);
+                    return response;
                 }
             }
         }
@@ -72,8 +73,7 @@ public class SetPschDevice : AccPointDevice
         var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponsePointResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
             {PointCommandType.CurrentPointer,(GetCurrentPointer,null) },
-            {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)},
-
+            {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)}
         };
        
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect,AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);

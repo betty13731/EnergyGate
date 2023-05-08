@@ -9,7 +9,7 @@ public class UsrPortDevice : VirtualPortDevice
 {
     private string? rebootRequest;
     public UsrPortDevice(VirtualPortDto virtualPortDTO, IPointDataService pointDataService) : base(virtualPortDTO, pointDataService)
-        => rebootRequest = $"http://{portDTO?.NetAddress}/login.cgi";
+        => rebootRequest = $"http://{_portDTO?.NetAddress}/login.cgi";
 
     public override async void RebootDevice()
     {

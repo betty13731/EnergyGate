@@ -38,7 +38,8 @@ public abstract class AccPointDevice : IAccPointDevice
     }
     public void AddCommands(IPCommands? mCommands) => modelCommands = mCommands;
 
-    public async Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate=null, CancellationToken Cancel = default)
+    public async Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
+        DateTime? energyDate = null, DateTime? powerDate=null, CancellationToken Cancel = default)
     {        
         DeviceStatus = new(_accPointDto.IsPoll, $"Участвует в опросе :{_accPointDto.IsPoll}");
         var response = new List<IDbCommandContext>();
@@ -49,7 +50,8 @@ public abstract class AccPointDevice : IAccPointDevice
         }
         return response;
     }
-    protected virtual async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect _virtualPortConnect,DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default) =>
+    protected virtual async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect,
+        DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default) =>
         new List<IDbCommandContext>();
 
     public int? BytesToAddress(byte[]? buffer)

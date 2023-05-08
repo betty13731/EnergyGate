@@ -25,5 +25,6 @@ public interface IPCommands
 {
     PointsFamily Family { get; }
     IReadOnlyDictionary<PointCommandType, PointCommandContext?> Commands { get; }
-    ValueTask<ResponsePointResult> TryExecute(PointCommandType type, IVirtualPortConnect virtualPortConnect, byte[]? addr, byte[] addCommand, Func<(byte[]?, PointCommandType), ResponsePointResult>? action, CancellationToken? Cancel = default);
+    ValueTask<ResponsePointResult> TryExecute(PointCommandType type, IVirtualPortConnect virtualPortConnect,
+        byte[]? addr, byte[] addCommand, Func<(byte[]?, PointCommandType), ResponsePointResult>? action, CancellationToken? Cancel = default);
 }

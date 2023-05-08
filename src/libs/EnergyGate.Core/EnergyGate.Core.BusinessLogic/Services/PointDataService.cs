@@ -23,13 +23,15 @@ public class PointDataService : IPointDataService
       {DbCommandType.InsertEnergy, @"insert into energy (inquiry_datetimestamp,Device_id,DateTimeStamp,Ap,An,Rp,Rn) values(@date,@id,@date,@data0,@data1,@data2,@data3);" },
       {DbCommandType.InsertError, @"insert into errors (datetimestamp, device_id, error_message) values(@date,@id,@message);"},
       {DbCommandType.InsertPower, @"insert into `power` (device_id, datetimestamp, pi, bad, ap, an, rp, rn) values(@id,@date,@pi,@bad,@data0,@data1,@data2,@data3);
-                                      update devices set lastpowerdatetime = (select max(datetimestamp) from power where device_id = @id) WHERE device_id = @id;"}
+                                      update devices set lastpowerdatetime = (select max(datetimestamp) from power where device_id = @id) WHERE device_id = @id;"},
+        {DbCommandType.InsertInquiry,@"insert into inquirys(inquiry_datetimestamp) values(@date);" }
     };
     public string? this[DbCommandType dbCommand] => _commands[dbCommand];
     public async Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> pointDatas, CancellationToken Cancel = default)
     {
+        var result = 0;
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
-        {
+        {           
             foreach (var commandType in _commands.Keys)
             {
                 try
@@ -41,27 +43,37 @@ public class PointDataService : IPointDataService
                     {
                         case DbCommandType.InsertEnergy:
                             {
-                                var data = entities.Select(p => (Energy)p);
+                                var data = entities?.Select(p => (Energy)p);
                                 await dbContext.Energies.AddRangeAsync(data, Cancel);
-                                var result = await dbContext.SaveChangesAsync(Cancel);
+                                result += await dbContext.SaveChangesAsync(Cancel);
+                            }
+                            break;
+                        case DbCommandType.InsertInquiry:
+                            {
+                                var data = entities?.Select(p => (Inquiry)p);
+                                await dbContext.Inquirys.AddRangeAsync(data, Cancel);
+                                result += await dbContext.SaveChangesAsync(Cancel);
                             }
                             break;
                         case DbCommandType.InsertError:
                             {
-                                await dbContext.Errors.AddRangeAsync(((IEnumerable<Error>)entities), Cancel);
-                                var result = await dbContext.SaveChangesAsync(Cancel);
+                                var data = entities?.Select(p => (Error)p);
+                                await dbContext.Errors.AddRangeAsync(data, Cancel);
+                                result += await dbContext.SaveChangesAsync(Cancel);
                             }
                             break;
                         case DbCommandType.InsertVoltage:
                             {
-                                await dbContext.Voltages.AddRangeAsync((IEnumerable<Voltage>)entities, Cancel);
-                                var result = await dbContext.SaveChangesAsync(Cancel);
+                                var data = entities?.Select(p => (Voltage)p);
+                                await dbContext.Voltages.AddRangeAsync(data, Cancel);
+                                result += await dbContext.SaveChangesAsync(Cancel);
                             }
                             break;
                         case DbCommandType.InsertPower:
                             {
-                                await dbContext.Powers.AddRangeAsync((IEnumerable<Power>)entities, Cancel);
-                                var result = await dbContext.SaveChangesAsync(Cancel);
+                                var data = entities?.Select(p => (Power)p);
+                                await dbContext.Powers.AddRangeAsync(data, Cancel);
+                                result += await dbContext.SaveChangesAsync(Cancel);
                             }
                             break;
                         default:
@@ -78,7 +90,7 @@ public class PointDataService : IPointDataService
                                     batch?.BatchCommands.Add(batchCommand);
                                 });
 
-                                var result = await batch.ExecuteNonQueryAsync(Cancel);
+                                result += await batch.ExecuteNonQueryAsync(Cancel);
                             }
                             break;
                     }
@@ -90,10 +102,10 @@ public class PointDataService : IPointDataService
                     //    await dbContext.Database.OpenConnectionAsync(Cancel);
                     //}
                 }
-                catch (Exception ex) { }
+                catch (Exception ex) { result = 0; }
             }
         }
-        return 0;
+        return result;
     }
     public async Task<IEnumerable<(int id, DateTime date)>> GetLastPowerDates(CancellationToken Cancel = default)
     {

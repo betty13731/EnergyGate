@@ -6,9 +6,11 @@ using EnergyGate.Configurations;
 using EnergyGate.DeviceFactory.Implementation.Command;
 using EnergyGate.DeviceFactory.Implementation.Factory;
 using EnergyGate.Apps.ConsoleClient.Configurations;
+using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
-var host = Host.CreateDefaultBuilder()
+var app = Host.CreateDefaultBuilder()
      .UseContentRoot(Directory.GetCurrentDirectory())    
      .ConfigureAppConfiguration(cfg =>
      {
@@ -26,9 +28,11 @@ var host = Host.CreateDefaultBuilder()
          .AddScoped<PCommandFactory>()
          .AddSingleton<IPCommands, Mercury201Commands>()
          .AddSingleton<IPCommands, Mercury230Commands>()
-         .AddSingleton<IPCommands, SetPschCommands>();
+         .AddSingleton<IPCommands, SetPschCommands>()
+         .AddSingleton<ITimeService,TimeService>()
+         .AddHostedService<TimeService>();
      })     
     .Build();
 
-var console = host.Services.GetRequiredService<IConsoleService>();
+var console = app.Services.GetRequiredService<IConsoleService>();
 console.Run();

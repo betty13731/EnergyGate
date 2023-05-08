@@ -37,5 +37,6 @@ public enum DbCommandType
     InsertVoltage,
     InsertError,
     InsertPower,
+    InsertInquiry,
     PowerHistorySproc
 }

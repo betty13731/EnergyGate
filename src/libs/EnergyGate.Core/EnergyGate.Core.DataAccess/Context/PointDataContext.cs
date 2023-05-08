@@ -9,6 +9,7 @@ public class PointDataContext : DbContext, IPointDataContext
     public DbSet<Power> Powers { get; set; }
     public DbSet<Energy> Energies { get; set; }
     public DbSet<Voltage> Voltages { get; set; }
+    public DbSet<Inquiry> Inquirys {get; set; }
     // protected readonly ILogger<IPointDataContext>? _logger;
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {  }
@@ -18,6 +19,10 @@ public class PointDataContext : DbContext, IPointDataContext
         modelBuilder
         .Entity<Error>()
         .HasKey(o => new { o.Date, o.AccPointId });
+
+       modelBuilder
+      .Entity<Inquiry>()
+      .HasKey(o => new { o.Date });
 
         modelBuilder
         .Entity<Energy>()
@@ -40,7 +45,7 @@ public class PointDataContext : DbContext, IPointDataContext
 
         modelBuilder
            .Entity<Power>()
-           .Property(e => e.IsBad)
+           .Property(e => e.Auto)
               .HasConversion(
                   v => v ? 'r' : 'w',
                   v => v.Equals('w') ? false : true);    

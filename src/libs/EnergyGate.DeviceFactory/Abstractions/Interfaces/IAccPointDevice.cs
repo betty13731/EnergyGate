@@ -6,9 +6,10 @@ namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 public interface IAccPointDevice:IBaseDevice
 {
-    public AccPointDto AccPointDto { get; }
+    AccPointDto AccPointDto { get; }
     PointsFamily Family { get; }
-    Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default);
+    Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
+        DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default);
     // Task<IEnumerable<PointDbCommandContext>> GetHistoryData(DateTime? date = null, CancellationToken token = default);
     void AddCommands(IPCommands? mCommands);
 }

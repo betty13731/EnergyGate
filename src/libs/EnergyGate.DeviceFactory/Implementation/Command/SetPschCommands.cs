@@ -86,6 +86,10 @@ public class SetPschCommands:ModelCommands
 
     public DateTime? ConvertBytesToDeviceDate(byte[]? buffer) {
         var data = buffer?.Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
+        if (data[6] < 2000)
+        {
+            data[6] +=2000;
+        }
         return new DateTime(data[6], data[5], data[4], data[2], data[1], data[0]);
     }
     public (byte[], DateTime) ConvertBytesToCurrentPointer(byte[]? buffer) {       

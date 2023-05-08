@@ -10,19 +10,20 @@ namespace EnergyGate.DeviceFactory.Abstractions.Base;
 public abstract class VirtualPortDevice : BaseDevice, IVirtualPort
 {
     protected readonly IPointDataService? _pointDataService;
-    protected VirtualPortDto? portDTO;
+    protected VirtualPortDto? _portDTO;
+    public VirtualPortDto? PortDto => _portDTO;
     private IVirtualPortConnect _virtualPortConnect;
     public IVirtualPortConnect Connect { get => _virtualPortConnect; private set { _virtualPortConnect = value; } }
     private List<IAccPointDevice>? _points = new();
     public IEnumerable<IAccPointDevice>? AccPoints => _points;
     public VirtualPortDevice(VirtualPortDto? virtualPortDTO, IPointDataService? pointDataService) : base()
     {
-        portDTO = virtualPortDTO; 
+       _portDTO = virtualPortDTO; 
         _pointDataService = pointDataService;
         CheckComPortStatus();
         if (DeviceStatus.Status)
         {
-            Connect = new VirtualPortConnect(portDTO?.Name);
+            Connect = new VirtualPortConnect(_portDTO?.Name);
         }
     }
 
@@ -81,9 +82,9 @@ public abstract class VirtualPortDevice : BaseDevice, IVirtualPort
     }
     private void CheckComPortStatus()
     {
-        var result = (portDTO is null) ? false : SerialPort.GetPortNames().Where(p => p.Equals(portDTO.Name)).Count() > 0;    
+        var result = (_portDTO is null) ? false : SerialPort.GetPortNames().Where(p => p.Equals(_portDTO.Name)).Count() > 0;    
         DeviceStatus = new(result, $"SerialPort {(!result ? "not " : "")}found");
-        portDTO.IsPoll = DeviceStatus.Status;
+        _portDTO.IsPoll = DeviceStatus.Status;
     }
     protected async Task<IPStatus> GetIPStatus()
     {
@@ -92,7 +93,7 @@ public abstract class VirtualPortDevice : BaseDevice, IVirtualPort
         try
         {
             var ping = new Ping();
-            var pingReply = await ping.SendPingAsync(portDTO.NetAddress);
+            var pingReply = await ping.SendPingAsync(_portDTO.NetAddress);
             replyStatus = pingReply.Status;
             message = replyStatus.ToString();
         }
@@ -101,9 +102,9 @@ public abstract class VirtualPortDevice : BaseDevice, IVirtualPort
             message = $"{message}{ex.Message}";
         }
         DeviceStatus = new(replyStatus.Equals(IPStatus.Success), message);
-        portDTO.IsPoll = DeviceStatus.Status;
+        _portDTO.IsPoll = DeviceStatus.Status;
         return replyStatus;
     }
     public virtual async void RebootDevice() => await Task.Delay(1);
-    public override string ToString() => $"{portDTO} {DeviceStatus}";
+    public override string ToString() => $"{_portDTO} {DeviceStatus}";
 }

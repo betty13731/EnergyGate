@@ -22,7 +22,7 @@ public class Power
     [Column("rp")]
     public double Rp { get; set; }
     [Column("auto")]
-    public bool? Auto { get; set; } = true;
+    public bool Auto { get; set; } = true;
     [Column("rn")]
     public double Rn { get; set; }
 }

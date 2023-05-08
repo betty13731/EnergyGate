@@ -52,10 +52,10 @@ public class Mercury201Device : AccPointDevice
                   {
                       {"@date",values.date },
                       { "@data0", values.data[0] },
-                    {"@data1", values.data[1]},
-                    { "@data2", values.data[2] },
-                    {"@data3", values.data[3]},
-                    {"@id", values.id}
+                      {"@data1", values.data[1]},
+                      { "@data2", values.data[2] },
+                      {"@data3", values.data[3]},
+                      {"@id", values.id}
                   }),
                 new DbCommandContext(DbCommandType.PowerHistorySproc,
                    new Dictionary<string, object>() { {"@id", values.id } })

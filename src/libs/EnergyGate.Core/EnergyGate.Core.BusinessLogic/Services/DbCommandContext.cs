@@ -42,16 +42,23 @@ public class DbCommandContext : IDbCommandContext
                 new object[]
                 {
                     new Error() {
-                         Date = (DateTime)values["@date"],
+                        Date = (DateTime)values["@date"],
                         AccPointId = (int)values["@id"],
                         Message = (string)values["@message"]
+                    }
+                },
+            DbCommandType.InsertInquiry =>
+                new object[]
+                {
+                    new Inquiry() {
+                            Date = (DateTime)values["@date"],
                     }
                 },
             DbCommandType.InsertVoltage =>
                 new object[]
                 {
                     new Voltage() {
-                            Date = (DateTime)values["@date"],
+                        Date = (DateTime)values["@date"],
                         AccPointId = (int)values["@id"],
                         Value =(Double)values["@data1"]
                     }
