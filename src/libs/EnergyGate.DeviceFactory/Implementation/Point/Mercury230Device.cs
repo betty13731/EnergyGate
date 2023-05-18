@@ -14,19 +14,21 @@ public class Mercury230Device : AccPointDevice
     private DateTime? lastDbExec;
     private (byte[], DateTime)? lastPointer;
     private byte[]? lastData;
-    private int? m_offset = 0;
+    //private int? m_offset = 0;
     private bool isNewSerial;
+    private int? lastAddr;
     public Mercury230Device(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury230; 
     
     protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         var response = new List<IDbCommandContext>();
-
+        lastDbExec = energyDate;
         var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponsePointResult>?>();
-        if (energyDate != null) operations.Add(PointCommandType.CountsEnergy, CountsEnergy);
-        if (operations.Count is 0) return response;
-
+        operations.Add(PointCommandType.CountsEnergy, CountsEnergy);
+        operations.Add(PointCommandType.DeviceDate, DeviceDate);
+        //if (energyDate != null)
+        
         var init = await Init(virtualPortConnect, Cancel);
         if (init)
         {            
@@ -38,7 +40,7 @@ public class Mercury230Device : AccPointDevice
                 if (!DeviceStatus.Status) break;
             }
             operations.Clear();        
-            if (IsHistory.HasValue && (powerDate != null) && powerDate.Value < DateTime.Now.AddDays(-2))
+            if (IsHistory.HasValue && powerDate.HasValue && (powerDate.Value < DateTime.Now.AddHours(-2)))
             {
                 if (IsHistory.Value)
                 {
@@ -63,29 +65,36 @@ public class Mercury230Device : AccPointDevice
         }
         return response;
     }
- 
+    public ResponsePointResult DeviceDate((byte[]? buffer, PointCommandType type) context)
+    {
+        var date_device = ((Mercury230Commands?)modelCommands)?.ConvertBytesToDeviceDate(context.buffer?.Skip(1).Take(8).ToArray());
+        AccPointDto.DeviceDate = date_device;
+        AccPointDto.LogDate = DateTime.Now;
+        AccPointDto.IsUpdated = true;
+        return new ResponsePointResult() { Options = new(true, $"{context.type}:{date_device}") };
+    }
     private byte[]? PointerToBytes(byte[]? pointer) =>
-       pointer?.Concat(new byte[] { 0x0f }).ToArray();
+       pointer?.Concat(new byte[] { 0x1e }).ToArray();
     
     public async Task<IEnumerable<IDbCommandContext>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
     {
         var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponsePointResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
             { PointCommandType.CurrentPointer,(GetCurrentPointer,null) },
-            {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)},
-
+            {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)}
         };
         var response = new List<IDbCommandContext>();
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect, AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);
         DeviceStatus = result?.Options;
         if (!DeviceStatus.Status) { return  response; }
 
-        result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
-          operations[PointCommandType.ReadFromMemory].action, Cancel);
+        result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr,
+            operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
+            operations[PointCommandType.ReadFromMemory].action, Cancel);
 
         DeviceStatus = result?.Options;
         if (!DeviceStatus.Status) { return response; }
-        Tintegr = lastData[7];
+        Tintegr = lastData[6];
 
         var _T_integr_old = 0;
         var _dateBeg = date?.AddMinutes((double)(Tintegr + (Tintegr == _T_integr_old || _T_integr_old == 0 ? Tintegr : _T_integr_old)));
@@ -93,38 +102,42 @@ public class Mercury230Device : AccPointDevice
         //Проверяем дату первой записи
         try
         {
-            var data = lastData.Skip(2).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
-            m_arxDate = new DateTime(2000 + data[4], data[3], data[2], data[0], data[1], 0);
+            var data = lastData.Skip(1).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
+            m_arxDate = new DateTime(data[4]+2000, data[3], data[2], data[0], data[1], 0);
         }
         catch (Exception ex)
         {
             return response;
         }
         //  если запись существует и совпадает дата расчетная с датой архива или данные уже в архиве есть, то возврат
-        if (m_arxDate.Equals(lastPointer?.Item2) || _dateBeg > lastPointer?.Item2)
+        if (!m_arxDate.Equals(lastPointer?.Item2) || _dateBeg > lastPointer?.Item2)
         {
             return response;
         }
 
         //расчет смещения для _dateBeg кол-во часовых записей
         {
-            var _offset = (int?)((TimeSpan)(lastPointer?.Item2 - _dateBeg)).TotalMinutes / Tintegr;
-            _offset = m_offset - _offset;
+            var _offset = (int?)((TimeSpan)(lastPointer?.Item2 - _dateBeg)).TotalMinutes /(Tintegr*2);
+            _offset = lastAddr - _offset * 0x20;
             // это уже адрес для первой записи профиля
+
+            lastAddr = _offset;
+            if (_offset < 0)
             {
-                var lastAddr = _offset * 0x10;
-                if (_offset < 0)
-                {
-                    lastAddr = (MemSize + 1 + _offset) * 0x10;
-                }
-                byte first = 0x03;
-                if (lastAddr / 0x10 > 0xfff)
-                {
-                    first = (byte)(0x80 + (int)lastPointer?.Item1[0]);
-                }
-                var tmp = new byte[] { first, (byte)(lastAddr / 256), (byte)(lastAddr % 256) };
-                Array.Copy(tmp, lastPointer?.Item1, 3);
+                lastAddr = (MemSize + 1 + _offset) * 0x10;
             }
+            // byte first = 0x03;
+            //if (lastAddr > MemSize * 0x10) lastAddr = 0x10;
+            lastPointer?.Item1.SetValue((byte)0x03, 0);
+            if (_offset > 0xffff)
+            {
+                lastPointer?.Item1.SetValue((byte)(0x80 + (int)0x03), 0);
+            }
+
+            // var tmp = new byte[] { first, (byte)(lastAddr / 256), (byte)(lastAddr  % 256) };
+            // Array.Copy(tmp, lastPointer?.Item1, 3);
+            lastPointer?.Item1.SetValue((byte)(lastAddr/ 256), 1);
+            lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 2);
         }
 
         //начало цикла
@@ -133,10 +146,11 @@ public class Mercury230Device : AccPointDevice
         while (lastDate <= lastPointer?.Item2)
         {
             // если пустая дата, то счетчик был выключен
-            result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
+            result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, 
+                operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
                 operations[PointCommandType.ReadFromMemory].action, Cancel);
-
-            if (lastData.Skip(1).Take(6).Select(p => (int)p).Sum().Equals(0))
+            DeviceStatus = result.Options;
+            if (lastData.Take(6).Select(p => (int)p).Sum().Equals(0))
             {
                 // данные будут нулевые
                 m_arxDate = lastDate;
@@ -145,7 +159,7 @@ public class Mercury230Device : AccPointDevice
             {
                 try
                 {
-                    var data = lastData.Skip(2).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
+                    var data = lastData.Skip(1).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
                     m_arxDate = new DateTime(2000 + data[4], data[3], data[2], data[0], data[1], 0);
                 }
                 catch (Exception ex)
@@ -190,34 +204,32 @@ public class Mercury230Device : AccPointDevice
     }
     private void GetNewAddress()
     {
-        var lastAddr = BytesToAddress(lastPointer?.Item1.Skip(1).ToArray()) * 0x10 + 0x10;
-        if (lastAddr > MemSize * 0x10)
+        lastAddr += 0x10;
+        if (lastAddr > MemSize * 256)
         {
             lastAddr = 0;
         }// переполнение
-        Array.Copy(new byte[] { 0x03, (byte)(lastAddr / 256), (byte)(lastAddr % 256) }, lastPointer?.Item1, 3);
+        Array.Copy(new byte[] { 0x03, (byte)(lastAddr /256), (byte)(lastAddr  % 256)}, lastPointer?.Item1, 3);
        
-        if (lastAddr / 0x10 > 0xfff)
+        if (lastAddr/ 0x10 > 0xffff)
         {
-            lastPointer?.Item1.SetValue((byte)(0x80 + (int)lastPointer?.Item1[0]), 0);
+            lastPointer?.Item1.SetValue((byte)(0x80 + (int)0x03), 0);
         }
     }
     public ResponsePointResult GetCurrentPointer((byte[]? buffer, PointCommandType type) context)
     {
         lastPointer = ((Mercury230Commands?)modelCommands)?.ConvertBytesToCurrentPointer(context.buffer?.Skip(1).ToArray());
         // 17 бит адреса + признак памяти 3       
-        lastPointer?.Item1.SetValue(0x03, 0);
-        m_offset = BytesToAddress(lastPointer?.Item1.Skip(1).ToArray());
-        if (m_offset > 0xfff)
+        lastPointer?.Item1.SetValue((byte)0x03, 0);
+        lastAddr = BytesToAddress(lastPointer?.Item1.Skip(1).ToArray());// - 0x10; // последний записанный адрес
+     
+        if (lastAddr > 0xffff)
         {
-            lastPointer?.Item1.SetValue((byte)(0x80 + (int)lastPointer?.Item1[0]), 0);
-        }
-        {
-            var lastAddr = BytesToAddress(lastPointer?.Item1.Skip(1).ToArray()) * 0x10; // последний записанный адрес
-            lastPointer?.Item1.SetValue((byte)(lastAddr / 256), 1);
-            lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 2);
-        }
-        return new ResponsePointResult() { Options = new(true, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}") };
+            lastPointer?.Item1.SetValue((byte)(0x80 + (int)0x03), 0);
+        }        
+        lastPointer?.Item1.SetValue((byte)(lastAddr / 256), 1);
+        lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 2);
+        return new ResponsePointResult() { Options = new(true, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastPointer?.Item2}") };
     }
 
     public async ValueTask<bool> Init(IVirtualPortConnect virtualPortConnect, CancellationToken Cancel = default)
@@ -274,6 +286,7 @@ public class Mercury230Device : AccPointDevice
             VarIspoln = data[0];
             ConstAcc = data[1] ?? 1000;
             IsHistory = data[2] == 1;
+            MemSize = data[2] == 1 ?  4095 : 0;
             response.Options.Message = $"{context.type}:SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]";
         } 
         return response;
@@ -298,7 +311,7 @@ public class Mercury230Device : AccPointDevice
             {
                 var out1 = (uint)(values.buffer[i * 4 + 1] * 256 * 256 + values.buffer[i * 4 + 2] * 256 * 256 * 256 + values.buffer[i * 4 + 3] + values.buffer[i * 4 + 4] * 256);                
                 result[i] = (out1 == 0xFFFFFFFF) ? 0 :
-                   result[i] = (values.buffer[i * 4 + 1] * 256 * 256 + values.buffer[i * 4 + 2] * 256 * 256 * 256 + values.buffer[i * 4 + 3] + values.buffer[i * 4 + 4] * 256) * values.kt / 1000;
+                result[i] = ((double)(values.buffer[i * 4 + 1] * 256 * 256 + values.buffer[i * 4 + 2] * 256 * 256 * 256 + values.buffer[i * 4 + 3] + values.buffer[i * 4 + 4] * 256)) * values.kt / 1000;
             }
             return (GetDate(), result, AccPointDto.Id);
         });
@@ -338,21 +351,12 @@ public class Mercury230Device : AccPointDevice
             return result;
         });
         convertBytes.LinkTo(dataToQueries);
-        convertBytes.Post((context.buffer, Kt * (ConstAcc ?? 1)));
+        convertBytes.Post((context.buffer, Kt));
         convertBytes.Complete();
         return dataToQueries.Receive();
     }
     public DateTime? GetDate()
     {
-        var result = DateTime.Now;
-        if (result.Minute >= 53 && result.Minute <= 59)
-        {
-            if (lastDbExec is null || !lastDbExec.Value.Hour.Equals(result.Hour))
-            {
-                lastDbExec = result;
-                return new DateTime(result.Year, result.Month, result.Day, result.Hour, 56, 0);
-            }
-        }
-        return null;
+        return lastDbExec;
     }
 }

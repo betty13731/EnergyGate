@@ -11,47 +11,39 @@ public class TimeService : ITimeService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        TimeSpan interval = TimeSpan.FromMinutes(15);
+        TimeSpan interval = TimeSpan.FromMinutes(5);
         //calculate time to run the first time & delay to set the timer      
 
         Action action = ()=>
         {
-            var firstInterval = GetInterval();
-            var t1 = Task.Delay(firstInterval);
-            Console.WriteLine($"{this} TimeBefore:{DateTime.Now} TaskDelay:{firstInterval}");
-            t1.Wait();
-            Console.WriteLine($"{this} TimeAfter:{DateTime.Now}");
+            GetInterval();
             //remove inactive accounts at expected time
             TimeTrigger(null);
-            firstInterval = GetInterval();
-            t1 = Task.Delay(firstInterval);
-            Console.WriteLine($"{this} TimeBefore:{DateTime.Now} TaskDelay:{firstInterval}");
-            t1.Wait();
-            Console.WriteLine($"{this} TimeAfter:{DateTime.Now}");
+            GetInterval();
+            Console.WriteLine($"{this} TimerStarted:{DateTime.Now}");
             //now schedule it to be called every 15 minutes for future
             // timer repeates call
-            _timer = new Timer(
-                TimeTrigger,
-                null,
-                TimeSpan.Zero,
-                interval
-            );
+            _timer = new Timer(TimeTrigger, null, TimeSpan.Zero, interval);
         };
 
         // no need to await this call here because this task is scheduled to run much much later.
         Task.Run(action);
         return Task.CompletedTask;
     }
-    private TimeSpan GetInterval()
+    private void GetInterval()
     {
-        var activeIntervals = new int[] { 11, 26, 41, 56 };
+        var activeIntervals = new int[] {11, 26, 41, 56 };
         var curTime = DateTime.Now;
         var nextRunTime = DateTime.Today.AddHours(curTime.Hour).AddMinutes(activeIntervals.Where(x => x > curTime.Minute).FirstOrDefault());
-        if (curTime.Minute > activeIntervals.Last())
+        if (curTime.Minute >= activeIntervals.Last())
         {
-            nextRunTime = DateTime.Today.AddHours(curTime.Hour + 1).AddMinutes(activeIntervals.First());
+            nextRunTime = DateTime.Today.AddHours(curTime.Hour+1).AddMinutes(activeIntervals.First());
         }
-        return nextRunTime.Subtract(curTime);
+        var taskDelay = nextRunTime.Subtract(curTime);
+        var t1 = Task.Delay(taskDelay);
+        Console.WriteLine($"{this} TimeBefore:{DateTime.Now} TaskDelay:{taskDelay}");
+        t1.Wait();
+        Console.WriteLine($"{this} TimeAfter:{DateTime.Now}");
     }
     public Task StopAsync(CancellationToken cancellationToken)
     {
@@ -64,6 +56,7 @@ public class TimeService : ITimeService
         var pollDate = DateTime.Now;
         Console.WriteLine($"{this} TimePoll:{pollDate}");
         OnTimeTriggered?.Invoke(new DateTime(pollDate.Year,pollDate.Month,pollDate.Day,pollDate.Hour,pollDate.Minute,0));
+        Console.WriteLine($"{this} TimePoll:{DateTime.Now}");
     }
 }
 public class PeriodicHostedService : BackgroundService

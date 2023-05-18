@@ -8,31 +8,26 @@ using EnergyGate.Common.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using System.Threading.Channels;
-using EnergyGate.Core.Core.Domen;
 using EnergyGate.Core.BusinessLogic.Services;
-using Newtonsoft.Json.Linq;
 
 namespace EnergyGate.Apps.ConsoleClient;
 
 public class ConsoleService : IConsoleService
 {
-    private readonly EnergyDeviceFactory _deviceFactory;
     private readonly IServiceScopeFactory _factory;
     private ITimeService _timeService;  
-    //  private readonly IVirtualPortSevice _virtualPortService;
     CancellationTokenSource cs = new CancellationTokenSource();
     Stopwatch stopWatch = new Stopwatch();
     private const string Title = "Опрос электросчетчиков.";
     public bool IsPoll => stopWatch.IsRunning;
+    private bool _isStarted = false;
+    private int _pollType = 0;
     private List<IVirtualPort> _virtualPorts = new List<IVirtualPort>();
     public List<IVirtualPort> VirtualPorts => _virtualPorts;
-    public ConsoleService(IServiceScopeFactory factory, EnergyDeviceFactory deviceFactory,ITimeService timeService)//,IVirtualPortSevice virtualPortService)
+    public ConsoleService(IServiceScopeFactory factory,ITimeService timeService)
     {
         _timeService = timeService;
-        // _virtualPortService = virtualPortService;
         _factory = factory;
-        _deviceFactory = deviceFactory;
     }
 
     private void ConsoleDisplayMessage(string text)
@@ -87,6 +82,62 @@ public class ConsoleService : IConsoleService
         {
             try
             {
+                if (_isStarted)
+                {
+                    var line = Console.ReadLine() ?? string.Empty;
+
+                    if (line.StartsWith("clear"))
+                    {
+                        ClearNotifications(trayIcon);
+                    }
+                    else if (line.StartsWith("set-focus"))
+                    {
+                        SetFocus(trayIcon);
+                    }
+                    else if (line.StartsWith("remove"))
+                    {
+                        Remove(trayIcon);
+                    }
+                    else if (line.StartsWith("create"))
+                    {
+                        Create(trayIcon);
+                    }
+                    else if (line.StartsWith("show"))
+                    {
+                        Show(trayIcon);
+                    }
+                    else if (line.StartsWith("hide"))
+                    {
+                        Hide(trayIcon);
+                    }
+                    else if (line.StartsWith("exit"))
+                    {
+                        Console.WriteLine($"Exit.");
+
+                        await _timeService.StopAsync(cs.Token);
+                        ClearNotifications(trayIcon);
+                        cs.Cancel();
+                        ShowInfo(trayIcon, $"Прервано");
+                        break;
+                    }
+                    else
+                    {
+                        Console.WriteLine($"Command {line} not found.");
+                    }
+                    continue;
+                }
+                {
+                    Console.WriteLine($"Enter PollType [Default - All Accounts, or 0 - only Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230]:");
+                    var numString = Console.ReadLine() ?? string.Empty;
+                    try
+                    {
+                        var result = int.TryParse(numString, out _pollType);
+                    }
+                    catch (FormatException ex)
+                    {
+                        Console.WriteLine(ex.Message);
+                    }
+                }
                 await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
 
                 var dbOptions = asyncScope.ServiceProvider.GetService(typeof(DbConnectionOptions));
@@ -99,71 +150,80 @@ public class ConsoleService : IConsoleService
                     }
                     // if (!(_context as DbContext).Database.CanConnect()) return;
                 }
-
-                var service = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
-                var ports = service.GetAllPorts(cs.Token)?.Result;
-                foreach (var port in ports.Where(p=> p != null && !p.TypeVirtualPort.Equals(TypeVirtualPort.UNKNOWN)))
                 {
-                    //  if (port.TypeVirtualPort is TypeVirtualPort.USR && port.ReqInterval == -1) 
-                    VirtualPorts.Add(_deviceFactory.GetPortDevice(port));
+                    var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
+                    var ports = portService.GetAllPorts(cs.Token)?.Result;
+               
+                    var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
+                    foreach (var port in ports.Where(p => p != null && !p.TypeVirtualPort.Equals(TypeVirtualPort.UNKNOWN)))
+                    {
+                        //  if (port.TypeVirtualPort is TypeVirtualPort.USR && port.ReqInterval == -1) 
+                        VirtualPorts.Add(deviceFactory.GetPortDevice(port));
+                    }
                 }
                 var count = VirtualPorts?.Count() ?? 0;
                 if (count <= 0) return;
 
-                _timeService.OnTimeTriggered += async (pollDate) =>
+                switch (_pollType)
                 {
-                    var isRunning = IsPoll;
-                    ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
-                    if (isRunning) 
-                    {
-                        await Task.Delay(1000);
-                    }
-                   else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.MOXA && p.PortDto.ReqInterval != -1).ToList(), pollDate, cs.Token);
-                };
-             
-                await _timeService.StartAsync(cs.Token);
-                await PortsInfinite(trayIcon,VirtualPorts.Where(p=> p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
-              
-                var line = Console.ReadLine() ?? string.Empty;
-            
-                if (line.StartsWith("clear"))
-                {
-                    ClearNotifications(trayIcon);
+                    case 0:
+                        {
+                            await _timeService.StartAsync(cs.Token);
+                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
+                        }
+                        break;
+                    case 1:
+                        {
+                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            {
+                                var isRunning = IsPoll;
+                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
+                                if (isRunning)
+                                {
+                                    await Task.Delay(1000);
+                                }
+                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.MOXA && p.PortDto.ReqInterval != -1).ToList(), pollDate, cs.Token);
+                            };
+                            await _timeService.StartAsync(cs.Token);
+                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
+                        }
+                        break;
+                    case 2:
+                        {
+                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            {
+                                var isRunning = IsPoll;
+                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
+                                if (isRunning)
+                                {
+                                    await Task.Delay(1000);
+                                }
+                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval != -1
+                                   // && p.PortDto.Id.Equals(28)
+                                    ).ToList(), pollDate, cs.Token);
+                            };
+                            await _timeService.StartAsync(cs.Token);
+                        }
+                        break;
+                    default:
+                        {
+                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            {
+                                var isRunning = IsPoll;
+                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
+                                if (isRunning)
+                                {
+                                    await Task.Delay(1000);
+                                }
+                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.ReqInterval != -1).ToList(), pollDate, cs.Token);
+                            };
+                            await _timeService.StartAsync(cs.Token);
+                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
+                        }
+                        break;
                 }
-                else if (line.StartsWith("set-focus"))
-                {
-                    SetFocus(trayIcon);
-                }
-                else if (line.StartsWith("remove"))
-                {
-                    Remove(trayIcon);
-                }
-                else if (line.StartsWith("create"))
-                {
-                    Create(trayIcon);
-                }
-                else if (line.StartsWith("show"))
-                {
-                    Show(trayIcon);
-                }
-                else if (line.StartsWith("hide"))
-                {
-                    Hide(trayIcon);
-                }
-                else if (line.StartsWith("exit"))
-                {
-                    Console.WriteLine($"Exit.");
-                 
-                    await _timeService.StopAsync(cs.Token);
-                    ClearNotifications(trayIcon);
-                    cs.Cancel();
-                    ShowInfo(trayIcon, $"Прервано");
-                    break;
-                }
-                else
-                {
-                    Console.WriteLine($"Command {line} not found.");
-                }
+                  
+                _isStarted = true;
             }
             catch (Exception exception)
             {

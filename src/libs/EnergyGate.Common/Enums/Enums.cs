@@ -10,6 +10,7 @@ public enum PointsFamily
 {
     Mercury201,
     Mercury230,
+    Mercury234,
     SetPsh
 }
 public enum PointCommandType

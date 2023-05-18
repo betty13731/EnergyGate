@@ -64,7 +64,7 @@ public class VirtualPortConnect : IVirtualPortConnect
     }
     public void Disconnect() => serialPort?.Close();
 
-    public async Task<byte[]?> Read(ICrc crc, byte[] writestr, int bytesToRead, CancellationToken? token = default)
+    public async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
     {
         var countRetries = 0;
         while (serialOptions?.NumberOfRetries > countRetries)
@@ -72,7 +72,7 @@ public class VirtualPortConnect : IVirtualPortConnect
             try
             {
                 await Connect();
-                var writeBuffer = writestr.Concat(crc.GetCrc(writestr)).ToArray();
+                var writeBuffer = writestr?.Concat(crc.GetCrc(writestr)).ToArray();
                 serialPort?.Write(writeBuffer, 0, writeBuffer.Length);
                 await Task.Delay(serialOptions.SleepRead);
                 serialPort?.Read(readBuffer, 0, bytesToRead);

@@ -28,6 +28,7 @@ var app = Host.CreateDefaultBuilder()
          .AddScoped<PCommandFactory>()
          .AddSingleton<IPCommands, Mercury201Commands>()
          .AddSingleton<IPCommands, Mercury230Commands>()
+         .AddSingleton<IPCommands, Mercury234Commands>()
          .AddSingleton<IPCommands, SetPschCommands>()
          .AddSingleton<ITimeService,TimeService>()
          .AddHostedService<TimeService>();

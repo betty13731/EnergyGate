@@ -19,10 +19,10 @@ public class AccPointFactory
             1 => new SetPschDevice(pointDTO),
             2 => new SetPschDevice(pointDTO),
             3 => new Mercury201Device(pointDTO),
-            4 => new Mercury230Device(pointDTO),
+            4 => new Mercury234Device(pointDTO),
             5 => new Mercury230Device(pointDTO),
             6 => new Mercury230Device(pointDTO),
-            7 => new Mercury230Device(pointDTO),
+            7 => new Mercury234Device(pointDTO),
             _ => null,
         };
         var commands = _commandFactory?.Resolve(point.Family);

@@ -3,6 +3,7 @@ using System.Collections;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
+
 namespace EnergyGate.DeviceFactory.Implementation.Command;
 public class Mercury230Commands : ModelCommands
 {
@@ -17,7 +18,7 @@ public class Mercury230Commands : ModelCommands
              new PointCommandContext(PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 7),
              new PointCommandContext(PointCommandType.CountsEnergy, new byte[] { 0x05, 0, 0 }, 19),
              new PointCommandContext(PointCommandType.CurrentPointer, new byte[] { 0x08, 0x13 }, 12),
-             new PointCommandContext(PointCommandType.ReadFromMemory, new byte[] { 0x06 }, 18)
+             new PointCommandContext(PointCommandType.ReadFromMemory, new byte[] { 0x06 }, 33)
         }) { }
 
     public byte[] ConvertBytesToMemoryData(byte[]? buffer) {
@@ -33,12 +34,12 @@ public class Mercury230Commands : ModelCommands
 
         var result = (new double[4] { double.MinValue, double.MinValue, double.MinValue, double.MinValue }, false);
         {
-            var bad = (byte)(buffer[3] >> 1);
+            var bad = (byte)(buffer[2] >> 1);
             var tmp = (byte)((byte)(bad >> 1) << 1);
             result.Item2 = bad - tmp == 0 ? false : true;
         }
         for (var i = 0; i < result.Item1.Length; i++) {
-            var out1 = buffer[9 + i * 2] * 256 + buffer[8 + i * 2];
+            var out1 = buffer[8 + i * 2] * 256 + buffer[7 + i * 2];
             result.Item1[i] = out1 == 0xFFFF ? 0 : (double)out1 * 60 * kt / (2 * const_acc * tIntegr);
         }
         return result;
@@ -51,6 +52,10 @@ public class Mercury230Commands : ModelCommands
             throw new ArgumentException("Не сформирована запись архива после выключения!");
         }
         var data = buffer?.Skip(3).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
+        if (data[4] < 2000)
+        {
+            data[4] += 2000;
+        }
         return ((new byte[] { 0 }).Concat(buffer?.Take(2)).ToArray(), new DateTime(data[4], data[3], data[2], data[0], data[1], 0));
     }
     public double[] ConvertBytesToKoeTransform(byte[]? buffer) {
@@ -104,10 +109,16 @@ public class Mercury230Commands : ModelCommands
     }
 
     public DateTime? ConvertBytesToDeviceDate(byte[]? buffer) {
-        if (buffer is null) {
+        if (buffer is null)
+        {
             throw new NullReferenceException();
         }
-        var data = buffer.Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
-        return new DateTime(data[6], data[5], data[4], data[2], data[1], data[0]);
+       
+        try
+        {
+            var data = buffer.Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();       
+            return new DateTime(data[6]+2000, data[5], data[4], data[2], data[1], data[0]);
+        }
+        catch (Exception ex) { return DateTime.Now; }
     }
 }
