@@ -9,6 +9,8 @@ using EnergyGate.Apps.ConsoleClient.Configurations;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using EnergyGate.DeviceFactory.Abstractions;
+using EnergyGate.DeviceFactory.Services;
 
 var app = Host.CreateDefaultBuilder()
      .UseContentRoot(Directory.GetCurrentDirectory())    
@@ -23,6 +25,7 @@ var app = Host.CreateDefaultBuilder()
          DbConfiguration.ConfigureDbContexts(services, _.Configuration);
          AutoMapperConfiguration.ConfigureMapper(services);
          services.AddScoped<IConsoleService, ConsoleService>()
+         .AddScoped<IPollService,PollService>()
          .AddScoped<EnergyDeviceFactory>()
          .AddScoped<AccPointFactory>()
          .AddScoped<PCommandFactory>()

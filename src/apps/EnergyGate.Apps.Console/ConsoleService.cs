@@ -8,7 +8,7 @@ using EnergyGate.Common.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.DeviceFactory.Abstractions;
 
 namespace EnergyGate.Apps.ConsoleClient;
 
@@ -16,23 +16,18 @@ public class ConsoleService : IConsoleService
 {
     private readonly IServiceScopeFactory _factory;
     private ITimeService _timeService;  
-    CancellationTokenSource cs = new CancellationTokenSource();
-    Stopwatch stopWatch = new Stopwatch();
-    private const string Title = "Опрос электросчетчиков.";
-    public bool IsPoll => stopWatch.IsRunning;
-    private bool _isStarted = false;
-    private int _pollType = 0;
-    private List<IVirtualPort> _virtualPorts = new List<IVirtualPort>();
-    public List<IVirtualPort> VirtualPorts => _virtualPorts;
+    CancellationTokenSource cs = new CancellationTokenSource();  
+    private const string Title = "Опрос электросчетчиков.";  
+   
     public ConsoleService(IServiceScopeFactory factory,ITimeService timeService)
     {
         _timeService = timeService;
         _factory = factory;
     }
 
-    private void ConsoleDisplayMessage(string text)
+    private void DisplayDeviceStatus(object? sender, EventArgs? args)
     {
-        ConsoleHelper.WriteLine(text);
+        ConsoleHelper.WriteLine($"{sender}");
     }
     public async void Run()
     {
@@ -48,8 +43,6 @@ public class ConsoleService : IConsoleService
         {
             Items =
     {
-       // new PopupMenuItem("Create Second", (_, _) => CreateSecond()),
-       // new PopupMenuSeparator(),
         new PopupMenuItem("Show Table", (_, _) => ShowMessage(trayIcon, "message")),
         new PopupMenuItem("Show Info", (_, _) => ShowInfo(trayIcon, "info")),
         new PopupMenuItem("Show Warning", (_, _) => ShowWarning(trayIcon, "warning")),
@@ -77,7 +70,12 @@ public class ConsoleService : IConsoleService
         Console.WriteLine("show            - Shows tray icon");
         Console.WriteLine("hide            - Hides tray icon");
         Console.WriteLine("exit            - Closes console application and clears resources.");
-       
+        
+        var virtualPorts = new List<IVirtualPort>();
+        Stopwatch stopWatch = new Stopwatch();
+        bool _isStarted = false;
+        int _pollType = 0;
+  
         while (true)
         {
             try
@@ -113,9 +111,7 @@ public class ConsoleService : IConsoleService
                     else if (line.StartsWith("exit"))
                     {
                         Console.WriteLine($"Exit.");
-
                         await _timeService.StopAsync(cs.Token);
-                        ClearNotifications(trayIcon);
                         cs.Cancel();
                         ShowInfo(trayIcon, $"Прервано");
                         break;
@@ -127,7 +123,7 @@ public class ConsoleService : IConsoleService
                     continue;
                 }
                 {
-                    Console.WriteLine($"Enter PollType [Default - All Accounts, or 0 - only Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230]:");
+                    Console.WriteLine($"Enter PollType [Default - All Accounts, 3 - Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230]:");
                     var numString = Console.ReadLine() ?? string.Empty;
                     try
                     {
@@ -137,92 +133,123 @@ public class ConsoleService : IConsoleService
                     {
                         Console.WriteLine(ex.Message);
                     }
+                    ShowInfo(trayIcon, $"Enter PollType : {_pollType}");
                 }
-                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-
-                var dbOptions = asyncScope.ServiceProvider.GetService(typeof(DbConnectionOptions));
-                if (dbOptions != null)
-                {
-                    if (!(dbOptions is DbConnectionOptions)) return;
-                    {
-                        var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
-                        if (!serverStatus.Equals(IPStatus.Success)) return;
-                    }
-                    // if (!(_context as DbContext).Database.CanConnect()) return;
-                }
-                {
-                    var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
-                    var ports = portService.GetAllPorts(cs.Token)?.Result;
-               
-                    var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
-                    foreach (var port in ports.Where(p => p != null && !p.TypeVirtualPort.Equals(TypeVirtualPort.UNKNOWN)))
-                    {
-                        //  if (port.TypeVirtualPort is TypeVirtualPort.USR && port.ReqInterval == -1) 
-                        VirtualPorts.Add(deviceFactory.GetPortDevice(port));
-                    }
-                }
-                var count = VirtualPorts?.Count() ?? 0;
-                if (count <= 0) return;
-
-                switch (_pollType)
-                {
-                    case 0:
+                { 
+                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                    
+                    var dbOptions = asyncScope.ServiceProvider.GetService(typeof(DbConnectionOptions));
+                        if (dbOptions != null)
                         {
-                            await _timeService.StartAsync(cs.Token);
-                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
+                            if (!(dbOptions is DbConnectionOptions)) return;
+                            {
+                                var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
+                                if (!serverStatus.Equals(IPStatus.Success)) return;
+                            }
+                            // if (!(_context as DbContext).Database.CanConnect()) return;
+
+                            var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
+                            var ports = portService.GetAllPorts(cs.Token)?.Result;
+
+                            var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
+                            ports?.Where(p => p != null && !p.TypeVirtualPort.Equals(PortsFamily.UNKNOWN)).ToList().ForEach(port =>
+                            {
+                                virtualPorts?.Add(deviceFactory.GetPortDevice(port));
+                            });
+                            virtualPorts?.ForEach(port => { port.PortStatusChanged += DisplayDeviceStatus; });
+                            if ((virtualPorts?.Count() ?? 0) <= 0) return;
                         }
-                        break;
+                }
+                switch (_pollType)
+                {                 
                     case 1:
                         {
-                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            _timeService.OnTimeTriggered += async (s,e) =>
                             {
-                                var isRunning = IsPoll;
-                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
+                                var isRunning = stopWatch.IsRunning;
+                                ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
                                 if (isRunning)
                                 {
                                     await Task.Delay(1000);
                                 }
-                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.MOXA && p.PortDto.ReqInterval != -1).ToList(), pollDate, cs.Token);
+                                else
+                                {
+                                    stopWatch.Restart();
+                                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                                    await pollService.TimeTriggerPool(virtualPorts.Where(p => p.PortDto.TypeVirtualPort is PortsFamily.MOXA && !p.PortDto.ReqInterval.Equals(-1)
+                                    //   && p.PortDto.Id.Equals(23)
+                                    ).ToList(), e.PollTime, cs.Token).ContinueWith(d =>
+                                    {
+                                        var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
+                                        ShowInfo(trayIcon, poll_message);
+                                        Console.WriteLine(poll_message);
+                                        stopWatch.Stop();
+                                    });
+                                }                                   
                             };
-                            await _timeService.StartAsync(cs.Token);
-                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
                         }
                         break;
                     case 2:
+                        _timeService.OnTimeTriggered += async (s, e) =>
                         {
-                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            var isRunning = stopWatch.IsRunning;
+                            ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
+                            if (isRunning)
                             {
-                                var isRunning = IsPoll;
-                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
-                                if (isRunning)
+                                await Task.Delay(1000);
+                            }
+                            else
+                            {
+                                stopWatch.Restart();
+                                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                                var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                                await pollService.TimeTriggerPool(virtualPorts.Where(p => p.PortDto.TypeVirtualPort is PortsFamily.USR && !p.PortDto.ReqInterval.Equals(-1)).ToList(), 
+                                    e.PollTime, cs.Token).ContinueWith(d =>
                                 {
-                                    await Task.Delay(1000);
-                                }
-                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval != -1
-                                   // && p.PortDto.Id.Equals(28)
-                                    ).ToList(), pollDate, cs.Token);
-                            };
-                            await _timeService.StartAsync(cs.Token);
-                        }
+                                    var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
+                                    ShowInfo(trayIcon, poll_message);
+                                    Console.WriteLine(poll_message);
+                                    stopWatch.Stop();
+                                });
+                            }
+                        };
                         break;
                     default:
-                        {
-                            _timeService.OnTimeTriggered += async (pollDate) =>
+                            _timeService.OnTimeTriggered += async (s, e) =>
                             {
-                                var isRunning = IsPoll;
-                                ShowInfo(trayIcon, $"TimeTrigger : {pollDate} Pool is Running {isRunning}");
+                                var isRunning = stopWatch.IsRunning;
+                                ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
                                 if (isRunning)
                                 {
                                     await Task.Delay(1000);
                                 }
-                                else await PortsPool(trayIcon, VirtualPorts.Where(p => p.PortDto.ReqInterval != -1).ToList(), pollDate, cs.Token);
+                                else
+                                {
+                                    stopWatch.Restart();
+                                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                                    await pollService.TimeTriggerPool(virtualPorts.Where(p => !p.PortDto.ReqInterval.Equals(-1)
+                                    ).ToList(), e.PollTime, cs.Token).ContinueWith(d =>
+                                    {
+                                        var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
+                                        ShowInfo(trayIcon, poll_message);
+                                        Console.WriteLine(poll_message);
+                                        stopWatch.Stop();
+                                    });
+                                }
                             };
-                            await _timeService.StartAsync(cs.Token);
-                            await PortsInfinite(trayIcon, VirtualPorts.Where(p => p.PortDto.TypeVirtualPort is TypeVirtualPort.USR && p.PortDto.ReqInterval == -1), cs.Token);
-                        }
                         break;
                 }
-                  
+
+                await _timeService.StartAsync(cs.Token);
+                if (!_pollType.Equals(2))
+                {
+                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                    await pollService.PollInfinite(virtualPorts.Where(p => p.PortDto.TypeVirtualPort is PortsFamily.USR && p.PortDto.ReqInterval.Equals(-1)).ToList());
+                }
+                
                 _isStarted = true;
             }
             catch (Exception exception)
@@ -230,6 +257,7 @@ public class ConsoleService : IConsoleService
                 Console.WriteLine($"Exception: {exception}");
             }
         }
+        virtualPorts?.ForEach(port => { port.PortStatusChanged -= DisplayDeviceStatus; });
     }
     private async Task<IPStatus> GetIPStatus(string ip) {
         var replyStatus = IPStatus.Unknown;
@@ -246,115 +274,12 @@ public class ConsoleService : IConsoleService
         return replyStatus;
     }
 
-    private async Task PortsInfinite(TrayIcon icon,IEnumerable<IVirtualPort> virtualPorts, CancellationToken Cancel = default)
-    {
-        Task.Factory.StartNew(async () =>
-        {
-            while (!Cancel.IsCancellationRequested)
-            {
-                foreach (var port in virtualPorts)
-                {
-                    port.DisplayMessage += ConsoleDisplayMessage;
-                    var result = port.Pool(null, null, Cancel).GetAwaiter().GetResult();
-                    if (port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
-                    {
-                        var items = (from point in port.AccPoints
-                                     where point.AccPointDto.IsUpdated
-                                     select point.AccPointDto).ToList();
-                        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();                        
-                            var service = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
-                            await service.UpdatePoints(items, Cancel);
-                    }
-                }
-                foreach (var port in virtualPorts)
-                {
-                    port.DisplayMessage -= ConsoleDisplayMessage;
-                }
-                await Task.Delay(1000);
-            }
-            Console.WriteLine("Exit");
-        }, Cancel);
-    }
-
-    private async Task PortsPool(TrayIcon icon, List<IVirtualPort> virtualPorts,DateTime? pollDate, CancellationToken Cancel = default)
-    {
-        var count = virtualPorts?.Count() ?? 0;
-        if (count <= 0) return;
-        stopWatch.Restart();
-        ParallelOptions parallelOptions = new() {MaxDegreeOfParallelism = 10};       
-        var countdownEvent = new CountdownEvent(count);
-        var energyDate = pollDate?.Minute == 56 ? pollDate : null;
-        countdownEvent.Reset(count);          
-
-            IEnumerable<(int id, DateTime date)>? powerDates = null;
-            List<(IVirtualPort port, IEnumerable<(int id, DateTime date)>? dates)> context = new();
-            if (energyDate is null)
-            {
-    //опрос профилей
-                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                var service = asyncScope.ServiceProvider.GetRequiredService<IPointDataService>();
-                powerDates = await service.GetLastPowerDates(Cancel);
-            }
-
-            virtualPorts?.ForEach(port =>
-            {
-                port.DisplayMessage += ConsoleDisplayMessage;
-                if (powerDates is null)
-                {
-                    context?.Add((port, null));
-                }
-                else
-                {
-                    var dates = (from pair in powerDates
-                                 join point in port?.AccPoints on pair.id equals point.AccPointDto.Id
-                                 select pair).ToList() ?? null;
-                    context?.Add((port, dates));
-                }
-            });
-            Parallel.ForEach(context, (data, token) =>
-            {               
-                var result = data.port.Pool(energyDate,data.dates, Cancel).GetAwaiter().GetResult();
-                countdownEvent.Signal();
-            });       
-            countdownEvent.Wait();
-            virtualPorts?.ForEach(async port =>
-            {
-                if (port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
-                {
-                    var items = (from point in port.AccPoints
-                                 where point.AccPointDto.IsUpdated
-                                 select point.AccPointDto).ToList();
-                    { 
-                        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();                    
-                        var service = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortSevice>();
-                        await service.UpdatePoints(items, Cancel);
-                    }
-                }
-                port.DisplayMessage -= ConsoleDisplayMessage;
-            });
-        {
-            if (energyDate != null)
-            {
-                var inquiryContext = new DbCommandContext(DbCommandType.InsertInquiry,
-                        new Dictionary<string, object>() {{ "@date", energyDate }});
-                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                var service = asyncScope.ServiceProvider.GetRequiredService<IPointDataService>();
-                await service.ExecuteBatchCommand(new List<DbCommandContext>() { inquiryContext }, Cancel);
-            }
-        }
-            var poll_message = $"Start: {pollDate} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
-            ShowInfo(icon,poll_message);
-            Console.WriteLine(poll_message);
-            countdownEvent.Dispose();
-            stopWatch.Stop();
-    }
      void ShowMessage(TrayIcon trayIcon, string message)
     {
         trayIcon.ShowNotification(
             title: nameof(NotificationIcon.None),
             message: message,
             icon: NotificationIcon.None);
-        Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 
      void ShowInfo(TrayIcon trayIcon, string message)

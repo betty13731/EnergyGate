@@ -21,7 +21,7 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
                   .Property(e => e.TypeVirtualPort)
             .HasConversion(
                 v => v.ToString(),
-                v => (TypeVirtualPort)Enum.Parse(typeof(TypeVirtualPort), v));
+                v => (PortsFamily)Enum.Parse(typeof(PortsFamily), v));
         modelBuilder
    .Property(e => e.IsPoll)
          .HasConversion(

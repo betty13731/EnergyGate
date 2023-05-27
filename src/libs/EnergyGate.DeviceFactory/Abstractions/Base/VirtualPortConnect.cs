@@ -6,8 +6,6 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 public class VirtualPortConnect : IVirtualPortConnect
 {
-    public event Action<string>? DisplayMessage;
-    public event Action<string>? DisplayError;
     private StatusOptions _deviceStatus = new();
     public StatusOptions DeviceStatus => _deviceStatus;
     private SerialPortOptions? serialOptions = new();

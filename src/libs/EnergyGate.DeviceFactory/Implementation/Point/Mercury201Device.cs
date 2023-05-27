@@ -68,7 +68,7 @@ public class Mercury201Device : AccPointDevice
                     new Dictionary<string, object>()
                     {
                         { "@date", values.date },
-                        { "@message", $"'{GetType().Name} addr {values.id} Нет ответа счетчика" },
+                         {"@message", $"TimedOut" },
                         {"@id", values.id}
                     })
                 );

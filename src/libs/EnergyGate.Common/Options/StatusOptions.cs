@@ -1,4 +1,5 @@
-﻿namespace EnergyGate.Common.Options;
+﻿using EnergyGate.Common.Enums; 
+namespace EnergyGate.Common.Options;
 public class StatusOptions
 {
     public bool Status { get; set; } = false;

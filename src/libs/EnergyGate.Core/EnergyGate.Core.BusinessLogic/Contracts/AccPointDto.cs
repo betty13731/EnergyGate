@@ -38,7 +38,7 @@ public class AccPointDto
     public virtual bool IsLinePhaseVoltage => Params.Where(a => a.tag_id.Equals(9)).Any();
     public virtual bool IsInstantValues => Params.Where(a => a.tag_id.Equals(10)).Any();
     public virtual bool IsUpdated { get; set; } = false;
-    public override string ToString() => $"AccPoint {DevTypes} Id/Addr [{Id}/{Addr} {Name}]";
+    public override string ToString() => $"Point {DevTypes.Name} Id/Addr [{Id}/{Addr} {Name}]";
 
     private byte[]? _addrArr;
     public virtual byte[]? AddrArr

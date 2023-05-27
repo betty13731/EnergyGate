@@ -18,16 +18,17 @@ public class Mercury234Device : AccPointDevice
     private bool isNewSerial;
     private int? lastAddr;
     public Mercury234Device(AccPointDto accPointDto) :
-        base(accPointDto) => Family = PointsFamily.Mercury234; 
-    
+        base(accPointDto) => Family = PointsFamily.Mercury234;
+
     protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         var response = new List<IDbCommandContext>();
         lastDbExec = energyDate;
-        var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponsePointResult>?>();
-        operations.Add(PointCommandType.CountsEnergy, CountsEnergy);
-        operations.Add(PointCommandType.DeviceDate, DeviceDate);
-        //if (energyDate != null)
+        var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponsePointResult>?>()
+        {
+            {PointCommandType.CountsEnergy, CountsEnergy },
+            {PointCommandType.DeviceDate, DeviceDate }
+        };//if (energyDate != null)
         
         var init = await Init(virtualPortConnect, Cancel);
         if (init)
@@ -36,6 +37,18 @@ public class Mercury234Device : AccPointDevice
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, null, operation.Value, Cancel);
                 DeviceStatus = result.Options;
+                //if (operation.Key.Equals(PointCommandType.CountsEnergy) && !DeviceStatus.Status && energyDate.HasValue)
+                //{
+                //    response.Add(new DbCommandContext(
+                //      DbCommandType.InsertError,
+                //      new Dictionary<string, object>()
+                //      {
+                //        { "@date", energyDate },
+                //        {"@message", DeviceStatus.Message },
+                //        { "@id", AccPointDto.Id }
+                //      })
+                //  );
+                //}
                 response.AddRange(result.Data);
                 if (!DeviceStatus.Status) break;
             }
@@ -61,6 +74,21 @@ public class Mercury234Device : AccPointDevice
                 DeviceStatus = result.Options;
                 response.AddRange(result.Data);
                 if (!DeviceStatus.Status) break;
+            }
+        }
+        else
+        {
+            if (energyDate.HasValue)
+            {
+                response.Add(new DbCommandContext(
+                  DbCommandType.InsertError,
+                  new Dictionary<string, object>()
+                  {
+                        { "@date", energyDate },
+                        {"@message", DeviceStatus.Message },
+                        { "@id", AccPointDto.Id }
+                  })
+              );
             }
         }
         return response;
@@ -338,7 +366,7 @@ public class Mercury234Device : AccPointDevice
                     new Dictionary<string, object>()
                     {
                         {"@date", values.date },
-                        {"@message", $"'{GetType().Name} addr {values.id} Нет ответа счетчика" },
+                         {"@message", $"TimedOut" },
                         { "@id", values.id}
                     })
                 );

@@ -6,6 +6,7 @@ namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 public interface IAccPointDevice:IBaseDevice
 {
+    event EventHandler PointStatusChanged;
     AccPointDto AccPointDto { get; }
     PointsFamily Family { get; }
     Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,

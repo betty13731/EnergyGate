@@ -5,13 +5,13 @@ using Microsoft.Extensions.Logging;
 namespace EnergyGate.Core.BusinessLogic.Services;
 public class TimeService : ITimeService
 {
-    public event Action<DateTime> OnTimeTriggered;
+    public event EventHandler<PollTimeArgs> OnTimeTriggered;
     private Timer? _timer;
     public TimeService() { }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        TimeSpan interval = TimeSpan.FromMinutes(5);
+        TimeSpan interval = TimeSpan.FromMinutes(15);
         //calculate time to run the first time & delay to set the timer      
 
         Action action = ()=>
@@ -55,7 +55,7 @@ public class TimeService : ITimeService
     {
         var pollDate = DateTime.Now;
         Console.WriteLine($"{this} TimePoll:{pollDate}");
-        OnTimeTriggered?.Invoke(new DateTime(pollDate.Year,pollDate.Month,pollDate.Day,pollDate.Hour,pollDate.Minute,0));
+        OnTimeTriggered?.Invoke(new object(),new() { PollTime = new DateTime(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, pollDate.Minute, 0) });
         Console.WriteLine($"{this} TimePoll:{DateTime.Now}");
     }
 }

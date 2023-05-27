@@ -107,7 +107,7 @@ public class SetPschCommands:ModelCommands
 
         for (var i = 0; i < result.Item1.Length; i++) {
             result.Item2 = result.Item1[i] >= 0x8000;
-            result.Item1[i] = result.Item2 ? result.Item1[i] - 0x8000 : result.Item1[i] * 60 * kt / (2 * const_acc * tIntegr);
+            result.Item1[i] = (result.Item2 ? result.Item1[i] - 0x8000: result.Item1[i]) * 60 * kt / (2 * const_acc * tIntegr);
         }
         return result;
     }

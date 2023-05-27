@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.DeviceFactory.Abstractions;
+using EnergyGate.DeviceFactory.Services;
 namespace EnergyGate.Configurations;
 
 public static class DbConfiguration
@@ -14,8 +16,8 @@ public static class DbConfiguration
     public static void ConfigureDbContexts(IServiceCollection services, IConfiguration config)
     {
         var dbOptions = config.GetSection($"{nameof(DbConnectionOptions)}").Get<DbConnectionOptions>();
-        services.AddSingleton<DbConnectionOptions>(dbOptions);
-        services.AddScoped<IVirtualPortSevice, VirtualPortService>()
+        services.AddSingleton<DbConnectionOptions>(dbOptions)
+        .AddScoped<IVirtualPortService, VirtualPortService>()
         .AddScoped<IDevicesContext, DevicesContext>()
         .AddScoped<IPointDataService, PointDataService>()
         .AddScoped<IPointDataContext, PointDataContext>()

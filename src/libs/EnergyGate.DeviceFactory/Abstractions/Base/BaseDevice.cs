@@ -4,8 +4,8 @@ namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
 public abstract class BaseDevice : IBaseDevice
 {
-    public event Action<string>? DisplayMessage;
-    public event Action<string>? DisplayError;
+  //  public event Action<string>? DisplayMessage;
+   // public event Action<string>? DisplayError;
     private StatusOptions _deviceStatus = new();
     public StatusOptions DeviceStatus
     {
@@ -13,7 +13,7 @@ public abstract class BaseDevice : IBaseDevice
         protected set
         {
             _deviceStatus = value;
-            DisplayMessage?.Invoke($"{this}");
+     //       DisplayMessage?.Invoke($"{this}");
         }
     }
     

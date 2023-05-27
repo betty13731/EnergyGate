@@ -20,9 +20,9 @@ public class EnergyDeviceFactory
     {
         IVirtualPort? port = portDTO?.TypeVirtualPort switch
         {
-            TypeVirtualPort.USR => new UsrPortDevice(portDTO, _pointDataService),
-            TypeVirtualPort.MOXA => new MoxaPortDevice(portDTO, _pointDataService),
-            TypeVirtualPort.UNKNOWN => new VirtualDevice(portDTO, _pointDataService)
+            PortsFamily.USR => new UsrPortDevice(portDTO, _pointDataService),
+            PortsFamily.MOXA => new MoxaPortDevice(portDTO, _pointDataService),
+            PortsFamily.UNKNOWN => new VirtualDevice(portDTO, _pointDataService)
         };
         var points = portDTO?.AccPoints.Select(p => _pointFactory.GetPointDevice(p)).ToList();
         port?.AddPoints(points);

@@ -1,6 +1,12 @@
 ﻿namespace EnergyGate.Common.Enums;
-
-public enum TypeVirtualPort
+public enum Unit
+{
+    None,
+    Point,
+  //  Connect,
+    Port
+}
+public enum PortsFamily
 {
     UNKNOWN,
     MOXA,
@@ -8,6 +14,7 @@ public enum TypeVirtualPort
 }
 public enum PointsFamily
 {
+    None,
     Mercury201,
     Mercury230,
     Mercury234,

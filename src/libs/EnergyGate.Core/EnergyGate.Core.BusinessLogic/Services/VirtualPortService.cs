@@ -5,10 +5,9 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using Microsoft.EntityFrameworkCore;
 using EnergyGate.Core.DataAccess.Context;
-
 namespace EnergyGate.Core.BusinessLogic.Services;
 
-public class VirtualPortService:IVirtualPortSevice
+public class VirtualPortService:IVirtualPortService
 {
     private readonly IMapper _mapper;
     protected readonly IDbContextFactory<DevicesContext> _dbContextFactory;
@@ -18,7 +17,7 @@ public class VirtualPortService:IVirtualPortSevice
         _mapper = mapper;
     }
 
-    public async Task<IEnumerable<VirtualPortDto>?> GetAllPorts(CancellationToken Cancel = new CancellationToken())
+    public async Task<IEnumerable<VirtualPortDto>?> GetAllPorts(CancellationToken Cancel = default)
     {
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
         {
@@ -31,7 +30,7 @@ public class VirtualPortService:IVirtualPortSevice
             catch (Exception ex) { return new List<VirtualPortDto>();}
         }        
     }
-    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByIp(string ip = "", CancellationToken Cancel = new CancellationToken())
+    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByIp(string ip = "", CancellationToken Cancel = default)
     {
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
         {
@@ -44,7 +43,7 @@ public class VirtualPortService:IVirtualPortSevice
             catch (Exception ex) { return new List<VirtualPortDto>(); }
         }
     }
-    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByType(TypeVirtualPort type = TypeVirtualPort.UNKNOWN, CancellationToken Cancel = new CancellationToken())
+    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByType(PortsFamily type = PortsFamily.UNKNOWN, CancellationToken Cancel = default)
     {
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
         {
@@ -57,7 +56,7 @@ public class VirtualPortService:IVirtualPortSevice
             catch (Exception ex) { return new List<VirtualPortDto>(); }
         }
     }
-    public async Task UpdatePoints(IEnumerable<AccPointDto> range, CancellationToken Cancel = new CancellationToken())
+    public async Task UpdatePoints(IEnumerable<AccPointDto> range, CancellationToken Cancel = default)
     {
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
         {

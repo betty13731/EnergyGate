@@ -30,7 +30,8 @@ public class SetPschDevice : AccPointDevice
         lastDbExec = energyDate;
         if (AccPointDto.IsInstantValues) operations.Add(PointCommandType.InstantEnergy, EnergyInstant);
         operations.Add(PointCommandType.DeviceDate, DeviceDate);
-        if (energyDate != null)
+       
+        if (energyDate.HasValue)
         {   
             if (AccPointDto.IsLinePhaseVoltage) operations.Add(PointCommandType.U1Energy, EnergyU1);
             operations.Add(PointCommandType.CountsEnergy, CountsEnergy);
@@ -39,6 +40,7 @@ public class SetPschDevice : AccPointDevice
         virtualPortConnect.Options.WriteTimeout = 1500;
         virtualPortConnect.Options.Parity = AccPointDto.Parity;
         virtualPortConnect.Options.SleepRead = 150;
+
         var init = await Init(virtualPortConnect, Cancel);
         if (init)
         {
@@ -46,6 +48,8 @@ public class SetPschDevice : AccPointDevice
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, null, operation.Value, Cancel);
                 DeviceStatus = result.Options;
+                
+                
                 response.AddRange(result.Data);
                 if (!DeviceStatus.Status) break;
             }
@@ -60,6 +64,21 @@ public class SetPschDevice : AccPointDevice
                 }
             }
         }
+        else
+        {
+            if (energyDate.HasValue)
+            {
+                response.Add(new DbCommandContext(
+                  DbCommandType.InsertError,
+                  new Dictionary<string, object>()
+                  {
+                        { "@date", energyDate },
+                        {"@message", DeviceStatus.Message },
+                        { "@id", AccPointDto.Id }
+                  })
+              );
+            }
+        }
         return response;
     }
 
@@ -69,7 +88,7 @@ public class SetPschDevice : AccPointDevice
     public async Task<IEnumerable<IDbCommandContext>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
     {
         var response = new List<IDbCommandContext>();
-        if (date is null) return response;
+        if (!date.HasValue) return response;
         var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponsePointResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
             {PointCommandType.CurrentPointer,(GetCurrentPointer,null) },
@@ -78,19 +97,20 @@ public class SetPschDevice : AccPointDevice
        
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect,AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);
         DeviceStatus = result.Options;
+     
         if (date > lastPointer?.Item2) return response;
+        
         result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
             operations[PointCommandType.ReadFromMemory].action, Cancel);
 
         DeviceStatus = result.Options;
-        while (lastData?.Take(6).Select(p => (int)p).ToArray().Sum() != lastData?[6] | lastData?[6] == 0)
+        while ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) != lastData?[6] | lastData?[6] == 0)
         {
             GetNewAddress();
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
               operations[PointCommandType.ReadFromMemory].action, Cancel);
             DeviceStatus = result.Options;
         }
-
         var lastDate = lastPointer?.Item2;
         try
         {
@@ -110,7 +130,7 @@ public class SetPschDevice : AccPointDevice
             operations[PointCommandType.ReadFromMemory].action, Cancel);
             DeviceStatus = result.Options;
 
-            if (lastData.Take(6).Select(p => (int)p).Sum().Equals(lastData[6]) && !lastData[6].Equals(0) && !lastData[1].Equals(0) && !lastData[2].Equals(0))
+            if ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) ==lastData?[6] && !lastData[6].Equals(0) && !lastData[1].Equals(0) && !lastData[2].Equals(0))
             {
                 try
                 {
@@ -138,7 +158,7 @@ public class SetPschDevice : AccPointDevice
             DeviceStatus = result.Options;
             if (!DeviceStatus.Status) break;
 
-            if (lastData.Take(6).Select(p => (int)p).Sum().Equals(lastData[6]) &&
+            if (((int)(lastData[0] + lastData[1] + lastData[2] + lastData[3] + lastData[4] + lastData[5]) == (int)lastData[6]) &&
                !lastData.Take(7).Select(p => (int)p).Sum().Equals(0) && !lastData[1].Equals(0) && !lastData[2].Equals(0)) // Заголовок
             {
                 var bytesToHex = lastData.Take(4).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
@@ -184,7 +204,7 @@ public class SetPschDevice : AccPointDevice
                                 {"@pi", Tintegr },
                                 {"@bad", powerData.Value.Item2 }
                          }));
-                DeviceStatus = new(true, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
+                DeviceStatus = new(true, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Bad {(powerData.Value.Item2? 'Y': 'N')} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
             }
             lastDate = lastDate?.AddMinutes((double)Tintegr);
             GetNewAddress(true);
@@ -330,7 +350,7 @@ public class SetPschDevice : AccPointDevice
             var result = new ResponsePointResult() { Options = new(!values.data.Contains(double.MinValue),
                 $"{context.type}: Ap {values.data[0]} An {values.data[1]} Rp {values.data[2]} Rn {values.data[3]}") };
 
-            if (values.date is null) return result;
+            if (!values.date.HasValue) return result;
             if (result.Options.Status)
             {
                 result.Data?.Add(new DbCommandContext(
@@ -352,7 +372,7 @@ public class SetPschDevice : AccPointDevice
                        new Dictionary<string, object>()
                        {
                         { "@date", values.date },
-                        {"@message", $"'{GetType().Name} addr {values.id} Нет ответа счетчика" },
+                        {"@message", $"TimedOut" },
                         { "@id", values.id }
                        })
                    );

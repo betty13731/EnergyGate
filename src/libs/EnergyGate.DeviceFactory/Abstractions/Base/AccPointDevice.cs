@@ -6,8 +6,7 @@ using EnergyGate.Common.Options;
 
 public abstract class AccPointDevice : IAccPointDevice
 {
-    public event Action<string>? DisplayMessage;
-    public event Action<string>? DisplayError;
+    public event EventHandler PointStatusChanged;
 
     private StatusOptions _deviceStatus = new();
     public StatusOptions DeviceStatus
@@ -16,7 +15,7 @@ public abstract class AccPointDevice : IAccPointDevice
         protected set
         {
             _deviceStatus = value;
-            DisplayMessage?.Invoke($"{this}");
+            PointStatusChanged?.Invoke(this, new EventArgs());// null);
         }
     }
     protected IPCommands? modelCommands;
@@ -63,5 +62,5 @@ public abstract class AccPointDevice : IAccPointDevice
         return buffer[0] * 256 + buffer[1];
     }
   
-    public override string ToString() => $"{_accPointDto} {DeviceStatus}";
+    public override string ToString() => $"{_accPointDto} {DeviceStatus.Message}";
 }
