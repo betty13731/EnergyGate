@@ -11,7 +11,6 @@ public interface IAccPointDevice:IBaseDevice
     PointsFamily Family { get; }
     Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default);
-    // Task<IEnumerable<PointDbCommandContext>> GetHistoryData(DateTime? date = null, CancellationToken token = default);
     void AddCommands(IPCommands? mCommands);
 }
 

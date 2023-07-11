@@ -7,8 +7,6 @@ using Microsoft.Extensions.Logging;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
-using EnergyGate.DeviceFactory.Abstractions;
-using EnergyGate.DeviceFactory.Services;
 namespace EnergyGate.Configurations;
 
 public static class DbConfiguration

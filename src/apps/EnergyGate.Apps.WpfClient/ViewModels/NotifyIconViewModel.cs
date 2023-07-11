@@ -5,11 +5,7 @@ using H.NotifyIcon;
 
 namespace EnergyGate.Apps.WpfClient;
 
-/// <summary>
-/// Provides bindable properties and commands for the NotifyIcon. In this sample, the
-/// view model is assigned to the NotifyIcon in XAML. Alternatively, the startup routing
-/// in App.xaml.cs could have created this view model, and assigned it to the NotifyIcon.
-/// </summary>
+
 public partial class NotifyIconViewModel : ObservableObject
 {
     [ObservableProperty]

@@ -1,4 +1,4 @@
-﻿using EnergyGate.Common.Enums; 
+﻿
 namespace EnergyGate.Common.Options;
 public class StatusOptions
 {

@@ -63,8 +63,11 @@ public abstract class VirtualPortDevice : IVirtualPort
                         }
                         catch (Exception ex) { }
                     }
-                    var result = point.GetDataFromDevice(_virtualPortConnect, energyDate, lastPowerDate, Cancel).GetAwaiter().GetResult();
-                    queries.AddRange(result);
+                    var result = await point.GetDataFromDevice(_virtualPortConnect, energyDate, lastPowerDate, Cancel);
+                    if (result.Any())
+                    {
+                        queries.AddRange(result);
+                    }
                 }
                 else if (point.AccPointDto.IsPoll && energyDate.HasValue)
                 {

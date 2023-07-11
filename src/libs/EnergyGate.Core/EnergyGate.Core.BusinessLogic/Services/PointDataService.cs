@@ -102,7 +102,7 @@ public class PointDataService : IPointDataService
                     //    await dbContext.Database.OpenConnectionAsync(Cancel);
                     //}
                 }
-                catch (Exception ex) { result = 0; }
+                catch (Exception ex) { }
             }
         }
         return result;

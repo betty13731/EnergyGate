@@ -5,7 +5,6 @@ using EnergyGate.Apps.ConsoleClient;
 using EnergyGate.Configurations;
 using EnergyGate.DeviceFactory.Implementation.Command;
 using EnergyGate.DeviceFactory.Implementation.Factory;
-using EnergyGate.Apps.ConsoleClient.Configurations;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;

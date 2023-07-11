@@ -1,10 +1,10 @@
 ﻿namespace EnergyGate.Common.Enums;
 public enum Unit
 {
-    None,
-    Point,
+    None, 
   //  Connect,
-    Port
+    Port,
+    Point
 }
 public enum PortsFamily
 {

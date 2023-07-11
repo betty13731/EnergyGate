@@ -8,9 +8,4 @@ public interface IBaseDevice
    // event Action<string> DisplayError;
     StatusOptions DeviceStatus { get; }
 }
-public class DeviceStatusArgs:EventArgs
-{
-    public Unit Device { get; set; }
-    public int? Id { get; set; }
-    public StatusOptions StatusOptions { get; set; }
-}
+

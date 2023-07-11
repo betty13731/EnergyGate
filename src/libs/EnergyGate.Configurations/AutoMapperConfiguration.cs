@@ -2,8 +2,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using EnergyGate.Core.BusinessLogic.Mappings;
 
-namespace EnergyGate.Apps.ConsoleClient.Configurations;
- public static class AutoMapperConfiguration
+namespace EnergyGate.Configurations;
+public static class AutoMapperConfiguration
 {
     public static IServiceCollection ConfigureMapper(this IServiceCollection serviceCollection)
     {
