@@ -10,7 +10,8 @@ public enum PortsFamily
 {
     UNKNOWN,
     MOXA,
-    USR
+    USR,
+    COM
 }
 public enum PointsFamily
 {

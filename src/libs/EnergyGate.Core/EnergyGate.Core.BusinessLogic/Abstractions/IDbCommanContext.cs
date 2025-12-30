@@ -1,5 +1,4 @@
 ﻿using EnergyGate.Common.Enums;
-using EnergyGate.Common.Options;
 
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 public interface IDbCommandContext
@@ -9,6 +8,12 @@ public interface IDbCommandContext
 }
 public class ResponsePointResult
 {
-    public StatusOptions Options { get; init; } = new();
+    public bool Status { get; set; } = false;
+    public string Message { get; set; }= String.Empty;
     public List<IDbCommandContext> Data { get; set; } = new();
+    public void SetStatus(bool pStatus, string? pMessage = null)
+    {
+        Status = pStatus;
+        if (pMessage != null) { Message = pMessage; }
+    }
 }

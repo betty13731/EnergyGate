@@ -6,65 +6,56 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 public class VirtualPortConnect : IVirtualPortConnect
 {
-    private StatusOptions _deviceStatus = new();
-    public StatusOptions DeviceStatus => _deviceStatus;
+    private string statusMessage;
     private SerialPortOptions? serialOptions = new();
     public SerialPortOptions? Options => serialOptions;
-    private SerialPort? serialPort;
+    private readonly SerialPort? serialPort;
     private byte[] readBuffer = new byte[256];
 
-    public VirtualPortConnect(string? port)
+    public VirtualPortConnect(string? port) 
     {
-        if (port != null)
-        {
-            serialPort = new SerialPort(port);
-        }
+        serialPort = (port is null) ? null : new SerialPort(port);
     }
     public async Task Connect()
-    {
+    {       
+        if (serialPort is null) return;
         var tryConnect = 0;
-        if (serialPort != null)
+        while (tryConnect < serialOptions?.ConnectAttempts)
         {
-            while (tryConnect < serialOptions?.ConnectAttempts)
+            if (serialPort.IsOpen) break;
+            try
             {
-                try
-                {
-                    if (!serialPort.IsOpen)
-                    {
-                        serialPort.BaudRate = serialOptions.BaudRate;
-                        serialPort.Parity = serialOptions.Parity;
-                        serialPort.StopBits = serialOptions.StopBits;
-                        serialPort.DataBits = serialOptions.DataBits;
-                        serialPort.WriteTimeout = serialOptions.WriteTimeout;
-                        serialPort.ReadTimeout = serialOptions.ReadTimeout;
+                serialPort.BaudRate = serialOptions.BaudRate;
+                serialPort.Parity = serialOptions.Parity;
+                serialPort.StopBits = serialOptions.StopBits;
+                serialPort.DataBits = serialOptions.DataBits;
+                serialPort.WriteTimeout = serialOptions.WriteTimeout;
+                serialPort.ReadTimeout = serialOptions.ReadTimeout;
 
-                        serialPort.Open();
-                        tryConnect = 0;
-                    }
-                }
-                catch (Exception e)
-                {
-                    DeviceStatus.SetStatus(false, $"Connect() ошибка #{tryConnect} {e.Message}");
-                    tryConnect++;
-                    await Task.Delay(serialOptions.SleepConnect);
-                    Disconnect();
-                    continue;
-                }
-                break;
+                serialPort.Open();
+                tryConnect = 0;
             }
-            if (tryConnect >= serialOptions?.ConnectAttempts)
+            catch (Exception e)
             {
-                Disconnect();
-                throw new ReadException(DeviceStatus.ToString());
+                 statusMessage = $"Connect() ошибка #{tryConnect} {e.Message}";
+                 tryConnect++;
+                 await Task.Delay(serialOptions.SleepConnect);
+                 Disconnect();
+                 continue;
             }
         }
-        return;
+        if (tryConnect >= serialOptions?.ConnectAttempts)
+        {
+            Disconnect();
+            throw new ReadException(statusMessage);
+        }
     }
     public void Disconnect() => serialPort?.Close();
 
     public async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
     {
         var countRetries = 0;
+        
         while (serialOptions?.NumberOfRetries > countRetries)
         {
             try
@@ -80,11 +71,11 @@ public class VirtualPortConnect : IVirtualPortConnect
                     Disconnect();
                     break;
                 }
-                DeviceStatus.SetStatus(false, "Ошибка CRC");
+                statusMessage = "Ошибка CRC";
             }
             catch (Exception e)
             {
-                DeviceStatus.SetStatus(false, "Ошибка TimeOut");
+                statusMessage = "Ошибка TimeOut";
             }
             Array.Clear(readBuffer, 0, readBuffer.Length);
             countRetries++;
@@ -93,23 +84,10 @@ public class VirtualPortConnect : IVirtualPortConnect
         }
         if (serialOptions?.NumberOfRetries <= countRetries)
         {
-            throw new ReadException(DeviceStatus.ToString());
+            throw new ReadException(statusMessage);
         }
         return readBuffer.Take(bytesToRead).ToArray();
     }
-    //public void ApplyOptions(SerialPortOptions options)
-    //{
-    //    serialOptions.BaudRate = options.BaudRate;
-    //    serialOptions.Parity = options.Parity;
-    //    serialOptions.StopBits = options.StopBits;
-    //    serialOptions.DataBits = options.DataBits;
-    //    serialOptions.WriteTimeout = options.WriteTimeout;
-    //    serialOptions.ReadTimeout = options.ReadTimeout;
-    //    serialOptions.ConnectAttempts = options.ConnectAttempts;
-    //    serialOptions.SleepRead = options.SleepRead;
-    //    serialOptions.SleepConnect = options.SleepConnect;
-    //    serialOptions.NumberOfRetries = options.NumberOfRetries;
-    //}
 }
 public class Crc16 : ICrc
 {

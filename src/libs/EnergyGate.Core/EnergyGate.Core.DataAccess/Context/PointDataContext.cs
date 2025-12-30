@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Interfaces;
 namespace EnergyGate.Core.DataAccess.Context;
 
@@ -10,9 +10,8 @@ public class PointDataContext : DbContext, IPointDataContext
     public DbSet<Energy> Energies { get; set; }
     public DbSet<Voltage> Voltages { get; set; }
     public DbSet<Inquiry> Inquirys {get; set; }
-    // protected readonly ILogger<IPointDataContext>? _logger;
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-    {  }
+   
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) {  }
     public PointDataContext(DbContextOptions<PointDataContext> options) : base(options) { }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

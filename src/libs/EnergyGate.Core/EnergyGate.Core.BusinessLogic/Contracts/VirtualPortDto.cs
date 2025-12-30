@@ -9,10 +9,10 @@ public class VirtualPortDto
     public string NetAddress { get; set; }
     public string Location { get; set; }
     public int Order { get; set; }
-    public PortsFamily TypeVirtualPort { get; set; }
+    public PortsFamily Family { get; set; }
     public int ReqInterval { get; set; } = 15;
-    public bool IsPoll { get; set; } = true;
+ //   public bool IsPoll { get; set; } = true;
 
     public virtual ICollection<AccPointDto> AccPoints { get; set; }
-    public override string ToString() => $"Port {TypeVirtualPort} Id:{Id} {Name} IP:{NetAddress}";
+    public override string ToString() => $"{Family} {Name} IP:{NetAddress}";
 }

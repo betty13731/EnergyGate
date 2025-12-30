@@ -6,11 +6,12 @@ namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 public interface IAccPointDevice:IBaseDevice
 {
-    event EventHandler PointStatusChanged;
+    //event EventHandler PointStatusChanged;
+    bool IsUpdated { get; }
     AccPointDto AccPointDto { get; }
     PointsFamily Family { get; }
     Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default);
-    void AddCommands(IPCommands? mCommands);
+    void AddCommands(IPCommands? mCommands);  
 }
 

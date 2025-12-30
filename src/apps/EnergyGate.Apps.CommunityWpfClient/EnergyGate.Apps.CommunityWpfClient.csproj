@@ -1,14 +1,15 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net7.0-windows</TargetFramework>
-
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
-    <StartupObject>EnergyGate.Apps.CommunityWpfClient.App</StartupObject>
-    <Platforms>AnyCPU;x64</Platforms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
-
   <!--
   Uncomment to enable single file exe publishing
   https://learn.microsoft.com/dotnet/core/deploying/single-file/overview
@@ -29,33 +30,37 @@
   -->
 
   <ItemGroup>
-    <ApplicationDefinition Remove="App.xaml" />
     <None Remove="appsettings.Development.json" />
     <None Remove="appsettings.json" />
     <None Remove="Directory.Build.props" />
     <None Remove="Directory.Build.targets" />
     <None Remove="Directory.Packages.props" />
+    <None Remove="Icons\Red.ico" />
     <EmbeddedResource Include="appsettings.Development.json" />
     <EmbeddedResource Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </EmbeddedResource>
-    <Page Include="App.xaml" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Common" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="H.NotifyIcon.Wpf" />
+    <PackageReference Include="MaterialDesignExtensions" />
     <PackageReference Include="MaterialDesignThemes" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="MQTTnet.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\libs\EnergyGate.Configurations\EnergyGate.Configurations.csproj" />
+    <ProjectReference Include="..\EnergyGate.Apps.HostBuilderExtensions\EnergyGate.Apps.HostBuilderExtensions.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Folder Include="Views\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Icons\Red.ico" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 ﻿using AutoMapper;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 
 namespace EnergyGate.Core.BusinessLogic.Mappings;
 
@@ -9,6 +9,7 @@ public class VirtualPortMappingsProfile: Profile
     public VirtualPortMappingsProfile()
     {
         CreateMap<VirtualPort, VirtualPortDto>();
-        CreateMap<VirtualPortDto, VirtualPort>();
+        CreateMap<VirtualPortDto, VirtualPort>()
+          .ForMember(d => d.IsPoll, map => map.Ignore());
     }
 }

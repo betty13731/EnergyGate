@@ -10,15 +10,15 @@ public class Mercury230Commands : ModelCommands
     public Mercury230Commands() : 
         base(PointsFamily.Mercury230, new PointCommandContext[]
        { 
-             new PointCommandContext(PointCommandType.GetStatus, new byte[1], 4),
-             new PointCommandContext(PointCommandType.DisableInit, new byte[1] { 0x02 }, 4),
-             new PointCommandContext(PointCommandType.SetPassword, new byte[] { 0x01, 0x01 }, 4),
-             new PointCommandContext(PointCommandType.VariantIspoln, new byte[] { 0x08, 0x01 }, 19),
-             new PointCommandContext(PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
-             new PointCommandContext(PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 7),
-             new PointCommandContext(PointCommandType.CountsEnergy, new byte[] { 0x05, 0, 0 }, 19),
-             new PointCommandContext(PointCommandType.CurrentPointer, new byte[] { 0x08, 0x13 }, 12),
-             new PointCommandContext(PointCommandType.ReadFromMemory, new byte[] { 0x06 }, 33)
+             new (PointCommandType.GetStatus, new byte[1], 4),
+             new (PointCommandType.DisableInit, new byte[1] { 0x02 }, 4),
+             new (PointCommandType.SetPassword, new byte[] { 0x01, 0x01 }, 4),
+             new (PointCommandType.VariantIspoln, new byte[] { 0x08, 0x01 }, 19),
+             new (PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
+             new (PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 7),
+             new (PointCommandType.CountsEnergy, new byte[] { 0x05, 0, 0 }, 19),
+             new (PointCommandType.CurrentPointer, new byte[] { 0x08, 0x13 }, 12),
+             new (PointCommandType.ReadFromMemory, new byte[] { 0x06 }, 33)
         }) { }
 
     public byte[] ConvertBytesToMemoryData(byte[]? buffer) {

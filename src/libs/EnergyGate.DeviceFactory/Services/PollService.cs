@@ -25,11 +25,11 @@ public class PollService : IPollService
                 {
                     foreach (var port in virtualPorts)
                     {
-                        var result = await port.Pool(null, null, Cancel);
-                        if (result && port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
+                        var result = await port.Poll(null, null, Cancel);
+                        if (result && port.AccPoints.Where(p => p.IsUpdated).Any())
                         {
                             var items = (from point in port.AccPoints
-                                         where point.AccPointDto.IsUpdated
+                                         where point.IsUpdated
                                          select point.AccPointDto).ToList();
                             await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                             var service = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
@@ -43,15 +43,9 @@ public class PollService : IPollService
         else
         {
             var count = virtualPorts?.Count() ?? 0;
-            if (count <= 0)
-            {
-                //   stopwatch.Stop();
-                return;
-            }
             var energyDate = pollDate?.Minute == 56 ? pollDate : null;
             ParallelOptions parallelOptions = new() { MaxDegreeOfParallelism = 10 };
             var countdownEvent = new CountdownEvent(count);
-            //  countdownEvent.Reset(count);
 
             IEnumerable<(int id, DateTime date)>? powerDates = null;
             List<(IVirtualPort port, IEnumerable<(int id, DateTime date)>? dates)> context = new();
@@ -65,45 +59,37 @@ public class PollService : IPollService
 
             virtualPorts?.ToList().ForEach(port =>
             {
-                if (powerDates is null)
-                {
-                    context?.Add((port, null));
-                }
-                else
-                {
-                    var dates = (from pair in powerDates
-                                 join point in port?.AccPoints on pair.id equals point.AccPointDto.Id
-                                 select pair).ToList() ?? null;
-                    context?.Add((port, dates));
-                }
+                context?.Add((port, 
+                   (powerDates is null)? powerDates 
+                        :(from pair in powerDates
+                          join point in port?.AccPoints 
+                          on pair.id equals point.Id
+                          select pair).ToList())
+                );
             });
             Parallel.ForEach(context, async (data, token) =>
             {
-                var result = await data.port.Pool(energyDate, data.dates, Cancel);
+                var result = await data.port.Poll(energyDate, data.dates, Cancel);
                 if (result || Cancel.IsCancellationRequested) countdownEvent.Signal();
             });
             countdownEvent.Wait();
             {
                 await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                
+                var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
+                virtualPorts?.ToList().ForEach(async port =>
                 {
-                    var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
-                    virtualPorts?.ToList().ForEach(async port =>
-                    {
-                        if (port.AccPoints.Where(p => p.AccPointDto.IsUpdated).Any())
-                        {
-                            var items = (from point in port.AccPoints
-                                         where point.AccPointDto.IsUpdated
-                                         select point.AccPointDto).ToList();
-                            await portService.UpdatePoints(items, Cancel);
-                        }
-                    });
-                }
+                    var items = (from point in port.AccPoints
+                                 where point.IsUpdated
+                                 select point.AccPointDto).ToList();
+                    await portService.UpdatePoints(items, Cancel);
+                });
                 if (energyDate != null)
                 {
                     var dbService = asyncScope.ServiceProvider.GetRequiredService<IPointDataService>();
                     await dbService.ExecuteBatchCommand(new List<DbCommandContext>()
                         { new DbCommandContext(DbCommandType.InsertInquiry,
-                          new Dictionary<string, object>() { { "@date", energyDate } }) }, Cancel);
+                          new Dictionary<string, object>() {{"@date", energyDate}})}, Cancel);
                 }
             }
             countdownEvent.Dispose();

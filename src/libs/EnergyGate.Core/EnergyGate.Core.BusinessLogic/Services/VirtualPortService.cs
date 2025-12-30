@@ -1,6 +1,6 @@
 ﻿using AutoMapper;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +23,7 @@ public class VirtualPortService:IVirtualPortService
         {
             try
             {
-                var entities = await dbContext.VirtualPorts.OrderByDescending(o => o.TypeVirtualPort)
+                var entities = await dbContext.VirtualPorts.OrderByDescending(o => o.Family)
                             .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes).Include(a => a.AccPoints).ThenInclude(p => p.Params).ToListAsync();
                 return _mapper.Map<List<VirtualPort>, List<VirtualPortDto>>(entities);
             }
@@ -36,7 +36,7 @@ public class VirtualPortService:IVirtualPortService
         {
             try
             {
-                var entities = await dbContext.VirtualPorts.Where(p => p.NetAddress.StartsWith(ip)).OrderByDescending(o => o.TypeVirtualPort)
+                var entities = await dbContext.VirtualPorts.Where(p => p.NetAddress.StartsWith(ip)).OrderByDescending(o => o.Family)
                             .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes).Include(a => a.AccPoints).ThenInclude(p => p.Params).ToListAsync();
                 return _mapper.Map<List<VirtualPort>, List<VirtualPortDto>>(entities);
             }
@@ -49,14 +49,14 @@ public class VirtualPortService:IVirtualPortService
         {
             try
             {
-                var entities = await dbContext.VirtualPorts.Where(p => p.TypeVirtualPort.Equals(type)).OrderByDescending(o => o.TypeVirtualPort)
+                var entities = await dbContext.VirtualPorts.Where(p => p.Family.Equals(type)).OrderByDescending(o => o.Family)
                             .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes).Include(a => a.AccPoints).ThenInclude(p => p.Params).ToListAsync();
                 return _mapper.Map<List<VirtualPort>, List<VirtualPortDto>>(entities);
             }
             catch (Exception ex) { return new List<VirtualPortDto>(); }
         }
     }
-    public async Task UpdatePoints(IEnumerable<AccPointDto> range, CancellationToken Cancel = default)
+    public async Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default)
     {
         using (var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel))
         {
@@ -69,7 +69,7 @@ public class VirtualPortService:IVirtualPortService
                     {
                         var response = await dbContext.AccPoints.Where(p => p.Id == entity.Id).ExecuteUpdateAsync(s => s
                            .SetProperty(b => b.LogDate, b => entity.LogDate)
-                            .SetProperty(b => b.DeviceDate, b => entity.DeviceDate), Cancel);
+                           .SetProperty(b => b.DeviceDate, b => entity.DeviceDate), Cancel);
                     }
                     catch (Exception ex)
                     { }

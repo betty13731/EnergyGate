@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Interfaces;
 
 namespace EnergyGate.Core.DataAccess.Context;
@@ -24,6 +24,6 @@ public class DevicesContext : DbContext, IDevicesContext
         modelBuilder.ApplyConfiguration(new VirtualPortConfiguration());
         modelBuilder.ApplyConfiguration(new DevTypeConfiguration ());
     }
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken()) =>
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         base.SaveChangesAsync(cancellationToken);
 }

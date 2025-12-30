@@ -7,7 +7,6 @@ public class AccPointDto
     public int Id { get; set; }
     public string Name { get; set; }
     public int Addr { get; set; }
-    //public string VirtualPortName { get; set; } = "COM0";
     public int Speed { get; set; } = 9600;
     public Parity Parity { get; set; } = Parity.None;
     public string? Password { get; set; } = "000000";
@@ -30,14 +29,13 @@ public class AccPointDto
     public int? Dev_cnst { get; set; }
     public int VirtualPortId { get; set; }
     public bool IsHexPass { get; set; }
-   // public DateTime? LastPowerDate { get; set; }
-
+   
     public virtual DevTypeDto DevTypes { get; set; }
     public virtual VirtualPortDto VirtualPorts { get; set; }
     public virtual List<ParamDto> Params { get; set; }
     public virtual bool IsLinePhaseVoltage => Params.Where(a => a.tag_id.Equals(9)).Any();
     public virtual bool IsInstantValues => Params.Where(a => a.tag_id.Equals(10)).Any();
-    public virtual bool IsUpdated { get; set; } = false;
+ 
     public override string ToString() => $"Point {DevTypes.Name} Id/Addr [{Id}/{Addr} {Name}]";
 
     private byte[]? _addrArr;

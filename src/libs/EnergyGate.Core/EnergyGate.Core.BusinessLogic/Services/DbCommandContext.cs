@@ -1,6 +1,6 @@
 ﻿using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 using MySqlConnector;
 using System.Data.Common;
 

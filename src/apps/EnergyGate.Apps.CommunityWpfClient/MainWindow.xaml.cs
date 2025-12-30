@@ -1,19 +1,18 @@
 ﻿using System.Windows.Input;
-
-using EnergyGate.Apps.CommunityWpfClient.ViewModels;
+using MaterialDesignExtensions.Controls;
 namespace EnergyGate.Apps.CommunityWpfClient;
 
 /// <summary>
 /// Interaction logic for MainWindow.xaml
 /// </summary>
-public partial class MainWindow
-{
-    public MainWindow(MainWindowViewModel viewModel)
+public partial class MainWindow: MaterialWindow
+{ 
+    public MainWindow()
     {
-        DataContext = viewModel;
+       
         InitializeComponent();
 
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Close, OnClose));
+       // CommandBindings.Add(new CommandBinding(ApplicationCommands.Close, OnClose));
     }
 
     private void OnClose(object sender, ExecutedRoutedEventArgs e)

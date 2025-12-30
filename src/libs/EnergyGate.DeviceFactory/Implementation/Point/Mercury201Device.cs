@@ -10,7 +10,6 @@ namespace EnergyGate.DeviceFactory.Implementation.Point;
 
 public class Mercury201Device : AccPointDevice
 {
-    private DateTime? lastDbExec;
     public Mercury201Device(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury201;
     
@@ -18,7 +17,7 @@ public class Mercury201Device : AccPointDevice
     {
         virtualPortConnect.Options.SleepRead = 5000;
         var result = await modelCommands.TryExecute(PointCommandType.CountsEnergy, virtualPortConnect, AccPointDto.AddrArr,null, CountsEnergy, Cancel);
-        DeviceStatus = result.Options;
+        ChangeStatus(result.Status,result.Message);
         return result.Data;
     }
  
@@ -35,15 +34,15 @@ public class Mercury201Device : AccPointDevice
             result[0] = Math.Round(s1 + s2,2);
             AccPointDto.LogDate = DateTime.Now;
             if (!result[0].Equals(0)) AccPointDto.DeviceDate = DateTime.Now;
-            AccPointDto.IsUpdated = true;
-            return (GetDate(), result, AccPointDto.Id); ;
+            IsUpdated = true;
+            return (GetDate(), result, Id);
         });
         
         var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponsePointResult> (values =>
         {
-            var result = new ResponsePointResult() { Options = new(!values.data[0].Equals(0), $"{context.type}:{values.data[0]}") };    
+            var result = new ResponsePointResult() { Status = !values.data[0].Equals(0), Message = $"{context.type}:{values.data[0]}" };    
             if (values.date is null) return result;
-            if (result.Options.Status)
+            if (result.Status)
             {
                 result.Data?.AddRange(new[]{
                     new DbCommandContext(
@@ -60,19 +59,18 @@ public class Mercury201Device : AccPointDevice
                 new DbCommandContext(DbCommandType.PowerHistorySproc,
                    new Dictionary<string, object>() { {"@id", values.id } })
                 });
+                return result;
             }
-            else
-            { 
-                result.Data?.Add(new DbCommandContext(
-                    DbCommandType.InsertError,
-                    new Dictionary<string, object>()
-                    {
-                        { "@date", values.date },
-                         {"@message", $"TimedOut" },
-                        {"@id", values.id}
-                    })
-                );
-            }        
+             
+            result.Data?.Add(new DbCommandContext(
+               DbCommandType.InsertError,
+               new Dictionary<string, object>()
+               {
+                   { "@date", values.date },
+                   {"@message", $"TimedOut" },
+                   {"@id", values.id}
+               })
+            );        
             return result;
         });
         convertBytes.LinkTo(dataToQueries);      
@@ -80,10 +78,9 @@ public class Mercury201Device : AccPointDevice
         convertBytes.Complete();
         return dataToQueries.Receive();
     }
-    private DateTime? GetDate()
+    public override DateTime? GetDate()
     {
         var result = DateTime.Now;
-        //return result;
         if (result.Minute >= 53 && result.Minute <= 59)
         {
             if (lastDbExec is null || !lastDbExec.Value.Hour.Equals(result.Hour))

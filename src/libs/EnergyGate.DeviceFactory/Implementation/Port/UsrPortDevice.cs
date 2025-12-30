@@ -9,7 +9,7 @@ public class UsrPortDevice : VirtualPortDevice
 {
     private string? rebootRequest;
     public UsrPortDevice(VirtualPortDto virtualPortDTO, IPointDataService pointDataService) : base(virtualPortDTO, pointDataService)
-        => rebootRequest = $"http://{_portDTO?.NetAddress}/login.cgi";
+        => rebootRequest = $"http://{_portDto?.NetAddress}/login.cgi";
 
     public override async void RebootDevice()
     {
@@ -24,13 +24,13 @@ public class UsrPortDevice : VirtualPortDevice
                     using (var response = await client.GetStreamAsync(rebootRequest))
                     {
                         var reader = new StreamReader(response);
-                        DeviceStatus =  new Common.Options.StatusOptions(false,reader.ReadToEnd());
+                        ChangeStatus(false,reader.ReadToEnd());
                     }
                 }
             }
             catch (Exception ex)
             {
-                DeviceStatus = new Common.Options.StatusOptions(false, $"RebootUSR {this} {ex.Message}");
+                ChangeStatus(false, $"RebootUSR {this} {ex.Message}");
             }
 
             if (GetIPStatus().Equals(IPStatus.TimedOut))

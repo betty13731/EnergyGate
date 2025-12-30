@@ -19,43 +19,42 @@ public abstract class ModelCommands : IPCommands
 
     public async ValueTask<ResponsePointResult> TryExecute(PointCommandType type, IVirtualPortConnect virtualPortConnect, byte[]? addr, byte[] addCommand, Func<(byte[]?,PointCommandType), ResponsePointResult>? action, CancellationToken? token = default)
     {
-        byte[]? readBuffer = null;
-        var response = new ResponsePointResult() { Options = new(true) };
+        byte[]? readBuffer;
+        var response = new ResponsePointResult() { Status = true };
         try
         {
             if (virtualPortConnect is null) throw new ReadException("SerialConnect is null");
-            var command = addr.Concat(pCommands[type].Command);
-            if (addCommand != null)
             {
-                command = command?.Concat(addCommand);
+                var command = (addr?.Concat(pCommands[type].Command)).Concat(addCommand is null ? new byte[] { } : addCommand);
+                readBuffer = await virtualPortConnect.Read(Crc, command?.ToArray(), pCommands[type].BytesRead, token);
             }
-            readBuffer = await virtualPortConnect.Read(Crc, command?.ToArray(), pCommands[type].BytesRead, token);
-
-            if (readBuffer is null) throw new ReadException($"Received null readbuffer {virtualPortConnect}");
-
-            if (addr.SequenceEqual(readBuffer.Take(addr.Length)))
+            if (readBuffer is null)
             {
-                response.Options.SetStatus(!(action is null));
-                if (response.Options.Status)
+                throw new ReadException($"Received null readbuffer {virtualPortConnect}");
+            }
+            else
+            {
+                if (addr.SequenceEqual(readBuffer.Take(addr.Length)))
                 {
-                    var result = action.Invoke((readBuffer,type));
-                    return result;
+                    response.Status = !(action is null);
+                    if (response.Status)
+                    {
+                        return action?.Invoke((readBuffer, type));
+                      //  return result;
+                    }
+                    response.SetStatus(true, "Read OK");
+                    return response;
                 }
-                response.Options.SetStatus(true, "Read OK");
-                return response;
+                response.SetStatus(false, "Ошибка чтения: Адрес не совпадает");
             }
-            response.Options.SetStatus(false, "Ошибка чтения: Адрес не совпадает");
         }
         catch (ReadException ex)
         {
-            ex.ReadError = $"{type} {ex.ReadError}";
-            //    _logger?.LogError(ex, $":{ex.ReadError}");
-            response.Options.SetStatus(false, ex.ReadError);
+            response.SetStatus(false, $"{type} {ex.ReadError}");
         }
         catch (Exception ex)
         {
-            //  _logger?.LogError(ex, $"{this}");
-            response.Options.SetStatus(false, ex.Message);
+            response.SetStatus(false, ex.Message);
         }
         return response;
     }

@@ -11,7 +11,6 @@ namespace EnergyGate.DeviceFactory.Implementation.Point;
 
 public class Mercury234Device : AccPointDevice
 {
-    private DateTime? lastDbExec;
     private (byte[], DateTime)? lastPointer;
     private byte[]? lastData;
     private int? m_offset = 0;
@@ -28,7 +27,7 @@ public class Mercury234Device : AccPointDevice
         {
             {PointCommandType.CountsEnergy, CountsEnergy },
             {PointCommandType.DeviceDate, DeviceDate }
-        };//if (energyDate != null)
+        };
         
         var init = await Init(virtualPortConnect, Cancel);
         if (init)
@@ -36,21 +35,9 @@ public class Mercury234Device : AccPointDevice
             foreach (var operation in operations)
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, null, operation.Value, Cancel);
-                DeviceStatus = result.Options;
-                //if (operation.Key.Equals(PointCommandType.CountsEnergy) && !DeviceStatus.Status && energyDate.HasValue)
-                //{
-                //    response.Add(new DbCommandContext(
-                //      DbCommandType.InsertError,
-                //      new Dictionary<string, object>()
-                //      {
-                //        { "@date", energyDate },
-                //        {"@message", DeviceStatus.Message },
-                //        { "@id", AccPointDto.Id }
-                //      })
-                //  );
-                //}
+                ChangeStatus(result.Status,result.Message);
                 response.AddRange(result.Data);
-                if (!DeviceStatus.Status) break;
+                if (!Status) break;
             }
             operations.Clear();        
             if (IsHistory.HasValue && (powerDate != null) && powerDate.Value < DateTime.Now.AddHours(-2))
@@ -62,7 +49,7 @@ public class Mercury234Device : AccPointDevice
                 }
                 else
                 {
-                    DeviceStatus = new(true);
+                    Status = true;
                     response.Add(new DbCommandContext(DbCommandType.PowerHistorySproc,
                             new Dictionary<string, object>() {{ "@id", AccPointDto.Id } }));
                 }
@@ -71,26 +58,26 @@ public class Mercury234Device : AccPointDevice
             foreach (var operation in operations)
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr,null, operation.Value, Cancel);
-                DeviceStatus = result.Options;
+                ChangeStatus(result.Status, result.Message);
                 response.AddRange(result.Data);
-                if (!DeviceStatus.Status) break;
+                if (!Status) break;
             }
+            return response;
         }
-        else
+       
+        if (energyDate.HasValue)
         {
-            if (energyDate.HasValue)
-            {
-                response.Add(new DbCommandContext(
-                  DbCommandType.InsertError,
-                  new Dictionary<string, object>()
-                  {
-                        { "@date", energyDate },
-                        {"@message", DeviceStatus.Message },
-                        { "@id", AccPointDto.Id }
-                  })
-              );
-            }
+            response.Add(new DbCommandContext(
+                DbCommandType.InsertError,
+                new Dictionary<string, object>()
+                {
+                    { "@date", energyDate },
+                    {"@message", Message },
+                    { "@id", Id }
+                })
+            );
         }
+        
         return response;
     }
     public ResponsePointResult DeviceDate((byte[]? buffer, PointCommandType type) context)
@@ -98,8 +85,8 @@ public class Mercury234Device : AccPointDevice
         var date_device = ((Mercury234Commands?)modelCommands)?.ConvertBytesToDeviceDate(context.buffer?.Skip(1).Take(8).ToArray());
         AccPointDto.DeviceDate = date_device;
         AccPointDto.LogDate = DateTime.Now;
-        AccPointDto.IsUpdated = true;
-        return new ResponsePointResult() { Options = new(true, $"{context.type}:{date_device}") };
+        IsUpdated = true;
+        return new ResponsePointResult() {Status = true, Message = $"{context.type}:{date_device}" };
     }
     private byte[]? PointerToBytes(byte[]? pointer) =>
        pointer?.Concat(new byte[] { 0x0f }).ToArray();
@@ -113,14 +100,14 @@ public class Mercury234Device : AccPointDevice
         };
         var response = new List<IDbCommandContext>();
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect, AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);
-        DeviceStatus = result?.Options;
-        if (!DeviceStatus.Status) { return  response; }
+        ChangeStatus(result.Status, result.Message);
+        if (!Status) { return  response; }
 
         result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
           operations[PointCommandType.ReadFromMemory].action, Cancel);
 
-        DeviceStatus = result?.Options;
-        if (!DeviceStatus.Status) { return response; }
+        ChangeStatus(result.Status, result.Message);
+        if (!Status) return response; 
         Tintegr = lastData[6];
 
         var _T_integr_old = 0;
@@ -171,7 +158,8 @@ public class Mercury234Device : AccPointDevice
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, 
                 operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
                 operations[PointCommandType.ReadFromMemory].action, Cancel);
-            DeviceStatus = result.Options;
+
+            ChangeStatus(result.Status, result.Message);
             if (lastData.Take(6).Select(p => (int)p).Sum().Equals(0))
             {
                 // данные будут нулевые
@@ -198,31 +186,30 @@ public class Mercury234Device : AccPointDevice
                       {
                           {"@date", lastDate?.AddMinutes((double)-Tintegr) },
                           {"@data0", powerData .Value.Item1[0] },
-                           {"@data1", powerData .Value.Item1[1] },
-                            {"@data2", powerData .Value.Item1[2]},
-                            {"@data3", powerData .Value.Item1[3]},
-                            { "@id", AccPointDto.Id },
-                            { "@pi", Tintegr },
+                          {"@data1", powerData .Value.Item1[1] },
+                          {"@data2", powerData .Value.Item1[2]},
+                          {"@data3", powerData .Value.Item1[3]},
+                          { "@id", Id },
+                          { "@pi", Tintegr },
                           { "@bad", powerData .Value.Item2}
                       }));
                     isBad = powerData.Value.Item2;
-                    DeviceStatus = new(true, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
+                    ChangeStatus(true, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
                 }
             }
-            if (DeviceStatus.Status && !isBad)
-            {
-                lastDate = lastDate?.AddMinutes((double)Tintegr);
-                GetNewAddress();
-                continue;
-            }
-            break;
+            if (!Status) break;
+            if (isBad) break;
+            
+            lastDate = lastDate?.AddMinutes((double)Tintegr);
+            GetNewAddress();
         }
         return response;
     }
     public ResponsePointResult DataFromMemory((byte[]? buffer, PointCommandType type) context)
     {
         lastData = context.buffer?.Skip(1).ToArray();
-        return new ResponsePointResult() { Options = new(true, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)} Buffer {Convert.ToHexString(context.buffer)} Array {Convert.ToHexString(lastData)}") };
+        return new ResponsePointResult() {Status = true, 
+            Message = $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)} Buffer {Convert.ToHexString(context.buffer)} Array {Convert.ToHexString(lastData)}" };
     }
     private void GetNewAddress()
     {
@@ -252,7 +239,8 @@ public class Mercury234Device : AccPointDevice
         lastAddr = BytesToAddress(lastPointer?.Item1.Skip(1).ToArray()) * 0x10; // последний записанный адрес
         lastPointer?.Item1.SetValue((byte)(lastAddr / 256), 1);
         lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 2);
-        return new ResponsePointResult() { Options = new(true, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}") };
+        return new ResponsePointResult() {Status = true,
+            Message = $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}" };
     }
 
     public async ValueTask<bool> Init(IVirtualPortConnect virtualPortConnect, CancellationToken Cancel = default)
@@ -270,37 +258,33 @@ public class Mercury234Device : AccPointDevice
             {
                 Ktu = AccPointDto.Ktu;
                 Kti = AccPointDto.Kti;
-                DeviceStatus.Status = true;
-            }
-            else
-            {
-                var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, operation.Value.addCommand, operation.Value.action, Cancel);
-                DeviceStatus = result.Options;
-            }
-            if (DeviceStatus.Status)
-            {
-                if (operation.Key.Equals(PointCommandType.VariantIspoln))
-                {
-                    if (isNewSerial)
-                    {
-                        continue;
-                    }
-                    break;
-                }
+                Status = true;
                 continue;
             }
-            break;
+          
+            {
+                var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, operation.Value.addCommand, operation.Value.action, Cancel);
+                ChangeStatus(result.Status, result.Message);
+            }
+            if (!Status) break;
+
+            if (operation.Key.Equals(PointCommandType.VariantIspoln))
+            {
+                if (!isNewSerial) break;
+            }
         }
-        return DeviceStatus.Status;
+        return Status;
     }
    
     public ResponsePointResult GetStatus((byte[]? buffer, PointCommandType type) context) =>
-           new ResponsePointResult() { Options = new(context.buffer?[1] == 0, $"{context.type}") };
+           new ResponsePointResult() { Status = context.buffer?[1] == 0, Message = $"{context.type}"};
 
     public ResponsePointResult VariantIspoln((byte[]? buffer, PointCommandType type) context)
     {      
         var serNumber = ((Mercury234Commands?)modelCommands)?.ConvertBytesToSerialNumber(context.buffer?.Skip(1).Take(4).ToArray());
-        var response = new ResponsePointResult() { Options = new(true, $"{nameof(PointCommandType.GetSerialNumber)}: SerialNumber {serNumber}") };  
+        var response = new ResponsePointResult() {Status = true,
+            Message = $"{nameof(PointCommandType.GetSerialNumber)}: SerialNumber {serNumber}" };  
+        
         isNewSerial = !serNumber.Equals(SerialNumber);
         if (isNewSerial)
         {
@@ -310,7 +294,7 @@ public class Mercury234Device : AccPointDevice
             ConstAcc = data[1] ?? 1000;
             IsHistory = data[2] == 1;
             MemSize = data[2] == 1 ? 8191 : 0;
-            response.Options.Message = $"{context.type}:SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]";
+            response.Message = $"{context.type}:SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]";
         } 
         return response;
     }
@@ -322,7 +306,7 @@ public class Mercury234Device : AccPointDevice
         
         Ktu = koeTransform[0];
         Kti = koeTransform[1];
-        response.Options.SetStatus(true, $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
+        response.SetStatus(true, $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
         return response;
     }
     public ResponsePointResult CountsEnergy((byte[]? buffer, PointCommandType type) context)
@@ -336,16 +320,16 @@ public class Mercury234Device : AccPointDevice
                 result[i] = (out1 == 0xFFFFFFFF) ? 0 :
                 result[i] = ((double)(values.buffer[i * 4 + 1] * 256 * 256 + values.buffer[i * 4 + 2] * 256 * 256 * 256 + values.buffer[i * 4 + 3] + values.buffer[i * 4 + 4] * 256)) * values.kt / 1000;
             }
-            return (GetDate(), result, AccPointDto.Id);
+            return (GetDate(), result, Id);
         });
       
         var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponsePointResult>(values =>
         {
-            var result = new ResponsePointResult() { Options = new(!values.data.Contains(double.MinValue), 
-                $"{context.type}: Ap {values.data[0]} An {values.data[1]} Rp {values.data[2]} Rn {values.data[3]}") };
+            var result = new ResponsePointResult() { Status = !values.data.Contains(double.MinValue), 
+               Message = $"{context.type}: Ap {values.data[0]} An {values.data[1]} Rp {values.data[2]} Rn {values.data[3]}" };
             
             if (values.date is null) return result;
-            if (result.Options.Status)
+            if (result.Status)
             {
                 result.Data?.Add(new DbCommandContext(
                    DbCommandType.InsertEnergy,
@@ -357,29 +341,25 @@ public class Mercury234Device : AccPointDevice
                        {"@data2", values.data[2]},
                        {"@data3", values.data[3]},
                        { "@id", values.id }
-                 }));             
+                 }));
+                return result;
             }
-            else
-            {
-                result.Data?.Add(new DbCommandContext(
-                    DbCommandType.InsertError,
-                    new Dictionary<string, object>()
-                    {
-                        {"@date", values.date },
-                         {"@message", $"TimedOut" },
-                        { "@id", values.id}
-                    })
-                );
-            }
+           
+            result.Data?.Add(new DbCommandContext(
+                DbCommandType.InsertError,
+                new Dictionary<string, object>()
+                {
+                    {"@date", values.date },
+                        {"@message", $"TimedOut" },
+                    { "@id", values.id}
+                })
+            );
+            
             return result;
         });
         convertBytes.LinkTo(dataToQueries);
         convertBytes.Post((context.buffer, Kt));
         convertBytes.Complete();
         return dataToQueries.Receive();
-    }
-    public DateTime? GetDate()
-    {
-        return lastDbExec;
     }
 }

@@ -31,5 +31,4 @@ Create a new app in your current directory by running.
 ### .editorconfig formatting
 *TODO*
 
-### Testing with Moq.AutoMocker
 *TODO*

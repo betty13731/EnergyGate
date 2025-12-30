@@ -1,7 +1,7 @@
 ﻿using EnergyGate.Common.Options;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
-public interface IVirtualPortConnect : IBaseDevice
+public interface IVirtualPortConnect
 {
     SerialPortOptions Options { get; }
     Task Connect();

@@ -1,6 +1,5 @@
 ﻿using EnergyGate.DeviceFactory.Implementation.Port;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using Microsoft.Extensions.Logging;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
@@ -18,8 +17,9 @@ public class EnergyDeviceFactory
     }
     public IVirtualPort? GetPortDevice(VirtualPortDto? portDTO)
     {
-        IVirtualPort? port = portDTO?.TypeVirtualPort switch
+        IVirtualPort? port = portDTO?.Family switch
         {
+            PortsFamily.COM => new VirtualDevice(portDTO, _pointDataService),
             PortsFamily.USR => new UsrPortDevice(portDTO, _pointDataService),
             PortsFamily.MOXA => new MoxaPortDevice(portDTO, _pointDataService),
             PortsFamily.UNKNOWN => new VirtualDevice(portDTO, _pointDataService)

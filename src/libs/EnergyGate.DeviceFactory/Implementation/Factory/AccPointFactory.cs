@@ -23,6 +23,7 @@ public class AccPointFactory
             5 => new Mercury230Device(pointDTO),
             6 => new Mercury230Device(pointDTO),
             7 => new Mercury234Device(pointDTO),
+            8 => new Mercury234Device(pointDTO),
             _ => null,
         };
         var commands = _commandFactory?.Resolve(point.Family);

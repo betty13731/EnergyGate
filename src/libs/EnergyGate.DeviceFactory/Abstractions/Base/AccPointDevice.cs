@@ -2,25 +2,22 @@
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Common.Options;
 
 public abstract class AccPointDevice : IAccPointDevice
 {
-    public event EventHandler PointStatusChanged;
-
-    private StatusOptions _deviceStatus = new();
-    public StatusOptions DeviceStatus
-    {
-        get => _deviceStatus;
-        protected set
-        {
-            _deviceStatus = value;
-            PointStatusChanged?.Invoke(this, new EventArgs());// null);
-        }
-    }
+    public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;
+    public Unit Unit => Unit.Point;
+    public int Id => _accPointDto.Id;
+    public bool Status { get; set; } = false; 
+    public string? Message { get; set; }
+    public bool IsPoll => _accPointDto.IsPoll;
+    public bool IsUpdated { get; set; } = false;
+   
+    protected DateTime? lastDbExec;    
     protected IPCommands? modelCommands;
     private AccPointDto _accPointDto;
     public AccPointDto AccPointDto => _accPointDto;
+
     protected double Ktu { get; set; }
     protected double Kti { get; set; }
     protected double Kt => Ktu * Kti;
@@ -31,18 +28,19 @@ public abstract class AccPointDevice : IAccPointDevice
     protected int? MemSize { get; set; } = 0;
     protected int? Tintegr { get; set; } = 60;
     public PointsFamily Family { get; protected set; }
-    public AccPointDevice(AccPointDto accPointDto) : base()
+   
+    public AccPointDevice(AccPointDto? accPointDto)
     {
-        _accPointDto = accPointDto;
+        _accPointDto = accPointDto;       
     }
     public void AddCommands(IPCommands? mCommands) => modelCommands = mCommands;
 
     public async Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
-        DateTime? energyDate = null, DateTime? powerDate=null, CancellationToken Cancel = default)
+        DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {        
-        DeviceStatus = new(_accPointDto.IsPoll, $"Участвует в опросе :{_accPointDto.IsPoll}");
         var response = new List<IDbCommandContext>();
-        if (DeviceStatus.Status)
+        ChangeStatus(IsPoll, $"Участвует в опросе :{IsPoll}");
+        if (Status)
         {
             var result = await DataWork(virtualPortConnect, energyDate,powerDate, Cancel);
             response.AddRange(result);    
@@ -62,5 +60,15 @@ public abstract class AccPointDevice : IAccPointDevice
         return buffer[0] * 256 + buffer[1];
     }
   
-    public override string ToString() => $"{_accPointDto} {DeviceStatus.Message}";
+    public override string ToString() => $"{_accPointDto} {Message}";
+    public virtual DateTime? GetDate()
+    {
+        return lastDbExec;
+    }
+    public void ChangeStatus(bool pStatus, string? pMessage)
+    {
+        Status = pStatus;
+        if (pMessage != null) { Message = pMessage; }
+        StatusChanged?.Invoke(this, new());
+    }
 }

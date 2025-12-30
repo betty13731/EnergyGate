@@ -10,18 +10,18 @@ public class SetPschCommands:ModelCommands
     public SetPschCommands() : 
         base(PointsFamily.SetPsh, new PointCommandContext[]
         {
-            new PointCommandContext(PointCommandType.GetStatus, new byte[1], 4),
-            new PointCommandContext(PointCommandType.SetPassword, new byte[] { 0x01 }, 4),
-            new PointCommandContext(PointCommandType.VariantIspoln, new byte[] { 0x08, 0x12 }, 6),
-            new PointCommandContext(PointCommandType.GetSerialNumber, new byte[] { 0x08, 0 }, 10),
-            new PointCommandContext(PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 13),
-            new PointCommandContext(PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
-            new PointCommandContext(PointCommandType.TimeIntegr, new byte[] { 0x08, 0x6 }, 5),
-            new PointCommandContext(PointCommandType.CountsEnergy, new byte[] { 0x0A, 0, 0, 0, MaskaOtveta, 0 }, GetCountEnergyReadBytes()),
-            new PointCommandContext(PointCommandType.InstantEnergy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
-            new PointCommandContext(PointCommandType.U1Energy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
-            new PointCommandContext(PointCommandType.CurrentPointer, new byte[] { 0x08, 0x04 }, 10),
-            new PointCommandContext(PointCommandType.ReadFromMemory, new byte[] { 0x06, 0x03 }, 11)
+            new (PointCommandType.GetStatus, new byte[1], 4),
+            new (PointCommandType.SetPassword, new byte[] { 0x01 }, 4),
+            new (PointCommandType.VariantIspoln, new byte[] { 0x08, 0x12 }, 6),
+            new (PointCommandType.GetSerialNumber, new byte[] { 0x08, 0 }, 10),
+            new (PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 13),
+            new (PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
+            new (PointCommandType.TimeIntegr, new byte[] { 0x08, 0x6 }, 5),
+            new (PointCommandType.CountsEnergy, new byte[] { 0x0A, 0, 0, 0, MaskaOtveta, 0 }, GetCountEnergyReadBytes()),
+            new (PointCommandType.InstantEnergy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
+            new (PointCommandType.U1Energy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
+            new (PointCommandType.CurrentPointer, new byte[] { 0x08, 0x04 }, 10),
+            new (PointCommandType.ReadFromMemory, new byte[] { 0x06, 0x03 }, 11)
         }) { }
 
     public double[] ConvertBytesToKoeTransform(byte[]? buffer) {

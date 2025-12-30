@@ -5,9 +5,11 @@ using Microsoft.Extensions.Logging;
 namespace EnergyGate.Core.BusinessLogic.Services;
 public class TimeService : ITimeService
 {
+    private readonly ILogger<TimeService> _logger;
+    public TimeSpan[] PollIntervals { get; } = [new (0,11,0),new(0, 26, 0), new(0, 41, 0), new(0, 56, 0)];
     public event EventHandler<PollTimeArgs> OnTimeTriggered;
     private Timer? _timer;
-    public TimeService() { }
+    public TimeService(ILogger<TimeService> logger) { _logger = logger; }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -20,7 +22,7 @@ public class TimeService : ITimeService
             //remove inactive accounts at expected time
             TimeTrigger(null);
             GetInterval();
-            Console.WriteLine($"{this} TimerStarted:{DateTime.Now}");
+            _logger.LogDebug($"{this} TimerStarted:{DateTime.Now}");
             //now schedule it to be called every 15 minutes for future
             // timer repeates call
             _timer = new Timer(TimeTrigger, null, TimeSpan.Zero, interval);
@@ -31,19 +33,18 @@ public class TimeService : ITimeService
         return Task.CompletedTask;
     }
     private void GetInterval()
-    {
-        var activeIntervals = new int[] {11, 26, 41, 56 };
+    {      
         var curTime = DateTime.Now;
-        var nextRunTime = DateTime.Today.AddHours(curTime.Hour).AddMinutes(activeIntervals.Where(x => x > curTime.Minute).FirstOrDefault());
-        if (curTime.Minute >= activeIntervals.Last())
+        var nextRunTime = DateTime.Today.AddHours(curTime.Hour).AddMinutes(PollIntervals.Where(x => x.Minutes > curTime.Minute).FirstOrDefault().TotalMinutes);
+        if (curTime.Minute >= PollIntervals.Last().TotalMinutes)
         {
-            nextRunTime = DateTime.Today.AddHours(curTime.Hour+1).AddMinutes(activeIntervals.First());
+            nextRunTime = DateTime.Today.AddHours(curTime.Hour + 1).AddMinutes(PollIntervals.First().TotalMinutes);
         }
         var taskDelay = nextRunTime.Subtract(curTime);
         var t1 = Task.Delay(taskDelay);
-        Console.WriteLine($"{this} TimeBefore:{DateTime.Now} TaskDelay:{taskDelay}");
+        _logger.LogDebug($"{this} TimeBefore:{DateTime.Now} TaskDelay:{taskDelay}");
         t1.Wait();
-        Console.WriteLine($"{this} TimeAfter:{DateTime.Now}");
+        _logger.LogDebug($"{this} TimeAfter:{DateTime.Now}");
     }
     public Task StopAsync(CancellationToken cancellationToken)
     {
@@ -54,9 +55,18 @@ public class TimeService : ITimeService
     private void TimeTrigger(object state)
     {
         var pollDate = DateTime.Now;
-        Console.WriteLine($"{this} TimePoll:{pollDate}");
-        OnTimeTriggered?.Invoke(new object(),new() { PollTime = new DateTime(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, pollDate.Minute, 0) });
-        Console.WriteLine($"{this} TimePoll:{DateTime.Now}");
+        _logger.LogDebug($"{this} TimePoll:{pollDate}");
+        var ruleMinutes = PollIntervals.Where(x => x.Minutes >= pollDate.Minute).FirstOrDefault().Minutes;
+        pollDate = new(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, pollDate.Minute, 0);
+        if (ruleMinutes is not 0 && pollDate.Minute - ruleMinutes != 0)
+        {
+            var newPollDate = new DateTime(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, ruleMinutes, 0);
+            _logger.LogDebug($"{this} TimePoll:{pollDate} new TimePoll: {newPollDate}");
+            pollDate = newPollDate;
+        }
+        OnTimeTriggered?.Invoke(new object(), new() { PollTime = pollDate });
+
+        _logger.LogDebug($"{this} TimePoll:{DateTime.Now}");
     }
 }
 public class PeriodicHostedService : BackgroundService

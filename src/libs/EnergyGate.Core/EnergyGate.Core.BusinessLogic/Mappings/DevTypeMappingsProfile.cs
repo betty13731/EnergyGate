@@ -1,6 +1,6 @@
 ﻿using AutoMapper;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 
 namespace EnergyGate.Core.BusinessLogic.Mappings;
 

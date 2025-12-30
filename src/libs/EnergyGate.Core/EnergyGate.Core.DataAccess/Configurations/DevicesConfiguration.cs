@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using EnergyGate.Core.Core.Domen;
+using EnergyGate.Core.Domen.Entities;
 using System.IO.Ports;
 using EnergyGate.Common.Enums;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -14,11 +14,11 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
 {
     public void Configure(EntityTypeBuilder<VirtualPort> modelBuilder)
     {
-        modelBuilder  .HasMany(c => c.AccPoints)
+        modelBuilder.HasMany(c => c.AccPoints)
            .WithOne(e => e.VirtualPorts);
-        // .IsRequired();
+      
         modelBuilder
-                  .Property(e => e.TypeVirtualPort)
+                  .Property(e => e.Family)
             .HasConversion(
                 v => v.ToString(),
                 v => (PortsFamily)Enum.Parse(typeof(PortsFamily), v));
@@ -33,14 +33,10 @@ public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
 {
     public void Configure(EntityTypeBuilder<AccPoint> modelBuilder)
     {
-        //modelBuilder
-        //       .HasOne(c => c.DevTypes)
-        //       .WithMany(e => e.AccPoints);
-       
         modelBuilder          
                    .HasMany(c => c.Params)
            .WithOne(e => e.AccPoints);
-        // .IsRequired();
+   
         modelBuilder
            .Property<string>("com_port");
     modelBuilder
@@ -83,10 +79,5 @@ public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
 }
 public class DevTypeConfiguration : IEntityTypeConfiguration<DevType>
 {
-    public void Configure(EntityTypeBuilder<DevType> modelBuilder)
-    {
-        //modelBuilder
-        //       .HasMany(c => c.AccPoints)
-        //        .WithOne(e => e.DevTypes);
-    }
+    public void Configure(EntityTypeBuilder<DevType> modelBuilder) { }
 }
