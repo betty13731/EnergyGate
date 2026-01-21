@@ -11,7 +11,7 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.Apps.ConsoleClient.Interfaces;
 using EnergyGate.Apps.ConsoleClient.Helpers;
-using System;
+using EnergyGate.Clients.Abstractions;
 
 namespace EnergyGate.Apps.ConsoleClient.Services;
 
@@ -163,7 +163,7 @@ public class ConsoleService : IConsoleService
                         var ports = await portService.GetAllPorts(cs.Token);
                         if (ports.Any())
                         {
-                            ports.Where(p => p != null && p.Family.Equals(PortsFamily.COM)).ToList()
+                            ports.Where(p => p != null && !p.Family.Equals(PortsFamily.UNKNOWN)).ToList()
                             .ForEach(port =>
                             {
                                 virtualPorts?.Add(deviceFactory.GetPortDevice(port));
@@ -242,8 +242,9 @@ public class ConsoleService : IConsoleService
                         stopWatch.Restart();
                         await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                         var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                      
                         await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(15)).ToList(), e.PollTime, 15, cs.Token)
-                         .ContinueWith(d =>
+                        .ContinueWith(d =>
                         {
                             var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
                             ShowInfo(trayIcon, poll_message);

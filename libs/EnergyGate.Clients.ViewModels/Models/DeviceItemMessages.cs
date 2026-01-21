@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.Messaging.Messages;
-using EnergyGate.Common.ViewModels;
 
-namespace EnergyGate.Apps.CommunityWpfClient.Entities.Device;
+namespace EnergyGate.Clients.Models;
 
 public record DeviceItemMessage(DeviceItem Item);
 public record DevicesProcessingInitMessage(); 

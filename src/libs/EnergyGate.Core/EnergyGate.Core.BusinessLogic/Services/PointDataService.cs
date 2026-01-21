@@ -3,7 +3,6 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using MySqlConnector;
 using System.Data;
 

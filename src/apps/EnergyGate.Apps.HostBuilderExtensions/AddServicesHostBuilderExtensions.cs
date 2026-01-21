@@ -1,5 +1,5 @@
-﻿using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Core.BusinessLogic.Services;
+﻿using EnergyGate.Clients.Abstractions;
+using EnergyGate.Clients.Services;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,13 +11,18 @@ public static class AddServicesHostBuilderExtensions
 {
     public static IHostBuilder AddServices(this IHostBuilder host)
     {
-        host.ConfigureServices(services =>
-        {
-            services.AddScoped<IPollService, PollService>()
-             .AddSingleton<ITimeService, TimeService>()
-             .AddHostedService<TimeService>();
-        });
+        host.ConfigureServices(AddServices);
 
         return host;
+    }
+    public static void AddServices(IServiceCollection services)
+    {
+        services.AddScoped<IPollService, PollService>();
+
+        // Регистрируем реализацию как один синглтон, затем сопоставляем интерфейс
+        // и используем тот же экземпляр как хост-сервис.
+        services.AddSingleton<TimeService>()
+                .AddSingleton<ITimeService>(sp => sp.GetRequiredService<TimeService>());
+              //  .AddHostedService(sp => sp.GetRequiredService<TimeService>());
     }
 }

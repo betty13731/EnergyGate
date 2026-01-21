@@ -1,8 +1,8 @@
-﻿using EnergyGate.Core.BusinessLogic.Abstractions;
+﻿using EnergyGate.Clients.Abstractions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace EnergyGate.Core.BusinessLogic.Services;
+namespace EnergyGate.Clients.Services;
 public class TimeService : ITimeService
 {
     private readonly ILogger<TimeService> _logger;

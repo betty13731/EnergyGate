@@ -1,21 +1,30 @@
 ﻿using System.Collections.ObjectModel;
+using System.Runtime.Versioning;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using EnergyGate.Apps.CommunityWpfClient.Entities.Device;
-using EnergyGate.Common.ViewModels;
 
-using MaterialDesignExtensions.Model;
+using EnergyGate.Clients.Models;
+#if HAS_WPF
+using MaterialDesignExtensions;
 using MaterialDesignThemes.Wpf;
-namespace EnergyGate.Apps.CommunityWpfClient.ViewModels;
+#endif
+
+
+namespace EnergyGate.Clients.ViewModels;
 //public static void Sort<T>(this ObservableCollection<T> collection, Func<T, T> keySelector) where T : IComparable
 //{
 //    List<T> sorted = collection.OrderBy(keySelector).ToList();
 //    for (int i = 0; i < sorted.Count(); i++)
 //        collection.Move(collection.IndexOf(sorted[i]), i);
 //}
-public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceItemMessage>,IRecipient<DevicesProcessingInitMessage>
+public class ViewModelBase : ObservableObject
 {
+}
+
+public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemMessage>,IRecipient<DevicesProcessingInitMessage>
+{
+#if HAS_WPF
     public List<INavigationItem> NavigationItems
     {
         get
@@ -29,7 +38,8 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceIt
                 };
         }
     }
-    //[ObservableProperty]
+#endif
+    ////[ObservableProperty]
     //[NotifyCanExecuteChangedFor(nameof(IncrementCountCommand))]
     private readonly ObservableCollection <DeviceItemViewModel> _deviceItems;
 
@@ -40,7 +50,7 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceIt
         _deviceItems = new();
         _messenger = messenger;
         _messenger.RegisterAll(this);
-      // InitDevicesCommand = new AsyncRelayCommand(InitDevicesAsync);
+     //  InitDevicesCommand = new AsyncRelayCommand(InitDevicesAsync);
     }
     public IAsyncRelayCommand InitDevicesCommand { get; }
     private async Task InitDevicesAsync()
@@ -52,15 +62,11 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceIt
         {
             //_deviceItems.Clear();
             var result = await _messenger.Send<DeviceItemsRequestMessage>();
-            foreach (var item in result)
-            {
-                System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                {
-                    _deviceItems.Add(new DeviceItemViewModel(item));
-                   
-                });
-            }
-            OnPropertyChanged(nameof(DeviceItems));
+          
+            result.OrderBy(e => e.Id).ToList().ForEach(item =>
+                                 _deviceItems.Add(new DeviceItemViewModel(item)));
+
+                OnPropertyChanged(nameof(DeviceItems));
         }
         catch (Exception ex)
         {
@@ -74,15 +80,11 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceIt
         {
             //_deviceItems.Clear();
             var result = await _messenger.Send<DeviceItemsRequestMessage>();
-            foreach (var item in result.OrderBy(e =>e.Id))
-            {
-                System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                {
-                    _deviceItems.Add(new DeviceItemViewModel(item));
-                });
-            }
-            OnPropertyChanged(nameof(DeviceItems));
 
+            result.OrderBy(e =>e.Id).ToList().ForEach(item =>         
+                    _deviceItems.Add(new DeviceItemViewModel(item)));
+
+            OnPropertyChanged(nameof(DeviceItems));
         }
         catch (Exception ex)
         {
@@ -111,15 +113,11 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<DeviceIt
             Message = item.Message;
             var element = _deviceItems.Where(e => e.Id.Equals(item.ParentId.Equals(0) ? item.Id : item.ParentId)).FirstOrDefault();
             element.Status = item.Status;
-           // System.Windows.Application.Current.Dispatcher.Invoke(() =>
-            //{
-              
-                if (item.ParentId.Equals(0))
-                {
-                    element.Message = item.Message;
-                }
-                else element.ProcessMessage = item.Message;
-            //});
+         
+            if (item.ParentId.Equals(0))
+               element.Message = item.Message;
+            
+            else element.ProcessMessage = item.Message;
         }
         catch (AggregateException ex)
         {

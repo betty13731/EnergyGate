@@ -1,5 +1,4 @@
-﻿using System.ComponentModel;
-namespace EnergyGate.Common.Options;
+﻿namespace EnergyGate.Common.Options;
 
 public class AppOptions
 {     

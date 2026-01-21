@@ -1,12 +1,9 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-namespace EnergyGate.Apps.CommunityWpfClient.Services;
+using EnergyGate.Clients.Abstractions;
+namespace EnergyGate.Clients.Services;
 
-public interface IScopedProcessingService
-{
-    Task DoWorkAsync(CancellationToken stoppingToken);
-}
 public sealed class ScopedBackgroundService : BackgroundService
 {
     private readonly ILogger<ScopedBackgroundService> _logger;

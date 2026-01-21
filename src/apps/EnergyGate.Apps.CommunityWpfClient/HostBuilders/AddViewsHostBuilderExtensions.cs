@@ -1,7 +1,9 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿#define HAS_WPF
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using EnergyGate.Apps.CommunityWpfClient;
-using EnergyGate.Apps.CommunityWpfClient.ViewModels;
+using EnergyGate.Clients.ViewModels;
+
 namespace EnergyGate.Apps.Wpf.HostBuilderExtensions;
 
 public static class AddViewsHostBuilderExtensions

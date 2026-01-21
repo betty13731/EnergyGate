@@ -54,6 +54,7 @@ public abstract class VirtualPortDevice : IVirtualPort
         CheckStatus();
         {            
             var queries = new List<IDbCommandContext>();
+            var now = DateTime.Now;
             foreach (var point in _points)
             {
                 point.StatusChanged += DeviceStatusChanged;
@@ -65,6 +66,10 @@ public abstract class VirtualPortDevice : IVirtualPort
                         try
                         {
                             lastPowerDate = powerDates?.Where(p => p.Item1.Equals(point.Id)).Single().Item2;
+                        }
+                        catch (InvalidOperationException ex) 
+                        {
+                            lastPowerDate = new(now.Year, now.Month, now.Day, 0, 0, 0);
                         }
                         catch (Exception ex) { }
                     }

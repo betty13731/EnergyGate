@@ -101,13 +101,14 @@ public class SetPschDevice : AccPointDevice
             operations[PointCommandType.ReadFromMemory].action, Cancel);
 
         ChangeStatus(result.Status, result.Message);
-        while ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) != lastData?[6] | lastData?[6] == 0)
+        while ((lastData is not null) && ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) != lastData?[6] | lastData?[6] == 0))
         {
             GetNewAddress();
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
               operations[PointCommandType.ReadFromMemory].action, Cancel);
             ChangeStatus(result.Status, result.Message);
         }
+        if (lastData is null) return response;
         var lastDate = lastPointer?.Item2;
         try
         {

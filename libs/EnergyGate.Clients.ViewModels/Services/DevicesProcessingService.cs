@@ -8,11 +8,10 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions;
 using CommunityToolkit.Mvvm.Messaging;
-using EnergyGate.Apps.CommunityWpfClient.Entities.Device;
-using EnergyGate.Common.ViewModels;
+using EnergyGate.Clients.Models;
 using Microsoft.Extensions.Logging;
-
-namespace EnergyGate.Apps.CommunityWpfClient.Services;
+using EnergyGate.Clients.Abstractions;
+namespace EnergyGate.Clients.Services;
 
 public class DevicesProcessingService : IScopedProcessingService
 {
@@ -51,8 +50,21 @@ public class DevicesProcessingService : IScopedProcessingService
     private void DeviceStatusChanged(object? sender, DeviceStatusChangedEventArgs? args)
     {
         if (sender != null)
-        {
+        {        
             var device = sender as IBaseDevice;
+            if (!device.Unit.Equals(Unit.Point))
+            {
+                try
+                {
+                    _logger.LogInformation($"{sender} {device.Message}");
+
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Exception:{ex.Message} {ex.StackTrace}");
+                }
+            }
+           
             _messenger.Send(new DeviceItemMessage(new DeviceItem()
             {
                 Status = device.Status,
@@ -70,7 +82,7 @@ public class DevicesProcessingService : IScopedProcessingService
         {
             try
             {
-                if (_isStarted) continue;
+                if (_isStarted) await Task.Delay(Timeout.Infinite, token); 
                 if (!_isPortsInit)
                 {
                     await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
@@ -114,8 +126,12 @@ public class DevicesProcessingService : IScopedProcessingService
                             stopWatch.Restart();
                             await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                             var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                            await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(15)).ToList(), e.PollTime, 15, token)
-                                .ContinueWith(d =>
+                            var list = new List<IVirtualPort>();
+                            list.Add(virtualPorts.Where(p => p.ReqInterval.Equals(15)).FirstOrDefault());
+
+                            //await pollService.Poll(list,e.PollTime, 15, token)
+                                    await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(15) ).ToList(), e.PollTime, 15, token)
+                                   .ContinueWith(d =>
                             {
                                 var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed.ToString(@"\.hh\:mm\:ss")}";
                                 //  ShowInfo(trayIcon, poll_message);

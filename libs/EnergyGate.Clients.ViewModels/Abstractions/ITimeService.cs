@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Hosting;
 
-namespace EnergyGate.Core.BusinessLogic.Abstractions;
+namespace EnergyGate.Clients.Abstractions;
 public interface ITimeService : IHostedService
 {
     event EventHandler<PollTimeArgs> OnTimeTriggered;
