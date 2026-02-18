@@ -1,8 +1,40 @@
 ﻿namespace EnergyGate.Common.Enums;
+public enum PollMode
+{
+    None,
+    Mercury201_ZU,
+    Mercury230_15,
+    All
+}
+
+public enum Intervals
+{
+    Cycled = -1,
+    Timered = 15
+}
+public enum TimerPolling
+{
+    PowerFirst = 11,
+    PowerSecond = 26,
+    PowerThird = 41,
+    Energy = 56
+}
+public enum Status
+{
+    Unknown,
+    Success,
+    TimedOut,
+    NotFound,
+    Found,
+    IsPolling,
+    Failed,
+    Initialized,
+    IsRunning,
+    Stopped
+}
 public enum Unit
 {
-    None, 
-  //  Connect,
+    None,
     Port,
     Point
 }

@@ -9,13 +9,13 @@ using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
-public class SetPschDevice : AccPointDevice
+public class SetPsch : AccPointDevice
 {
     private (byte[], DateTime)? lastPointer;
     private byte[]? lastData;
     private bool isNewSerial;
 
-    public SetPschDevice(AccPointDto accPointDto) :
+    public SetPsch(AccPointDto accPointDto) :
         base(accPointDto)
     {
         IsHistory = true;
@@ -25,7 +25,7 @@ public class SetPschDevice : AccPointDevice
     protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         var response = new List<IDbCommandContext>();
-        var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponsePointResult>?>();
+        var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>?>();
         lastDbExec = energyDate;
         if (AccPointDto.IsInstantValues) operations.Add(PointCommandType.InstantEnergy, EnergyInstant);
         operations.Add(PointCommandType.DeviceDate, DeviceDate);
@@ -41,18 +41,19 @@ public class SetPschDevice : AccPointDevice
         virtualPortConnect.Options.SleepRead = 150;
 
         var init = await Init(virtualPortConnect, Cancel);
-        if (init)
+
+        if (init is Status.Success)
         {
             foreach (var operation in operations)
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, null, operation.Value, Cancel);
-                ChangeStatus(result.Status, result.Message);
+                ChangeStatus(result.ResponseStatus);
 
                 response.AddRange(result.Data);
-                if (!Status) break;
+                if (GetStatus() is Status.Failed) break;
             }
 
-            if (Status && (powerDate !=null) && (powerDate < DateTime.Now.AddHours(-2)))
+            if (GetStatus() is Status.Success && (powerDate !=null) && (powerDate < DateTime.Now.AddHours(-2)))
             {
                 if (IsHistory.HasValue && IsHistory.Value)
                 {
@@ -71,7 +72,7 @@ public class SetPschDevice : AccPointDevice
                 new Dictionary<string, object>()
                 {
                     { "@date", energyDate },
-                    {"@message", Message },
+                    {"@message", UnitStatus.Message },
                     { "@id", Id }
                 })
             );
@@ -86,35 +87,39 @@ public class SetPschDevice : AccPointDevice
     {
         var response = new List<IDbCommandContext>();
         if (!date.HasValue) return response;
-        var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponsePointResult>? action, Func<byte[]?, byte[]?> addCommand)>()
+        var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
             {PointCommandType.CurrentPointer,(GetCurrentPointer,null) },
             {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)}
         };
        
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect,AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);
-        ChangeStatus(result.Status, result.Message);
+        ChangeStatus(result.ResponseStatus);
      
         if (date > lastPointer?.Item2) return response;
         
         result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
             operations[PointCommandType.ReadFromMemory].action, Cancel);
 
-        ChangeStatus(result.Status, result.Message);
+        ChangeStatus(result.ResponseStatus);
+        
         while ((lastData is not null) && ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) != lastData?[6] | lastData?[6] == 0))
         {
             GetNewAddress();
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
               operations[PointCommandType.ReadFromMemory].action, Cancel);
-            ChangeStatus(result.Status, result.Message);
+            ChangeStatus(result.ResponseStatus);
         }
+        
         if (lastData is null) return response;
         var lastDate = lastPointer?.Item2;
+        
         try
         {
             var data = lastData?.Take(4).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
             lastDate = new DateTime(2000 + data[3], data[2], data[1], data[0], 0, 0, 0);
-            ChangeStatus(true, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
+            
+            ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
         }
         catch (Exception ex) { }
        
@@ -126,7 +131,8 @@ public class SetPschDevice : AccPointDevice
             GetNewAddress();
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory,virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
             operations[PointCommandType.ReadFromMemory].action, Cancel);
-            ChangeStatus(result.Status, result.Message);
+            
+            ChangeStatus(result.ResponseStatus);
 
             if ((byte)(lastData?[0] + lastData?[1] + lastData?[2] + lastData?[3] + lastData?[4] + lastData?[5]) ==lastData?[6] && !lastData[6].Equals(0) && !lastData[1].Equals(0) && !lastData[2].Equals(0))
             {
@@ -134,13 +140,13 @@ public class SetPschDevice : AccPointDevice
                 {
                     var bytesToHex = lastData?.Take(4).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
                     lastDate = new DateTime(2000 + bytesToHex[3], bytesToHex[2], bytesToHex[1], bytesToHex[0], 0, 0);
-                    ChangeStatus(true, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
+                    ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
 
                     nullrec = 0;
                 }
                 catch (Exception ex)
                 {
-                    ChangeStatus(false, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Array {Convert.ToHexString(lastData)}");
+                    ChangeStatus(Status.Failed, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Array {Convert.ToHexString(lastData)}");
                 }
                 continue;
             }
@@ -153,16 +159,17 @@ public class SetPschDevice : AccPointDevice
         {
             result = await modelCommands.TryExecute(PointCommandType.ReadFromMemory, virtualPortConnect, AccPointDto.AddrArr, operations[PointCommandType.ReadFromMemory].addCommand.Invoke(lastPointer?.Item1),
             operations[PointCommandType.ReadFromMemory].action, Cancel);
-            ChangeStatus(result.Status, result.Message);
+            ChangeStatus(result.ResponseStatus);
            
-            if (!Status) break;
+            if (GetStatus() is Status.Failed) break;
 
             if (((int)(lastData[0] + lastData[1] + lastData[2] + lastData[3] + lastData[4] + lastData[5]) == (int)lastData[6]) &&
                !lastData.Take(7).Select(p => (int)p).Sum().Equals(0) && !lastData[1].Equals(0) && !lastData[2].Equals(0)) // Заголовок
             {
                 var bytesToHex = lastData.Take(4).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
                 dt = new DateTime(2000 + bytesToHex[3], bytesToHex[2], bytesToHex[1], bytesToHex[0], 0, 0);
-                ChangeStatus(true, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
+                
+                ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Addr {Convert.ToHexString(lastPointer?.Item1)} Date {lastDate}");
 
                 if (dt.Equals(lastDate))
                 { 
@@ -203,7 +210,7 @@ public class SetPschDevice : AccPointDevice
                                 {"@pi", Tintegr },
                                 {"@bad", powerData.Value.Item2 }
                          }));
-                ChangeStatus(true, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Bad {(powerData.Value.Item2? 'Y': 'N')} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
+                ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Bad {(powerData.Value.Item2? 'Y': 'N')} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
             }
             lastDate = lastDate?.AddMinutes((double)Tintegr);
             GetNewAddress(true);
@@ -231,9 +238,9 @@ public class SetPschDevice : AccPointDevice
         lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 1);
     }
  
-    public async ValueTask<bool> Init(IVirtualPortConnect virtualPortConnect, CancellationToken Cancel = default)
+    public async ValueTask<Status> Init(IVirtualPortConnect virtualPortConnect, CancellationToken Cancel = default)
     {
-        var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponsePointResult>? action, byte[]? addCommand)>()
+        var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>? action, byte[]? addCommand)>()
         {
             { PointCommandType.GetStatus,new(GetStatus,null) },
             { PointCommandType.SetPassword,new(null, AccPointDto?.GetPassword()) },          
@@ -242,42 +249,45 @@ public class SetPschDevice : AccPointDevice
             { PointCommandType.VariantIspoln,new(VariantIspoln, null)},
             { PointCommandType.TimeIntegr, new(TimeIntegr, null)}
         };
+
         foreach (var operation in operations)
         {
             if (operation.Key.Equals(PointCommandType.KoeTransform) && AccPointDto.K_use_db)
             {
                 Ktu = AccPointDto.Ktu;
                 Kti = AccPointDto.Kti;
-                Status = true;
+                
+                UnitStatus.Change(Status.Success,null);
                 continue;
             }
             { 
                 var result = await modelCommands.TryExecute(operation.Key,virtualPortConnect, AccPointDto.AddrArr,operation.Value.addCommand, operation.Value.action, Cancel);
-                ChangeStatus(result.Status, result.Message);
+                ChangeStatus(result.ResponseStatus);
             }
-            if (!Status) break;
+            if (GetStatus() is Status.Failed) break;
             
             if (operation.Key.Equals(PointCommandType.GetSerialNumber))
             {
                if (!isNewSerial) break;    
             }
         }
-        return Status;
+
+        return GetStatus();
     }
 
-    public ResponsePointResult GetStatus((byte[]? buffer, PointCommandType type) context) =>
-        new ResponsePointResult() { Status = context.buffer?[1] == 0,Message = $"{context.type}"};
+    public ResponseUnitResult GetStatus((byte[]? buffer, PointCommandType type) context) =>
+        new ResponseUnitResult(context.buffer?[1] == 0, $"{context.type}");
     
-    public ResponsePointResult GetSerialNumber((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult GetSerialNumber((byte[]? buffer, PointCommandType type) context)
     {
         var serNumber = ((SetPschCommands?)modelCommands)?.ConvertBytesToSerialNumber(context.buffer?.Skip(1).Take(4).ToArray());
-        var response = new ResponsePointResult() { Status = true, Message = $"{context.type}:{serNumber}"};
+        var response = new ResponseUnitResult(true, $"{context.type}:{serNumber}");
         isNewSerial = !serNumber.Equals(SerialNumber);
         if (isNewSerial) SerialNumber = serNumber;
         return response;
     }
 
-    public ResponsePointResult GetCurrentPointer((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult GetCurrentPointer((byte[]? buffer, PointCommandType type) context)
     {
         lastPointer = ((SetPschCommands?)modelCommands)?.ConvertBytesToCurrentPointer(context.buffer?.Skip(1).ToArray());
         {
@@ -285,32 +295,32 @@ public class SetPschDevice : AccPointDevice
             lastPointer?.Item1.SetValue((byte)(lastAddr / 256), 0);
             lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 1);
         }
-        return new ResponsePointResult() {Status = true, Message = $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}" };
+        return new ResponseUnitResult(true, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}");
     }
 
-    public ResponsePointResult DataFromMemory((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult DataFromMemory((byte[]? buffer, PointCommandType type) context)
     {
         lastData = context.buffer?.Skip(1).ToArray();
-        return new ResponsePointResult() {Status = true,
-            Message = $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)} Buffer {Convert.ToHexString(context.buffer)} Array {Convert.ToHexString(lastData)}" };
+        return new ResponseUnitResult(true,
+            $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)} Buffer {Convert.ToHexString(context.buffer)} Array {Convert.ToHexString(lastData)}");
     }
    
-    public ResponsePointResult TimeIntegr((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult TimeIntegr((byte[]? buffer, PointCommandType type) context)
     {
         Tintegr = ((SetPschCommands?)modelCommands)?.ConvertBytesToTimeIntegr(context.buffer?.Skip(2).Take(1).ToArray());
-        return new ResponsePointResult() {Status = true, Message = $"{context.type}:{Tintegr}" };
+        return new ResponseUnitResult(true, $"{context.type}:{Tintegr}");
     }
 
-    public ResponsePointResult DeviceDate((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult DeviceDate((byte[]? buffer, PointCommandType type) context)
     {
         var date_device = ((SetPschCommands?)modelCommands)?.ConvertBytesToDeviceDate(context.buffer?.Skip(1).Take(8).ToArray());
         AccPointDto.DeviceDate = date_device;
         AccPointDto.LogDate = DateTime.Now;
         IsUpdated = true;
-        return new ResponsePointResult() {Status = true, Message = $"{context.type}:{date_device}" };
+        return new ResponseUnitResult(true, $"{context.type}:{date_device}");
     }
 
-    public ResponsePointResult KoeTransform((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult KoeTransform((byte[]? buffer, PointCommandType type) context)
     {
         var koeTransform = ((SetPschCommands?)modelCommands)?.ConvertBytesToKoeTransform(context.buffer);
       
@@ -319,19 +329,17 @@ public class SetPschDevice : AccPointDevice
             Ktu = koeTransform[0];
             Kti = koeTransform[1];
         }
-        return new ResponsePointResult() {Status = true,
-            Message = $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}" };
+        return new ResponseUnitResult(true, $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
     }
-    public ResponsePointResult VariantIspoln((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult VariantIspoln((byte[]? buffer, PointCommandType type) context)
     {
         var data = ((SetPschCommands?)modelCommands)?.ConvertBytesToVariantIspoln(context.buffer?.Skip(2).Take(2).ToArray());
         VarIspoln = data[0];
         ConstAcc = VarIspoln ?? 6400;
         MemSize = data[1];
-        return new ResponsePointResult() {Status = true, 
-            Message = $"{context.type}: variantIspoln {VarIspoln} ConstAcc {ConstAcc} MemorySize {MemSize}" };
+        return new ResponseUnitResult(true, $"{context.type}: variantIspoln {VarIspoln} ConstAcc {ConstAcc} MemorySize {MemSize}");
     }
-    public ResponsePointResult CountsEnergy((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult CountsEnergy((byte[]? buffer, PointCommandType type) context)
     {
         var convertBytes = new TransformBlock<(byte[]? buffer,int constAcc, double kt), (DateTime?, double[], int)>(values =>
         {
@@ -343,16 +351,13 @@ public class SetPschDevice : AccPointDevice
             return (GetDate(), result, Id);
         });
 
-        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponsePointResult>(values =>
+        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponseUnitResult>(values =>
         {
-            var result = new ResponsePointResult()
-            {
-                Status = !values.data.Contains(double.MinValue),
-                Message = $"{context.type}: Ap {values.data[0]} An {values.data[1]} Rp {values.data[2]} Rn {values.data[3]}"
-            };
+            var result = new ResponseUnitResult(!values.data.Contains(double.MinValue),
+                $"{context.type}: Ap {values.data[0]} An {values.data[1]} Rp {values.data[2]} Rn {values.data[3]}");
 
             if (!values.date.HasValue) return result;
-            if (result.Status)
+            if (result.GetStatus() is Status.Success)
             {
                 result.Data?.Add(new DbCommandContext(
                  DbCommandType.InsertEnergy,
@@ -385,7 +390,7 @@ public class SetPschDevice : AccPointDevice
              
         return dataToQueries.Receive();
     }
-    public ResponsePointResult EnergyInstant((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult EnergyInstant((byte[]? buffer, PointCommandType type) context)
     {
         var convertBytes = new TransformBlock<byte[]?, (DateTime?, double[], int)>(buffer =>
         {
@@ -413,12 +418,12 @@ public class SetPschDevice : AccPointDevice
             return (DateTime.Now,result,Id);
         });
        
-        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id),ResponsePointResult>(values =>
+        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id),ResponseUnitResult>(values =>
         {
-            var result = new ResponsePointResult() { Status = !values.data.Contains(double.MinValue), 
-                Message = $"{context.type}: As {values.data[0]} U12 {values.data[1]} U23 {values.data[2]} U31 {values.data[3]}"};
+            var result = new ResponseUnitResult(!values.data.Contains(double.MinValue), 
+                $"{context.type}: As {values.data[0]} U12 {values.data[1]} U23 {values.data[2]} U31 {values.data[3]}");
             
-            if (result.Status)
+            if (result.GetStatus() is Status.Success)
             {
                 result.Data?.Add(new DbCommandContext(
                     DbCommandType.UpdateInstant,
@@ -439,7 +444,7 @@ public class SetPschDevice : AccPointDevice
         convertBytes.Complete();       
         return dataToQueries.Receive();
     }
-    public ResponsePointResult EnergyU1((byte[]? buffer, PointCommandType type) context)
+    public ResponseUnitResult EnergyU1((byte[]? buffer, PointCommandType type) context)
     {
         var convertBytes = new TransformBlock<byte[]?, (DateTime?, double[], int)>(buffer =>
         {
@@ -452,11 +457,11 @@ public class SetPschDevice : AccPointDevice
             return (GetDate(), result, Id);
         });
 
-        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponsePointResult>(values =>
+        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponseUnitResult>(values =>
         {
-            var result = new ResponsePointResult() { Status = !values.data[1].Equals(double.MinValue), Message = $"{context.type}: U12 {values.data[1]}"};
+            var result = new ResponseUnitResult(!values.data[1].Equals(double.MinValue), $"{context.type}: U12 {values.data[1]}");
             if (values.date is null) return result; 
-            if (result.Status)
+            if (result.GetStatus() is Status.Success)
             {
                 result.Data?.Add(new DbCommandContext(
                      DbCommandType.InsertVoltage,

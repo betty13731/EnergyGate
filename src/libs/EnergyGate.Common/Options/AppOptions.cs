@@ -2,5 +2,5 @@
 
 public class AppOptions
 {     
-    public bool? Development { get; set; } = false; 
+    public bool? Development { get; set; } = true; 
 }

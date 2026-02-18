@@ -6,8 +6,8 @@ using System.Windows;
 using CommunityToolkit.Mvvm.Messaging;
 
 using EnergyGate.Apps.Wpf.HostBuilderExtensions;
-using EnergyGate.Clients.Services;
-using EnergyGate.Clients.Abstractions;
+using EnergyGate.Clients.Common.Services;
+using EnergyGate.Clients.Common.Abstractions;
 using H.NotifyIcon;
 
 using Microsoft.Extensions.Configuration;
@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using EnergyGate.Apps.HostBuilderExtensions;
+using EnergyGate.Clients.Common.HostBuilderExtensions;
 namespace EnergyGate.Apps.CommunityWpfClient;
 
 public partial class App : Application

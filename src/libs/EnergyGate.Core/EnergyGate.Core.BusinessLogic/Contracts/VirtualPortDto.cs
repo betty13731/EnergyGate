@@ -1,4 +1,4 @@
-﻿using EnergyGate.Common.Enums;
+﻿ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
@@ -14,5 +14,5 @@ public class VirtualPortDto
  //   public bool IsPoll { get; set; } = true;
 
     public virtual ICollection<AccPointDto> AccPoints { get; set; }
-    public override string ToString() => $"{Family} {Name} IP:{NetAddress}";
+    public override string ToString() => $"{Family} Id/Addr [{Id}/{NetAddress} {Name}]";
 }

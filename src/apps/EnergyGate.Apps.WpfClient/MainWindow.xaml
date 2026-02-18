@@ -3,6 +3,32 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MainWindow" Height="450" Width="800">
     <Grid>
-        <TextBlock Text="Have a look at App.xaml and App.xaml.cs to see how things are working" />
+        <ContentControl  Grid.Row="1" Height="Auto" Width="Auto" Grid.Column="1">
+            <StackPanel Orientation="Vertical" Margin="0,0,0,0" Width="Auto">
+                <TextBlock Text="{Binding Message}" Height="25" Width="Auto" />
+                <!--<ListBox ItemsSource="{Binding DeviceItems}" Height="500"
+      Width="Auto" ScrollViewer.VerticalScrollBarVisibility="Visible" Foreground="Black" BorderThickness="2" BorderBrush="Beige">
+                         <ListBox.ItemTemplate>
+                             <DataTemplate>
+                                 <Grid Margin="1">
+                                     <Grid.ColumnDefinitions>
+                                         <ColumnDefinition Width="50" />
+                                         <ColumnDefinition Width="Auto" />
+                                         <ColumnDefinition Width="Auto" />
+                                     </Grid.ColumnDefinitions>
+                                     <TextBlock Text="{Binding Status}" Grid.Column="0" Margin="1" />
+                                     <TextBlock Text="{Binding Message}" Grid.Column="1" Margin="1"/>
+                                     <TextBlock Text="{Binding ProcessMessage}" Grid.Column="2" Margin="1"/>
+                                 </Grid>
+                             </DataTemplate>
+                         </ListBox.ItemTemplate>
+                     </ListBox>-->
+                <DataGrid  ScrollViewer.VerticalScrollBarVisibility="Visible" MaxWidth="1000" MaxHeight="600"
+      ScrollViewer.HorizontalScrollBarVisibility="Visible"
+     CanUserAddRows="False"
+     CanUserSortColumns="False"
+     ItemsSource="{Binding DeviceItems}" />
+            </StackPanel>
+        </ContentControl>
     </Grid>
 </Window>

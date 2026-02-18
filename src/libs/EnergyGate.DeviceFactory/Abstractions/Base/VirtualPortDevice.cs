@@ -1,11 +1,10 @@
-﻿using System.Net.NetworkInformation;
-using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Abstractions;
-using System.IO.Ports;
-using System.Diagnostics;
-using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+﻿using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using System.Diagnostics;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
@@ -14,12 +13,11 @@ public abstract class VirtualPortDevice : IVirtualPort
     public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;
     public Unit Unit => Unit.Port;
     public int Id => _portDto.Id;
-    public bool Status { get; set; } = false;
-    public string? Message { get; set; }
-    public bool IsPoll { get; set; }
-    readonly IPointDataService? _pointDataService;
+    public ObjectStatus UnitStatus { get; private set; } = new();
+    public Status IsPoll { get; set; } = Status.Unknown;
+    private readonly IPointDataService? _pointDataService;
     public PortsFamily Family => _portDto.Family;
-    public int ReqInterval => _portDto.ReqInterval;
+    public Intervals ReqInterval => (Intervals)_portDto.ReqInterval;
     protected VirtualPortDto _portDto;   
     
     private IVirtualPortConnect _virtualPortConnect;
@@ -33,32 +31,32 @@ public abstract class VirtualPortDevice : IVirtualPort
     }
     
     private List<IAccPointDevice>? _points = new();
-    public IEnumerable<IAccPointDevice>? AccPoints => _points;
-
+    public IEnumerable<IAccPointDevice>? AccPoints => _points?.AsReadOnly();
+    public Status GetStatus() => UnitStatus.ObjStatus;
     public VirtualPortDevice(VirtualPortDto virtualPortDTO, IPointDataService? pointDataService)
     {
         _portDto = virtualPortDTO; 
         _pointDataService = pointDataService;
-        
-        CheckComPortStatus();
-        if (Status)
-        {
-            Connect = new VirtualPortConnect(_portDto?.Name);
-        }
+       
+        Connect = new VirtualPortConnect(_portDto?.Name);
     }
 
-    public async Task<bool> Poll(DateTime? energyDate, IEnumerable<(int, DateTime)>? powerDates, CancellationToken Cancel = default)
-    {
-        var stopWatch = new Stopwatch();
-        stopWatch.Start();
-        CheckStatus();
-        {            
-            var queries = new List<IDbCommandContext>();
+    public async Task<Status> Poll(DateTime? energyDate, IEnumerable<(int, DateTime)>? powerDates, CancellationToken Cancel = default)
+    {      
+        var stopWatch = Stopwatch.StartNew();
+       
+        var status = CheckStatus();
             var now = DateTime.Now;
+            ChangeStatus(Status.IsRunning, $"Опрос : {now}");
+        
+                    
+            var queries = new List<IDbCommandContext>();
+      
             foreach (var point in _points)
             {
                 point.StatusChanged += DeviceStatusChanged;
-                if (Status)
+                
+                if (Connect.GetStatus() is Status.Found)
                 {
                     DateTime? lastPowerDate = null;
                     if (energyDate is null)
@@ -79,7 +77,7 @@ public abstract class VirtualPortDevice : IVirtualPort
                         queries.AddRange(result);
                     }
                 }
-                else if (point.IsPoll && energyDate.HasValue)
+                else if ((point.IsPoll is Status.IsPolling) && energyDate.HasValue)
                 {
                     queries.Add(new DbCommandContext(
                         DbCommandType.InsertError,
@@ -98,60 +96,44 @@ public abstract class VirtualPortDevice : IVirtualPort
                 var result = await _pointDataService.ExecuteBatchCommand(queries, Cancel);
                 if (result != queries.Count) 
                 {
-                    ChangeStatus(Status, $"dbBatchCommand queries send: {queries.Count} execute: {result}");
+                    ChangeStatus(null, $"dbBatchCommand queries send: {queries.Count} execute: {result}");
                 }
             }
-        }
-        stopWatch.Stop();
-        ChangeStatus(Status, $"Период опроса : {stopWatch.Elapsed.ToString(@"d\.hh\:mm\:ss")}");
-        return true;
+            stopWatch.Stop();
+            ChangeStatus(Status.Stopped, $"Период опроса : {stopWatch.Elapsed.ToString(@"d\.hh\:mm\:ss")}");
+
+            return UnitStatus.ObjStatus;
     }
     private void DeviceStatusChanged(object? sender, DeviceStatusChangedEventArgs args)
     {
-        var device = sender as IBaseDevice;
-        StatusChanged?.Invoke(sender, new() {
-            ParentId = device.Unit.Equals(Unit.Point) ? Id : 0});
-     //   ChangeStatus(Status, sender?.ToString());        
+        if (sender is not IBaseDevice device) return;
+	    
+         StatusChanged?.Invoke(device, new()
+         {
+            ParentId = device.Unit == Unit.Point ? Id : 0
+         });       
     }
     public void AddPoints(IEnumerable<IAccPointDevice>? range) => _points?.AddRange(range);
     
-    private void CheckStatus()
+    protected async Task<Status> CheckStatus()
     {
-        var result = GetIPStatus()?.Result;
-        if (Status) CheckComPortStatus();
-    }
-    private void CheckComPortStatus()
-    {
-        var result = SerialPort.GetPortNames().Where(p => p.Equals(_portDto.Name)).Count() > 0;    
-        ChangeStatus(result, $"SerialPort {(!result ? "not " : "")}found");
-    }
-    protected async Task<IPStatus> GetIPStatus()
-    {
-        var replyStatus = IPStatus.Unknown;
-        var message = "";
-        try
-        {
-            var ping = new Ping();
-            var pingReply = await ping.SendPingAsync(_portDto.NetAddress);
-            replyStatus = pingReply.Status;
-            message = replyStatus.ToString();
-        }
-        catch (Exception ex)
-        {
-            message = $"{message}{ex.Message}";
-        }
-        ChangeStatus(replyStatus.Equals(IPStatus.Success), message);
-        return replyStatus;
-    }
+        var replyStatus = await NetExtensions.GetIPStatus(_portDto.NetAddress);
+        ChangeStatus(replyStatus);
+        if (replyStatus.ObjStatus is Status.Success) Connect.CheckStatus();
+      
+        return GetStatus();
+    }  
     public virtual async void RebootDevice() => await Task.Delay(1);
-    public override string ToString() => $"{_portDto}";
-    public void ChangeStatus(bool pStatus, string? pMessage)
+    public override string ToString() => $"{_portDto} {UnitStatus.Message}";
+
+    public void ChangeStatus(Status? pStatus, string? pMessage)
     {
-        Status = pStatus;
-        if (pMessage != null)
-        {
-            Message = pMessage;
-            StatusChanged?.Invoke(this, new());
-        }
+        UnitStatus.Change(pStatus, pMessage);
+        StatusChanged?.Invoke(this, new());
+    }
+    public void ChangeStatus(ObjectStatus? ppStatus)
+    {
+        UnitStatus.Change(ppStatus);
+        StatusChanged?.Invoke(this, new());
     }
 }

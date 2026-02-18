@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using EnergyGate.Clients.ViewModels;
+using EnergyGate.Clients.Common.ViewModels;
 using System;
 
 namespace EnergyGate.Apps.CommunityAvaloniaClient

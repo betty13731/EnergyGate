@@ -1,35 +1,37 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Data.Core;
-using Avalonia.Data.Core.Plugins;
 using Avalonia.Markup.Xaml;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Apps.CommunityAvaloniaClient.Views;
-using EnergyGate.Apps.HostBuilderExtensions;
-using EnergyGate.Common.Options;
+using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.HostBuilderExtensions;
+using EnergyGate.Clients.Common.Services;
+using EnergyGate.Apps.CommunityAvaloniaClient.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using MsBox.Avalonia;
-using MsBox.Avalonia.Enums;
 using Serilog;
-using System;
 using System.Reflection;
+using Ursa.Controls;
 using static CommunityToolkit.Mvvm.DependencyInjection.Ioc;
 namespace EnergyGate.Apps.CommunityAvaloniaClient;
 
 public partial class App : Application
 {
+    CancellationToken tokenSource = new();
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        this.AttachDeveloperTools();
+#endif
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         Default.ConfigureServices(ConfigureServices());
-        Default.GetRequiredService<IService>().Start();
+        Default.GetRequiredService<ScopedBackgroundService>().StartAsync(tokenSource);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -70,53 +72,35 @@ public partial class App : Application
     private IServiceProvider ConfigureServices()
     {
         var serviceCollection = new ServiceCollection();
-        var stream = Assembly.GetAssembly(typeof(App))?.GetManifestResourceStream($"{typeof(App).Namespace}.appsettings.json");
-        if (stream != null)
-        {
-            var config = new ConfigurationBuilder()
-                     .AddJsonStream(stream)
-                     .Build();
-            AddLoggerHostBuilderExtensions.ConfigureLogger(serviceCollection, config);
+        var config = new ConfigurationBuilder();
+        AddConfigurationHostBuilderExtensions.ConfigureApp(config);      
 
-            serviceCollection.AddOptions<AppOptions>()
-            .Bind(config.GetSection(nameof(AppOptions)), options => options.BindNonPublicProperties = true);
+        IConfigurationRoot configurationRoot = config.Build();
 
-            var _appOptions = config.GetSection($"{nameof(AppOptions)}").Get<AppOptions>();
-            _isDevelopment = _appOptions?.Development ?? true;
-            _communicationProtocol = _appOptions?.CommunicationProtocol ?? "Modbus";
+        AddLoggerHostBuilderExtensions.ConfigureLogger(serviceCollection, configurationRoot);
+        AddDbContextHostBuilderExtensions.ConfigureDbContext(serviceCollection, configurationRoot);
+        AddAutoMapperHostBuilderExtensions.ConfigureMapper(serviceCollection);
+        AddServicesHostBuilderExtensions.ConfigureServices(serviceCollection);
 
-            serviceCollection.AddOptions<ModbusClientOptions>()
-                         .Bind(config.GetSection($"{nameof(ModbusClientOptions)}:" +
-                         $"{(_isDevelopment ? "Development" : "Production")}"),
-               options => options.BindNonPublicProperties = true);
+        // Hosted service управляется хостом; не регистрируем его как scoped IHostedService
+        serviceCollection.AddScoped<ScopedBackgroundService>();
+        serviceCollection.TryAddSingleton<IMessenger>(StrongReferenceMessenger.Default);
+        serviceCollection.AddScoped<IScopedProcessingService, DevicesProcessingService>();
+        AddFactoriesHostBuilderExtensions.ConfigureFactories(serviceCollection);
+        // Вью модели
+        serviceCollection.AddSingleton<MainViewModel>();
+   //     serviceCollection.AddSingleton<DevicesPageViewModel>();
+        // Вьюшки
+        serviceCollection.AddSingleton(provider => new MainWindow { DataContext = provider.GetRequiredService<MainViewModel>() });
+       serviceCollection.AddSingleton(provider => new DevicesPageView { DataContext = provider.GetRequiredService<DevicesPageViewModel>() });
+        //.AddSingleton(provider => new MnemonicToolView { DataContext = provider.GetRequiredService<MnemonicViewModel>() })
+        //.AddSingleton(provider => new ArchiveView { DataContext = provider.GetRequiredService<ArchiveViewModel>() })
+        //.AddSingleton(provider => new ArchiveToolView { DataContext = provider.GetRequiredService<ArchiveToolViewModel>() })
 
-            serviceCollection.AddOptions<UdpOptions>()
-               .Bind(config.GetSection(nameof(UdpOptions)), options => options.BindNonPublicProperties = true);
+     
+        // Диалог вью модели            
 
-            serviceCollection.AddOptions<MqttOptions>()
-              .Bind(config.GetSection(nameof(MqttOptions)), options => options.BindNonPublicProperties = true);
-
-            DbConfiguration.ConfigureDbContext(serviceCollection, config);
-
-            serviceCollection.AddHostedService<ScopedBackgroundService>()
-                             .AddSingleton<IMessenger>(StrongReferenceMessenger.Default)
-                             .AddScoped<IScopedProcessingService, DevicesProcessingService>();
-            // Вьюшки
-            serviceCollection.AddSingleton(provider => new MainWindow { DataContext = provider.GetRequiredService<MainViewModel>() });
-            //.AddSingleton(provider => new MnemonicView { DataContext = provider.GetRequiredService<MnemonicViewModel>() })
-            //.AddSingleton(provider => new MnemonicToolView { DataContext = provider.GetRequiredService<MnemonicViewModel>() })
-            //.AddSingleton(provider => new ArchiveView { DataContext = provider.GetRequiredService<ArchiveViewModel>() })
-            //.AddSingleton(provider => new ArchiveToolView { DataContext = provider.GetRequiredService<ArchiveToolViewModel>() })
-
-            // Вью модели
-            serviceCollection.AddTransient<MainViewModel>();
-
-            // Диалог вью модели            
-
-            // Сервисы
-        }
-        return serviceCollection
-            .BuildServiceProvider();
+        return serviceCollection.BuildServiceProvider();
     }
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
       => CleanUp();
@@ -130,12 +114,9 @@ public partial class App : Application
         CleanUp();
     }
 
-    private void ShowMessageBox(string title, string message)
+    private async void ShowMessageBox(string title, string message)
     {
-        MsBox.Avalonia.Base.IMsBox<MsBox.Avalonia.Enums.ButtonResult> messageBoxStandardWindow = MessageBoxManager
-            .GetMessageBoxStandard(title, message, ButtonEnum.Ok, Icon.Stop);
-
-        messageBoxStandardWindow.ShowAsync();
+        await MessageBox.ShowAsync(message, title, icon: MessageBoxIcon.Stop, button: MessageBoxButton.OK);
     }
     //protected virtual void This_ShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     //{
@@ -158,9 +139,10 @@ public partial class App : Application
         //// log that we have started...
         logger.Log(LogLevel.Information, eventId, $"Running in {(isDevelopment ? "Debug" : "Release")} mode");
     }
-    protected virtual void OnShutdownRequested(ShutdownRequestedEventArgs e)
+    protected virtual async Task OnShutdownRequested(ShutdownRequestedEventArgs e)
     {
-        Default.GetRequiredService<IService>().Stop();
+       await Default.GetRequiredService<ScopedBackgroundService>().StopAsync(tokenSource);
+      //  Default.GetRequiredService<IService>().Stop();
         ShutdownRequested?.Invoke(this, e);
     }
     public event EventHandler<ShutdownRequestedEventArgs>? ShutdownRequested;
@@ -168,7 +150,7 @@ public partial class App : Application
     {
         // tell the background services that we are shutting down
         //   _ = _host!.StopAsync(_cancellationTokenSource!.Token);
-        Default.GetRequiredService<IService>().Stop();
+        Default.GetRequiredService<ScopedBackgroundService>().StopAsync(tokenSource);
         // flush logs
         Log.CloseAndFlush();
     }

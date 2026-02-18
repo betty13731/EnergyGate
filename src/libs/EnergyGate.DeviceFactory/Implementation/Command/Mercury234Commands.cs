@@ -1,24 +1,23 @@
 ﻿using EnergyGate.DeviceFactory.Abstractions.Base;
 using System.Collections;
 using EnergyGate.Common.Enums;
-using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Command;
 public class Mercury234Commands : ModelCommands
 {
     public Mercury234Commands() : 
-        base(PointsFamily.Mercury234, new PointCommandContext[]
-       { 
+        base(PointsFamily.Mercury234,
+       [
              new (PointCommandType.GetStatus, new byte[1], 4),
-             new (PointCommandType.DisableInit, new byte[1] { 0x02 }, 4),
-             new (PointCommandType.SetPassword, new byte[] { 0x01, 0x01 }, 4),
-             new (PointCommandType.VariantIspoln, new byte[] { 0x08, 0x01 }, 19),
-             new (PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
-             new (PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 7),
-             new (PointCommandType.CountsEnergy, new byte[] { 0x05, 0, 0 }, 19),
-             new (PointCommandType.CurrentPointer, new byte[] { 0x08, 0x13 }, 12),
-             new (PointCommandType.ReadFromMemory, new byte[] { 0x06 }, 18)
-        }) { }
+             new (PointCommandType.DisableInit, [0x02], 4),
+             new (PointCommandType.SetPassword, [0x01, 0x01], 4),
+             new (PointCommandType.VariantIspoln, [0x08, 0x01], 19),
+             new (PointCommandType.DeviceDate, [0x04, 0], 11),
+             new (PointCommandType.KoeTransform, [0x08, 0x02], 7),
+             new (PointCommandType.CountsEnergy, [0x05, 0, 0], 19),
+             new (PointCommandType.CurrentPointer, [0x08, 0x13], 12),
+             new (PointCommandType.ReadFromMemory, [0x06], 18)
+        ]) { }
 
     public byte[] ConvertBytesToMemoryData(byte[]? buffer) {
         if (buffer is null) {

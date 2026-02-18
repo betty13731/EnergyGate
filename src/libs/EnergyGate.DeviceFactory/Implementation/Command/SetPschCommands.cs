@@ -2,27 +2,26 @@
 using EnergyGate.Exceptions;
 using System.Collections;
 using EnergyGate.Common.Enums;
-using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Command;
 public class SetPschCommands:ModelCommands
 {
     public SetPschCommands() : 
-        base(PointsFamily.SetPsh, new PointCommandContext[]
-        {
+        base(PointsFamily.SetPsh,
+        [
             new (PointCommandType.GetStatus, new byte[1], 4),
-            new (PointCommandType.SetPassword, new byte[] { 0x01 }, 4),
-            new (PointCommandType.VariantIspoln, new byte[] { 0x08, 0x12 }, 6),
-            new (PointCommandType.GetSerialNumber, new byte[] { 0x08, 0 }, 10),
-            new (PointCommandType.KoeTransform, new byte[] { 0x08, 0x02 }, 13),
-            new (PointCommandType.DeviceDate, new byte[] { 0x04, 0 }, 11),
-            new (PointCommandType.TimeIntegr, new byte[] { 0x08, 0x6 }, 5),
-            new (PointCommandType.CountsEnergy, new byte[] { 0x0A, 0, 0, 0, MaskaOtveta, 0 }, GetCountEnergyReadBytes()),
-            new (PointCommandType.InstantEnergy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
-            new (PointCommandType.U1Energy, new byte[] { 0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01 }, 20),
-            new (PointCommandType.CurrentPointer, new byte[] { 0x08, 0x04 }, 10),
-            new (PointCommandType.ReadFromMemory, new byte[] { 0x06, 0x03 }, 11)
-        }) { }
+            new (PointCommandType.SetPassword, [0x01], 4),
+            new (PointCommandType.VariantIspoln, [0x08, 0x12], 6),
+            new (PointCommandType.GetSerialNumber, [0x08, 0], 10),
+            new (PointCommandType.KoeTransform, [0x08, 0x02], 13),
+            new (PointCommandType.DeviceDate, [0x04, 0], 11),
+            new (PointCommandType.TimeIntegr, [0x08, 0x6], 5),
+            new (PointCommandType.CountsEnergy, [0x0A, 0, 0, 0, MaskaOtveta, 0], GetCountEnergyReadBytes()),
+            new (PointCommandType.InstantEnergy, [0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01], 20),
+            new (PointCommandType.U1Energy, [0x08, 0x23, 0x15, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x01], 20),
+            new (PointCommandType.CurrentPointer, [0x08, 0x04], 10),
+            new (PointCommandType.ReadFromMemory, [0x06, 0x03], 11)
+        ]) { }
 
     public double[] ConvertBytesToKoeTransform(byte[]? buffer) {
         var result = new double[2] { double.MinValue, double.MinValue };

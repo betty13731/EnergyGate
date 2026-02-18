@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			 xmlns:vm="using:EnergyGate.Apps.CommunityAvaloniaClient.ViewModels"
+			 x:DataType="vm:DevicesPageViewModel"
+			 x:Class="EnergyGate.Apps.CommunityAvaloniaClient.Views.DevicesPageView">
+	   <Design.DataContext>
+        <!-- This only sets the DataContext for the previewer in an IDE,
+             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
+        <vm:DevicesPageViewModel/>
+    </Design.DataContext>
+	<ScrollViewer Padding="20">
+		<StackPanel Spacing="20">
+			<StackPanel Spacing="10">
+				<TextBlock Text="{Binding Message}"
+						   FontWeight="Bold"
+						   FontSize="24"/>
+				
+			</StackPanel>
+		</StackPanel>
+	</ScrollViewer>
+
+</UserControl>
+		<!--	<Grid RowDefinitions="*,Auto">
+			 <TreeDataGrid 
+						  Margin="8" 
+						  CanUserResizeColumns="True"
+						  CanUserSortColumns="True"
+						  ScrollViewer.AllowAutoHide="True"
+						  Source="{Binding Source}">
+						<TreeDataGrid.Resources>
+					<DataTemplate x:Key="AlbumCell" DataType="cvm:DeviceItemViewModel">
+						<StackPanel Orientation="Horizontal">
+							 <TextBlock
+							HorizontalAlignment="Stretch"
+							VerticalAlignment="Center"
+							Background="Transparent"
+							Text="{Binding Unit}" />
+						  <TextBlock
+							HorizontalAlignment="Stretch"
+							VerticalAlignment="Center"
+							Background="Transparent"
+							Text="{Binding Id}" Margin="5,0,0,0" />
+						  <TextBlock Margin="5 0" FontWeight="Bold" Text="{Binding Description}"/>
+					   
+							</StackPanel>
+					</DataTemplate>                  
+						</TreeDataGrid.Resources>
+				</TreeDataGrid>
+			</Grid>-->

@@ -1,19 +1,26 @@
-﻿using EnergyGate.Common.Enums;
-
+﻿using EnergyGate.Common.Abstractions;
+using EnergyGate.Common.Enums;
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 public interface IDbCommandContext
 {
     object[]? Parameters { get; }
     DbCommandType CommandType { get; }
 }
-public class ResponsePointResult
+public class ResponseUnitResult
 {
-    public bool Status { get; set; } = false;
-    public string Message { get; set; }= String.Empty;
+    public ObjectStatus ResponseStatus { get; set; } = new() {ObjStatus = Status.Failed}; 
     public List<IDbCommandContext> Data { get; set; } = new();
-    public void SetStatus(bool pStatus, string? pMessage = null)
+   
+   
+    public ResponseUnitResult() { }
+    public ResponseUnitResult(Status? pStatus, string? pMessage)
     {
-        Status = pStatus;
-        if (pMessage != null) { Message = pMessage; }
+        ResponseStatus.Change(pStatus, pMessage);
     }
+    public ResponseUnitResult(bool expr, string? pMessage)
+    {
+        ResponseStatus.Change(expr ? Status.Success :Status.Failed, pMessage);
+    }
+    
+    public Status GetStatus() => ResponseStatus.ObjStatus;
 }

@@ -1,5 +1,5 @@
-﻿using System.Net.NetworkInformation;
-using IdentityModel.Client;
+﻿using Duende.IdentityModel.Client;
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Base;
@@ -24,16 +24,16 @@ public class UsrPortDevice : VirtualPortDevice
                     using (var response = await client.GetStreamAsync(rebootRequest))
                     {
                         var reader = new StreamReader(response);
-                        ChangeStatus(false,reader.ReadToEnd());
+                        ChangeStatus(Status.Failed,reader.ReadToEnd());
                     }
                 }
             }
             catch (Exception ex)
             {
-                ChangeStatus(false, $"RebootUSR {this} {ex.Message}");
+                ChangeStatus(Status.Failed, $"RebootUSR {this} {ex.Message}");
             }
-
-            if (GetIPStatus().Equals(IPStatus.TimedOut))
+            var result = await CheckStatus();
+            if (result is Status.TimedOut)
             {
                 break;
             }

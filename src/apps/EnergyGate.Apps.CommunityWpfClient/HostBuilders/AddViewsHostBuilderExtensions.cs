@@ -2,7 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using EnergyGate.Apps.CommunityWpfClient;
-using EnergyGate.Clients.ViewModels;
+using EnergyGate.Clients.Common.ViewModels;
 
 namespace EnergyGate.Apps.Wpf.HostBuilderExtensions;
 

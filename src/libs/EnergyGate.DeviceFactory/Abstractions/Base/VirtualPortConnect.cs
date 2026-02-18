@@ -1,20 +1,25 @@
-﻿using System.IO.Ports;
+﻿using EnergyGate.Common.Abstractions;
+using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
-using EnergyGate.Exceptions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using EnergyGate.Exceptions;
+using System.IO.Ports;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 public class VirtualPortConnect : IVirtualPortConnect
 {
-    private string statusMessage;
+    public ObjectStatus UnitStatus { get; private set; } = new();
+
     private SerialPortOptions? serialOptions = new();
     public SerialPortOptions? Options => serialOptions;
     private readonly SerialPort? serialPort;
     private byte[] readBuffer = new byte[256];
+    private string? _name;
 
     public VirtualPortConnect(string? port) 
     {
-        serialPort = (port is null) ? null : new SerialPort(port);
+        _name = port;
+        serialPort = (_name is null) ? null : new SerialPort(_name);
     }
     public async Task Connect()
     {       
@@ -37,7 +42,7 @@ public class VirtualPortConnect : IVirtualPortConnect
             }
             catch (Exception e)
             {
-                 statusMessage = $"Connect() ошибка #{tryConnect} {e.Message}";
+                 UnitStatus.Change(null, $"Connect() ошибка #{tryConnect} {e.Message}");
                  tryConnect++;
                  await Task.Delay(serialOptions.SleepConnect);
                  Disconnect();
@@ -47,7 +52,8 @@ public class VirtualPortConnect : IVirtualPortConnect
         if (tryConnect >= serialOptions?.ConnectAttempts)
         {
             Disconnect();
-            throw new ReadException(statusMessage);
+            
+            throw new ReadException(UnitStatus.Message);
         }
     }
     public void Disconnect() => serialPort?.Close();
@@ -71,11 +77,11 @@ public class VirtualPortConnect : IVirtualPortConnect
                     Disconnect();
                     break;
                 }
-                statusMessage = "Ошибка CRC";
+                UnitStatus.Change(null,"Ошибка CRC");
             }
             catch (Exception e)
             {
-                statusMessage = "Ошибка TimeOut";
+                UnitStatus.Change(Status.TimedOut, "Ошибка TimeOut");
             }
             Array.Clear(readBuffer, 0, readBuffer.Length);
             countRetries++;
@@ -84,9 +90,19 @@ public class VirtualPortConnect : IVirtualPortConnect
         }
         if (serialOptions?.NumberOfRetries <= countRetries)
         {
-            throw new ReadException(statusMessage);
+            throw new ReadException(UnitStatus.Message);
         }
         return readBuffer.Take(bytesToRead).ToArray();
+    }
+    public Status GetStatus() => UnitStatus.ObjStatus;
+    public void CheckStatus()
+    {
+        var result = SerialPort.GetPortNames().Where(p => p.Equals(_name)).Count() > 0;
+
+        if (result)
+            UnitStatus.Change(Status.Found, $"SerialPort found");
+        else
+            UnitStatus.Change(Status.NotFound, $"SerialPort NotFound");
     }
 }
 public class Crc16 : ICrc

@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
-using EnergyGate.Apps.HostBuilderExtensions;
+using EnergyGate.Clients.Common.HostBuilderExtensions;
 
 using EnergyGate.Apps.ConsoleClient.Services;
 using EnergyGate.Apps.ConsoleClient.Interfaces;

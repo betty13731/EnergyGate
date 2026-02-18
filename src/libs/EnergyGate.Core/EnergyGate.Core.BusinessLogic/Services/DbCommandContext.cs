@@ -26,8 +26,7 @@ public class DbCommandContext : IDbCommandContext
         object[] result = CommandType switch
         {
             DbCommandType.InsertEnergy =>
-                 new object[]
-                 {
+                 [
                    new Energy() {
                     Date = (DateTime)values["@date"],
                     PollDate = (DateTime)values["@date"],
@@ -37,36 +36,32 @@ public class DbCommandContext : IDbCommandContext
                     Rp = (Double)values["@data2"],
                     Rn = (Double)values["@data3"],
                     }
-                 },
+                 ],
             DbCommandType.InsertError =>
-                new object[]
-                {
+                [
                     new Error() {
                         Date = (DateTime)values["@date"],
                         AccPointId = (int)values["@id"],
                         Message = (string)values["@message"]
                     }
-                },
+                ],
             DbCommandType.InsertInquiry =>
-                new object[]
-                {
+                [                
                     new Inquiry() {
-                            Date = (DateTime)values["@date"],
+                        Date = (DateTime)values["@date"],
                     }
-                },
+                ],
             DbCommandType.InsertVoltage =>
-                new object[]
-                {
+                [
                     new Voltage() {
                         Date = (DateTime)values["@date"],
                         AccPointId = (int)values["@id"],
                         Value =(Double)values["@data1"]
                     }
-                },
+                ],
             DbCommandType.InsertPower =>
-                new object[]
-                {
-                new Power() {
+                [
+                    new Power() {
                         Date = (DateTime)values["@date"],
                     AccPointId = (int)values["@id"],
                         Ap = (Double)values["@data0"],
@@ -75,8 +70,8 @@ public class DbCommandContext : IDbCommandContext
                         Rn = (Double)values["@data3"],
                         Tintegr = (int)values["@pi"],
                         IsBad = (bool)values["@bad"]
-                }
-                },
+                    }
+                ],
             _ => values.Select(pair => (DbParameter)new MySqlParameter
             {
                 ParameterName = pair.Key,

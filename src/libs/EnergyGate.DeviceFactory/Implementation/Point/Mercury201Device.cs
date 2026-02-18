@@ -8,20 +8,20 @@ using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
-public class Mercury201Device : AccPointDevice
+public class Mercury201 : AccPointDevice
 {
-    public Mercury201Device(AccPointDto accPointDto) :
+    public Mercury201(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury201;
     
     protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         virtualPortConnect.Options.SleepRead = 5000;
         var result = await modelCommands.TryExecute(PointCommandType.CountsEnergy, virtualPortConnect, AccPointDto.AddrArr,null, CountsEnergy, Cancel);
-        ChangeStatus(result.Status,result.Message);
+        ChangeStatus(result.ResponseStatus);
         return result.Data;
     }
  
-    public ResponsePointResult CountsEnergy((byte[]? buffer,PointCommandType type) context)
+    public ResponseUnitResult CountsEnergy((byte[]? buffer,PointCommandType type) context)
     {        
         var convertBytes = new TransformBlock<byte[], (DateTime?, double[], int)>(buffer =>
         {
@@ -38,13 +38,15 @@ public class Mercury201Device : AccPointDevice
             return (GetDate(), result, Id);
         });
         
-        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponsePointResult> (values =>
+        var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponseUnitResult> (values =>
         {
-            var result = new ResponsePointResult() { Status = !values.data[0].Equals(0), Message = $"{context.type}:{values.data[0]}" };    
+            var result = new ResponseUnitResult(!values.data[0].Equals(0), $"{context.type}:{values.data[0]}");    
+           
             if (values.date is null) return result;
-            if (result.Status)
+
+            if (result.GetStatus() is Status.Success)
             {
-                result.Data?.AddRange(new[]{
+                result.Data?.AddRange([
                     new DbCommandContext(
                     DbCommandType.InsertEnergy,
                   new Dictionary<string, object>()
@@ -58,7 +60,7 @@ public class Mercury201Device : AccPointDevice
                   }),
                 new DbCommandContext(DbCommandType.PowerHistorySproc,
                    new Dictionary<string, object>() { {"@id", values.id } })
-                });
+                ]);
                 return result;
             }
              
@@ -75,7 +77,7 @@ public class Mercury201Device : AccPointDevice
         });
         convertBytes.LinkTo(dataToQueries);      
         convertBytes.Post(context.buffer);
-        convertBytes.Complete();
+        convertBytes?.Complete();
         return dataToQueries.Receive();
     }
     public override DateTime? GetDate()
@@ -86,7 +88,7 @@ public class Mercury201Device : AccPointDevice
             if (lastDbExec is null || !lastDbExec.Value.Hour.Equals(result.Hour))
             {
                 lastDbExec = result;
-                return new DateTime(result.Year, result.Month, result.Day, result.Hour, 56, 0);
+                return new DateTime(result.Year, result.Month, result.Day, result.Hour,(int)TimerPolling.Energy, 0);
             }
         }
         return null;

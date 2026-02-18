@@ -17,15 +17,15 @@ public abstract class ModelCommands : IPCommands
 
     public IReadOnlyDictionary<PointCommandType, PointCommandContext?> Commands => pCommands.AsReadOnly();
 
-    public async ValueTask<ResponsePointResult> TryExecute(PointCommandType type, IVirtualPortConnect virtualPortConnect, byte[]? addr, byte[] addCommand, Func<(byte[]?,PointCommandType), ResponsePointResult>? action, CancellationToken? token = default)
+    public async ValueTask<ResponseUnitResult> TryExecute(PointCommandType type, IVirtualPortConnect virtualPortConnect, byte[]? addr, byte[] addCommand, Func<(byte[]?,PointCommandType), ResponseUnitResult>? action, CancellationToken? token = default)
     {
         byte[]? readBuffer;
-        var response = new ResponsePointResult() { Status = true };
+        var response = new ResponseUnitResult(true, null);
         try
         {
             if (virtualPortConnect is null) throw new ReadException("SerialConnect is null");
             {
-                var command = (addr?.Concat(pCommands[type].Command)).Concat(addCommand is null ? new byte[] { } : addCommand);
+                var command = (addr?.Concat(pCommands[type].Command)).Concat(addCommand is null ? [] : addCommand);
                 readBuffer = await virtualPortConnect.Read(Crc, command?.ToArray(), pCommands[type].BytesRead, token);
             }
             if (readBuffer is null)
@@ -35,26 +35,26 @@ public abstract class ModelCommands : IPCommands
             else
             {
                 if (addr.SequenceEqual(readBuffer.Take(addr.Length)))
-                {
-                    response.Status = !(action is null);
-                    if (response.Status)
+                {                   
+                    if (action is not null)
                     {
+                        response.ResponseStatus.Change(Status.Success, null);
                         return action?.Invoke((readBuffer, type));
                       //  return result;
                     }
-                    response.SetStatus(true, "Read OK");
+                    response.ResponseStatus.Change(Status.Success, "Read OK");
                     return response;
                 }
-                response.SetStatus(false, "Ошибка чтения: Адрес не совпадает");
+                response.ResponseStatus.Change(Status.Failed, "Ошибка чтения: Адрес не совпадает");
             }
         }
         catch (ReadException ex)
         {
-            response.SetStatus(false, $"{type} {ex.ReadError}");
+            response.ResponseStatus.Change(Status.Failed, $"{type} {ex.ReadError}");
         }
         catch (Exception ex)
         {
-            response.SetStatus(false, ex.Message);
+            response.ResponseStatus.Change(Status.Failed, ex.Message);
         }
         return response;
     }

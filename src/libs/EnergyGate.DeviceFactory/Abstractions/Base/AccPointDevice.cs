@@ -2,15 +2,14 @@
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-
+using EnergyGate.Common.Abstractions;
 public abstract class AccPointDevice : IAccPointDevice
 {
     public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;
     public Unit Unit => Unit.Point;
     public int Id => _accPointDto.Id;
-    public bool Status { get; set; } = false; 
-    public string? Message { get; set; }
-    public bool IsPoll => _accPointDto.IsPoll;
+    public ObjectStatus UnitStatus { get; private set; } = new();
+    public Status IsPoll => _accPointDto.IsPoll ? Status.IsPolling : Status.Unknown;
     public bool IsUpdated { get; set; } = false;
    
     protected DateTime? lastDbExec;    
@@ -28,7 +27,7 @@ public abstract class AccPointDevice : IAccPointDevice
     protected int? MemSize { get; set; } = 0;
     protected int? Tintegr { get; set; } = 60;
     public PointsFamily Family { get; protected set; }
-   
+    public Status GetStatus() => UnitStatus.ObjStatus;
     public AccPointDevice(AccPointDto? accPointDto)
     {
         _accPointDto = accPointDto;       
@@ -40,7 +39,7 @@ public abstract class AccPointDevice : IAccPointDevice
     {        
         var response = new List<IDbCommandContext>();
         ChangeStatus(IsPoll, $"Участвует в опросе :{IsPoll}");
-        if (Status)
+        if (IsPoll is Status.IsPolling)
         {
             var result = await DataWork(virtualPortConnect, energyDate,powerDate, Cancel);
             response.AddRange(result);    
@@ -60,15 +59,19 @@ public abstract class AccPointDevice : IAccPointDevice
         return buffer[0] * 256 + buffer[1];
     }
   
-    public override string ToString() => $"{_accPointDto} {Message}";
+    public override string ToString() => $"{_accPointDto} {UnitStatus}";
     public virtual DateTime? GetDate()
     {
         return lastDbExec;
     }
-    public void ChangeStatus(bool pStatus, string? pMessage)
+    public void ChangeStatus(ObjectStatus? ppStatus)
     {
-        Status = pStatus;
-        if (pMessage != null) { Message = pMessage; }
+        UnitStatus.Change(ppStatus);
+        StatusChanged?.Invoke(this, new());
+    }
+    public void ChangeStatus(Status? pStatus, String? pMessage)
+    {
+        UnitStatus.Change(pStatus,pMessage);
         StatusChanged?.Invoke(this, new());
     }
 }

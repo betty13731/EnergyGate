@@ -21,7 +21,7 @@ public static class AddFactoriesHostBuilderExtensions
     {
         if (host is null) throw new ArgumentNullException(nameof(host));
 
-        host.ConfigureServices(AddFactories);
+        host.ConfigureServices(ConfigureFactories);
         
         return host;
     }
@@ -33,7 +33,7 @@ public static class AddFactoriesHostBuilderExtensions
     /// <param name="services">Коллекция сервисов.</param>
     /// <returns>Переданная коллекция сервисов для цепочки вызовов.</returns>
     /// <exception cref="ArgumentNullException">Если <paramref name="services"/> равен null.</exception>
-    public static void AddFactories(this IServiceCollection services)
+    public static void ConfigureFactories(this IServiceCollection services)
     {
         if (services is null) throw new ArgumentNullException(nameof(services));
 

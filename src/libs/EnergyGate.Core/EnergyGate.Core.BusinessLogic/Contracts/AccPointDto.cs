@@ -1,4 +1,5 @@
-﻿using System.IO.Ports;
+﻿using EnergyGate.Common.Enums;
+using System.IO.Ports;
 using System.Text;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
@@ -30,13 +31,25 @@ public class AccPointDto
     public int VirtualPortId { get; set; }
     public bool IsHexPass { get; set; }
    
+    public virtual PointsFamily Family => DevTypeId switch
+    {
+        1 => PointsFamily.SetPsh,
+        2 => PointsFamily.SetPsh,
+        3 => PointsFamily.Mercury201,
+        4 => PointsFamily.Mercury234,
+        5 => PointsFamily.Mercury230,
+        6 => PointsFamily.Mercury230,
+        7 => PointsFamily.Mercury234,
+        8 => PointsFamily.Mercury234,
+        _ => PointsFamily.None
+    };
     public virtual DevTypeDto DevTypes { get; set; }
     public virtual VirtualPortDto VirtualPorts { get; set; }
     public virtual List<ParamDto> Params { get; set; }
     public virtual bool IsLinePhaseVoltage => Params.Where(a => a.tag_id.Equals(9)).Any();
     public virtual bool IsInstantValues => Params.Where(a => a.tag_id.Equals(10)).Any();
  
-    public override string ToString() => $"Point {DevTypes.Name} Id/Addr [{Id}/{Addr} {Name}]";
+    public override string ToString() => $"{Family} Id/Addr [{Id}/{Addr} {Name}]";
 
     private byte[]? _addrArr;
     public virtual byte[]? AddrArr
@@ -45,16 +58,16 @@ public class AccPointDto
         {
             if (_addrArr is null)
             {
-                _addrArr = AddrToBytes(Addr, DevTypeId);
+                _addrArr = AddrToBytes(Addr, Family);
             }
             return _addrArr;
         }
     }
-    private byte[]? AddrToBytes(int addr, int devType)
+    private byte[]? AddrToBytes(int addr, PointsFamily family)
     {
         var numBytes = 1;
         var bytes = BitConverter.GetBytes(addr).ToArray();
-        if (devType.Equals(3))
+        if (family.Equals(PointsFamily.Mercury201))
         {
             numBytes = 4;
             bytes = bytes.Take(numBytes).Reverse().ToArray();

@@ -1,18 +1,13 @@
-﻿using System.Drawing;
-using H.NotifyIcon.Core;
-using System.Net.NetworkInformation;
-using EnergyGate.Common.Options;
-using EnergyGate.DeviceFactory.Implementation.Factory;
-using System.Diagnostics;
-using EnergyGate.Common.Enums;
-using Microsoft.Extensions.DependencyInjection;
-using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.DeviceFactory.Abstractions;
+﻿using EnergyGate.Apps.ConsoleClient.Helpers;
 using EnergyGate.Apps.ConsoleClient.Interfaces;
-using EnergyGate.Apps.ConsoleClient.Helpers;
-using EnergyGate.Clients.Abstractions;
-
+using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Common.Enums;
+using EnergyGate.DeviceFactory.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using H.NotifyIcon.Core;
+using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics;
+using System.Drawing;
 namespace EnergyGate.Apps.ConsoleClient.Services;
 
 public class ConsoleService : IConsoleService
@@ -20,6 +15,7 @@ public class ConsoleService : IConsoleService
     private readonly IServiceScopeFactory _factory;
     private ITimeService _timeService;
     CancellationTokenSource cs = new CancellationTokenSource();
+    private List<IVirtualPort> virtualPorts;
     private const string Title = "Опрос электросчетчиков.";
 
     public ConsoleService(IServiceScopeFactory factory, ITimeService timeService)
@@ -28,7 +24,7 @@ public class ConsoleService : IConsoleService
         _factory = factory;
     }
 
-    private void DisplayDeviceStatus(object? sender, EventArgs? args)
+    private void DeviceStatusChanged(object? sender, EventArgs? args)
     {
         try
         { ConsoleHelper.WriteLine($"{sender}");
@@ -82,7 +78,6 @@ public class ConsoleService : IConsoleService
         Console.WriteLine("hide            - Hides tray icon");
         Console.WriteLine("exit            - Closes console application and clears resources.");
 
-        var virtualPorts = new List<IVirtualPort>();
         Stopwatch stopWatch = new Stopwatch();
         bool _isStarted = false;
         int _pollType = 0;
@@ -144,37 +139,18 @@ public class ConsoleService : IConsoleService
                     {
                         Console.WriteLine(ex.Message);
                     }
+                 
                     ShowInfo(trayIcon, $"Enter PollType : {_pollType}");
                 }
                 {
                     await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
 
-                    var dbOptions = asyncScope.ServiceProvider.GetService(typeof(DbConnectionOptions));
-                    if (dbOptions != null)
-                    {
-                        if (!(dbOptions is DbConnectionOptions)) return;
-                        {
-                            var serverStatus = await GetIPStatus(((DbConnectionOptions)dbOptions).Server);
-                            if (!serverStatus.Equals(IPStatus.Success)) return;
-                        }
-
-                        var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
-                        var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
-                        var ports = await portService.GetAllPorts(cs.Token);
-                        if (ports.Any())
-                        {
-                            ports.Where(p => p != null && !p.Family.Equals(PortsFamily.UNKNOWN)).ToList()
-                            .ForEach(port =>
-                            {
-                                virtualPorts?.Add(deviceFactory.GetPortDevice(port));
-                            });
-                            virtualPorts?.ForEach(port => { port.StatusChanged += DisplayDeviceStatus; });
-                            if ((virtualPorts?.Count() ?? 0) <= 0) return;
-                        }
-                    }
+                    virtualPorts = await pollService.GetPorts(PortsFamily.UNKNOWN, cs.Token);
+                    if ((virtualPorts?.Count() ?? 0) <= 0) return;
+                    virtualPorts?.ForEach(port => { port.StatusChanged += DeviceStatusChanged; });
                 }
-            
-                //switch (_pollType)
+                    //switch (_pollType)
                 //{                 
                 //    case 1:
                 //        {
@@ -243,7 +219,7 @@ public class ConsoleService : IConsoleService
                         await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                         var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
                       
-                        await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(15)).ToList(), e.PollTime, 15, cs.Token)
+                        await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(Intervals.Timered)).ToList(), e.PollTime, Intervals.Timered, cs.Token)
                         .ContinueWith(d =>
                         {
                             var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
@@ -261,7 +237,7 @@ public class ConsoleService : IConsoleService
                 {
                     await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                     var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                    await pollService.Poll(virtualPorts.Where(p => p.Family is PortsFamily.USR && p.ReqInterval.Equals(-1)).ToList(), null, -1, cs.Token);
+                    await pollService.Poll(virtualPorts.Where(p => p.Family is PortsFamily.USR && p.ReqInterval.Equals(Intervals.Cycled)).ToList(), null, Intervals.Cycled, cs.Token);
                 }
 
                 _isStarted = true;
@@ -271,24 +247,7 @@ public class ConsoleService : IConsoleService
                 Console.WriteLine($"Exception: {exception}");
             }
         }
-        virtualPorts?.ForEach(port => { port.StatusChanged -= DisplayDeviceStatus; });
-    }
-    private async Task<IPStatus> GetIPStatus(string ip)
-    {
-        var replyStatus = IPStatus.Unknown;
-        var message = $"{ip} Status:";
-        try
-        {
-            var ping = new Ping();
-            var pingReply = await ping.SendPingAsync(ip);
-            replyStatus = pingReply.Status;
-            message = $"{message}{replyStatus}";
-        }
-        catch (Exception ex)
-        {
-            message = $"{message}{ex.Message}";
-        }
-        return replyStatus;
+        virtualPorts?.ForEach(port => { port.StatusChanged -= DeviceStatusChanged; });
     }
 
     void ShowMessage(TrayIcon trayIcon, string message)

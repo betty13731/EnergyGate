@@ -11,11 +11,11 @@ public static class AddServicesHostBuilderExtensions
 {
     public static IHostBuilder AddServices(this IHostBuilder host)
     {
-        host.ConfigureServices(AddServices);
+        host.ConfigureServices(ConfigureServices);
 
         return host;
     }
-    public static void AddServices(IServiceCollection services)
+    public static void ConfigureServices(IServiceCollection services)
     {
         services.AddScoped<IPollService, PollService>();
 

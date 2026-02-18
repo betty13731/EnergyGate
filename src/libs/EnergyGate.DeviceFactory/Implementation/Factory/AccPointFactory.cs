@@ -14,16 +14,12 @@ public class AccPointFactory
 
     public IAccPointDevice? GetPointDevice(AccPointDto? pointDTO)
     { 
-        IAccPointDevice? point = pointDTO?.DevTypeId switch
+        IAccPointDevice? point = pointDTO?.Family switch
         {
-            1 => new SetPschDevice(pointDTO),
-            2 => new SetPschDevice(pointDTO),
-            3 => new Mercury201Device(pointDTO),
-            4 => new Mercury234Device(pointDTO),
-            5 => new Mercury230Device(pointDTO),
-            6 => new Mercury230Device(pointDTO),
-            7 => new Mercury234Device(pointDTO),
-            8 => new Mercury234Device(pointDTO),
+            Common.Enums.PointsFamily.SetPsh => new SetPsch(pointDTO),
+            Common.Enums.PointsFamily.Mercury201  => new Mercury201(pointDTO),
+            Common.Enums.PointsFamily.Mercury234 => new Mercury234(pointDTO),
+            Common.Enums.PointsFamily.Mercury230 => new Mercury230(pointDTO),
             _ => null,
         };
         var commands = _commandFactory?.Resolve(point.Family);

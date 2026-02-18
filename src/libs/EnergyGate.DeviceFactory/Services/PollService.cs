@@ -1,8 +1,10 @@
-﻿using EnergyGate.Common.Enums;
+﻿using EnergyGate.Common.Abstractions;
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using EnergyGate.DeviceFactory.Implementation.Factory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EnergyGate.DeviceFactory.Services;
@@ -14,10 +16,33 @@ public class PollService : IPollService
     {
         _factory = factory;
     }
-
-    public async Task Poll(IEnumerable<IVirtualPort> virtualPorts, DateTime? pollDate, int interval = -1, CancellationToken Cancel = default)
+    public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
     {
-        if (interval.Equals(-1))
+        var result = new List<IVirtualPort>();
+        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+
+        var dbOptions = asyncScope.ServiceProvider.GetRequiredService<IDbOptions>();
+        var serverStatus = await dbOptions.GetServerStatus();
+
+        if (serverStatus.ObjStatus is Status.Success)
+        {
+            var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
+            var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
+            var ports = await portService.GetAllPorts(Cancel);
+            if (ports.Any())
+            {
+                ports.Where(p => p != null && !p.Family.Equals(family)).ToList()
+                .ForEach(port =>
+                {
+                    result?.Add(deviceFactory.GetPortDevice(port));
+                });
+            }
+        }
+        return result;
+    }
+    public async Task Poll(IEnumerable<IVirtualPort> virtualPorts, DateTime? pollDate, Intervals interval = Intervals.Cycled, CancellationToken Cancel = default)
+    {
+        if (interval.Equals(Intervals.Cycled))
         {
             Task.Factory.StartNew(async () =>
             {
@@ -26,7 +51,7 @@ public class PollService : IPollService
                     foreach (var port in virtualPorts)
                     {
                         var result = await port.Poll(null, null, Cancel);
-                        if (result && port.AccPoints.Where(p => p.IsUpdated).Any())
+                        if (result is Status.Success && port.AccPoints.Where(p => p.IsUpdated).Any())
                         {
                             var items = (from point in port.AccPoints
                                          where point.IsUpdated
@@ -43,7 +68,7 @@ public class PollService : IPollService
         else
         {
             var count = virtualPorts?.Count() ?? 0;
-            var energyDate = pollDate?.Minute == 56 ? pollDate : null;
+            var energyDate = pollDate?.Minute == (int) TimerPolling.Energy  ? pollDate : null;
             ParallelOptions parallelOptions = new() { MaxDegreeOfParallelism = 10 };
             var countdownEvent = new CountdownEvent(count);
 
@@ -70,7 +95,7 @@ public class PollService : IPollService
             Parallel.ForEach(context, async (data, token) =>
             {
                 var result = await data.port.Poll(energyDate, data.dates, Cancel);
-                if (result || Cancel.IsCancellationRequested) countdownEvent.Signal();
+                if (result is Status.Stopped || Cancel.IsCancellationRequested) countdownEvent.Signal();
             });
             countdownEvent.Wait();
             {

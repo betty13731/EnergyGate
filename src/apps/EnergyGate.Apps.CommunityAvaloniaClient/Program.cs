@@ -16,6 +16,7 @@ namespace EnergyGate.Apps.CommunityAvaloniaClient
         public static AppBuilder BuildAvaloniaApp()
             => AppBuilder.Configure<App>()
                 .UsePlatformDetect()
+                .UseSkia()
                 .WithInterFont()
                 .LogToTrace();
     }
