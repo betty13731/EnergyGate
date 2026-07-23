@@ -7,7 +7,6 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
-
 public class Mercury201 : AccPointDevice
 {
     public Mercury201(AccPointDto accPointDto) :
@@ -16,7 +15,7 @@ public class Mercury201 : AccPointDevice
     protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         virtualPortConnect.Options.SleepRead = 5000;
-        var result = await modelCommands.TryExecute(PointCommandType.CountsEnergy, virtualPortConnect, AccPointDto.AddrArr,null, CountsEnergy, Cancel);
+        var result = await modelCommands.TryExecute(PointCommandType.CountsEnergy, virtualPortConnect, AccPointDto.AddrArr, null, CountsEnergy, Cancel);
         ChangeStatus(result.ResponseStatus);
         return result.Data;
     }
@@ -33,14 +32,17 @@ public class Mercury201 : AccPointDevice
             float s2 = Convert.ToSingle(BitConverter.ToString(sum2, 0).Replace("-", "").Insert(6, CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator));
             result[0] = Math.Round(s1 + s2,2);
             AccPointDto.LogDate = DateTime.Now;
+           
             if (!result[0].Equals(0)) AccPointDto.DeviceDate = DateTime.Now;
+            
             IsUpdated = true;
+            
             return (GetDate(), result, Id);
         });
         
         var dataToQueries = new TransformBlock<(DateTime? date, double[] data, int id), ResponseUnitResult> (values =>
         {
-            var result = new ResponseUnitResult(!values.data[0].Equals(0), $"{context.type}:{values.data[0]}");    
+            var result = new ResponseUnitResult(!values.data[0].Equals(0), $"{context.type}: {values.data[0]}");    
            
             if (values.date is null) return result;
 
@@ -53,10 +55,10 @@ public class Mercury201 : AccPointDevice
                   {
                       {"@date",values.date },
                       { "@data0", values.data[0] },
-                      {"@data1", values.data[1]},
+                      { "@data1", values.data[1]},
                       { "@data2", values.data[2] },
-                      {"@data3", values.data[3]},
-                      {"@id", values.id}
+                      { "@data3", values.data[3]},
+                      { "@id", values.id}
                   }),
                 new DbCommandContext(DbCommandType.PowerHistorySproc,
                    new Dictionary<string, object>() { {"@id", values.id } })
@@ -69,8 +71,8 @@ public class Mercury201 : AccPointDevice
                new Dictionary<string, object>()
                {
                    { "@date", values.date },
-                   {"@message", $"TimedOut" },
-                   {"@id", values.id}
+                   { "@message", $"TimedOut" },
+                   { "@id", values.id }
                })
             );        
             return result;
@@ -83,7 +85,7 @@ public class Mercury201 : AccPointDevice
     public override DateTime? GetDate()
     {
         var result = DateTime.Now;
-        if (result.Minute >= 53 && result.Minute <= 59)
+        if (Math.Abs(result.Minute -(int)TimerPolling.Energy) <=3)
         {
             if (lastDbExec is null || !lastDbExec.Value.Hour.Equals(result.Hour))
             {

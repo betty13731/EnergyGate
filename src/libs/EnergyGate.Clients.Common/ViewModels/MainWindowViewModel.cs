@@ -2,11 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Common.Enums;
-using System;
 using System.Collections.ObjectModel;
-using System.Runtime.Versioning;
-using System.Xml.Linq;
 
 namespace EnergyGate.Clients.Common.ViewModels;
 //public static void Sort<T>(this ObservableCollection<T> collection, Func<T, T> keySelector) where T : IComparable
@@ -17,12 +13,12 @@ namespace EnergyGate.Clients.Common.ViewModels;
 //}
 public class ViewModelBase : ObservableObject { }
 
-public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemMessage>,IRecipient<DevicesProcessingInitMessage>
+public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemMessage>,IRecipient<ServiceStatusItemMessage>
 {
 
     ////[ObservableProperty]
     //[NotifyCanExecuteChangedFor(nameof(IncrementCountCommand))]
-    private readonly ObservableCollection <DeviceItemViewModel> _deviceItems = new();
+    private readonly ObservableCollection <DeviceItemViewModel> _deviceItems = [];
    
     public string Title => "Опрос электросчетчиков.";
     public ObservableCollection<DeviceItemViewModel> DeviceItems => _deviceItems;
@@ -35,14 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemM
         _messenger.RegisterAll(this);
         //  InitDevicesCommand = new AsyncRelayCommand(InitDevicesAsync);
     }
-    public MainWindowViewModel(IMessenger messenger)
-    {
-        Message = "Ready";
-
-        _messenger = messenger;
-        _messenger.RegisterAll(this);
-        //  InitDevicesCommand = new AsyncRelayCommand(InitDevicesAsync);
-    }
+ 
     public IAsyncRelayCommand InitDevicesCommand { get; }
     private async Task InitDevicesAsync()
     {
@@ -63,28 +52,30 @@ public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemM
         {
             // Whoops!
         }
-    }
-    
-    public async void Receive(DevicesProcessingInitMessage message)
+    }    
+    public async void Receive(ServiceStatusItemMessage message)
     {
+        if (message == null) return;
+
         try
         {
             var result = await _messenger.Send<DeviceItemsRequestMessage>();
 
-            result.OrderBy(e => e.ParentId).ToList().ForEach(item =>
+            result.OrderBy(e => e.Id).ToList().ForEach(item =>
             {
-                switch (item.Unit)
-                {
-                    case Unit.Port:
-                        if (!_deviceItems.Any(e => e.Id.Equals(item.Id)))
-                            _deviceItems.Add(new DeviceItemViewModel(item));
-                        break;
-                    case Unit.Point:
-                        var element = _deviceItems.Where(e => e.Id.Equals(item.ParentId)).FirstOrDefault();
-                        if (!element.Children.Any(e => e.Id.Equals(item.Id)))
-                            element.Children.Add(new DeviceItemViewModel(item));
-                        break;
-                }
+                _deviceItems.Add(new DeviceItemViewModel(item));
+            //    switch (item.Unit)
+            //    {
+            //        case Unit.Port:
+            //            //if (!_deviceItems.Any(e => e.Id.Equals(item.Id)))
+            //          //      _deviceItems.Add(new DeviceItemViewModel(item));
+            //            break;
+            //        case Unit.Point:
+            //            var element = _deviceItems.Where(e => e.Id.Equals(item.ParentId)).FirstOrDefault();
+            //            if (!element.Children.Any(e => e.Id.Equals(item.Id)))
+            //                element.Children.Add(new DeviceItemViewModel(item));
+            //            break;
+            //    }
             });
 
             OnPropertyChanged(nameof(DeviceItems));
@@ -114,13 +105,14 @@ public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemM
         try
         {
             Message = item?.Status.Message ?? string.Empty;
-
-            var element = item?.Unit switch
-            {
-                Unit.Port => _deviceItems.Where(e => e.Id.Equals(item.ParentId.Equals(0) ? item.Id : item.ParentId)).FirstOrDefault(),
-                Unit.Point => _deviceItems.Where(e => e.Id.Equals(item.ParentId.Equals(0) ? item.Id : item.ParentId)).FirstOrDefault()?.Children.Where(e => e.Id.Equals(item.Id)).FirstOrDefault()
-            };
-            element?.Status = item?.Status;
+            var element = _deviceItems.Where(e => e.Id.Equals(item.Id)).FirstOrDefault();
+            //var element = item?.Unit switch
+            //{
+            //    Unit.Port => _deviceItems.Where(e => e.Id.Equals(item.ParentId.Equals(0) ? item.Id : item.ParentId)).FirstOrDefault(),
+            //    Unit.Point => _deviceItems.Where(e => e.Id.Equals(item.ParentId.Equals(0) ? item.Id : item.ParentId)).FirstOrDefault()?.Children.Where(e => e.Id.Equals(item.Id)).FirstOrDefault()
+            //};
+            element?.Status = item?.Status.ObjStatus ?? element.Status;
+            element?.Message = item?.Status.Message ?? element.Message;
         }
         catch (AggregateException ex)
         {

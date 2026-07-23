@@ -14,8 +14,7 @@ public class Mercury230 : AccPointDevice
     private (byte[], DateTime)? lastPointer;
     private byte[]? lastData;
     private bool isNewSerial;
-    private int? lastAddr;
-   
+    private int? lastAddr;   
     public Mercury230(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury230; 
     
@@ -82,8 +81,7 @@ public class Mercury230 : AccPointDevice
           );
         }
         return response;
-    }
-    
+    }    
     public ResponseUnitResult DeviceDate((byte[]? buffer, PointCommandType type) context)
     {
         var date_device = ((Mercury230Commands?)modelCommands)?.ConvertBytesToDeviceDate(context.buffer?.Skip(1).Take(8).ToArray());
@@ -92,7 +90,6 @@ public class Mercury230 : AccPointDevice
         IsUpdated = true;
         return new ResponseUnitResult(Status.Success, $"{context.type}:{date_device}");
     }
-
     private byte[]? PointerToBytes(byte[]? pointer) =>
        pointer?.Concat(new byte[] { 0x1e }).ToArray();
     
@@ -186,7 +183,7 @@ public class Mercury230 : AccPointDevice
                 try
                 {
                     var data = lastData.Skip(1).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
-                    m_arxDate = new DateTime(2000 + data[4], data[3], data[2], data[0], data[1], 0);
+                    m_arxDate = new DateTime(data[4] + 2000, data[3], data[2], data[0], data[1], 0);
                 }
                 catch (Exception ex)
                 {
@@ -222,7 +219,6 @@ public class Mercury230 : AccPointDevice
         }
         return response;
     }
-
     public ResponseUnitResult DataFromMemory((byte[]? buffer, PointCommandType type) context)
     {
         lastData = context.buffer?.Skip(1).ToArray();
@@ -320,7 +316,7 @@ public class Mercury230 : AccPointDevice
             ConstAcc = data[1] ?? 1000;
             IsHistory = data[2] == 1;
             MemSize = data[2] == 1 ?  4095 : 0;
-            response.ResponseStatus.Change(null, $"{context.type}:SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]");
+            response.ResponseStatus.Change(null, $"{context.type}: SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]");
         }
         
         return response;
@@ -335,7 +331,7 @@ public class Mercury230 : AccPointDevice
         Ktu = koeTransform[0];
         Kti = koeTransform[1];
 
-        return new ResponseUnitResult(Status.Success, $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
+        return new ResponseUnitResult(Status.Success, $"{context.type}: Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
     }
 
     public ResponseUnitResult CountsEnergy((byte[]? buffer, PointCommandType type) context)

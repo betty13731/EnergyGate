@@ -3,22 +3,15 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
-public class PointCommandContext
+public class PointCommandContext(PointCommandType type, byte[] command, int bytesRead)
 {
-    private byte[]? _command;
+    private byte[]? _command = command;
     public byte[]? Command => _command;
 
-    private readonly PointCommandType _type;
+    private readonly PointCommandType _type = type;
     public PointCommandType PType => _type;
-    private readonly int _bytesRead;
+    private readonly int _bytesRead = bytesRead;
     public int BytesRead => _bytesRead;
-
-    public PointCommandContext(PointCommandType type, byte[] command, int bytesRead)
-    {
-        _command = command;
-        _type = type;
-        _bytesRead = bytesRead;
-    }
 }
 
 public interface IPCommands

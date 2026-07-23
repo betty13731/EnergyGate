@@ -37,7 +37,7 @@ public class SetPsch : AccPointDevice
         }
         virtualPortConnect.Options.ReadTimeout = 1500;
         virtualPortConnect.Options.WriteTimeout = 1500;
-        virtualPortConnect.Options.Parity = AccPointDto.Parity;
+        virtualPortConnect.Options.Serial.Parity = AccPointDto.Parity;
         virtualPortConnect.Options.SleepRead = 150;
 
         var init = await Init(virtualPortConnect, Cancel);
@@ -281,8 +281,8 @@ public class SetPsch : AccPointDevice
     public ResponseUnitResult GetSerialNumber((byte[]? buffer, PointCommandType type) context)
     {
         var serNumber = ((SetPschCommands?)modelCommands)?.ConvertBytesToSerialNumber(context.buffer?.Skip(1).Take(4).ToArray());
-        var response = new ResponseUnitResult(true, $"{context.type}:{serNumber}");
-        isNewSerial = !serNumber.Equals(SerialNumber);
+        var response = new ResponseUnitResult(true, $"{context.type}: {serNumber}");
+        isNewSerial = !(serNumber == SerialNumber);
         if (isNewSerial) SerialNumber = serNumber;
         return response;
     }
@@ -308,7 +308,7 @@ public class SetPsch : AccPointDevice
     public ResponseUnitResult TimeIntegr((byte[]? buffer, PointCommandType type) context)
     {
         Tintegr = ((SetPschCommands?)modelCommands)?.ConvertBytesToTimeIntegr(context.buffer?.Skip(2).Take(1).ToArray());
-        return new ResponseUnitResult(true, $"{context.type}:{Tintegr}");
+        return new ResponseUnitResult(true, $"{context.type}: {Tintegr}");
     }
 
     public ResponseUnitResult DeviceDate((byte[]? buffer, PointCommandType type) context)
@@ -317,7 +317,7 @@ public class SetPsch : AccPointDevice
         AccPointDto.DeviceDate = date_device;
         AccPointDto.LogDate = DateTime.Now;
         IsUpdated = true;
-        return new ResponseUnitResult(true, $"{context.type}:{date_device}");
+        return new ResponseUnitResult(true, $"{context.type}: {date_device}");
     }
 
     public ResponseUnitResult KoeTransform((byte[]? buffer, PointCommandType type) context)
@@ -329,7 +329,7 @@ public class SetPsch : AccPointDevice
             Ktu = koeTransform[0];
             Kti = koeTransform[1];
         }
-        return new ResponseUnitResult(true, $"{context.type}:Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
+        return new ResponseUnitResult(true, $"{context.type}: Ktu {koeTransform?[0]} Kti {koeTransform?[1]}");
     }
     public ResponseUnitResult VariantIspoln((byte[]? buffer, PointCommandType type) context)
     {
@@ -385,7 +385,7 @@ public class SetPsch : AccPointDevice
             return result;
         });
         convertBytes.LinkTo(dataToQueries);
-        convertBytes.Post((context.buffer, (ConstAcc ?? 1), Kt));
+        convertBytes.Post((context.buffer, ConstAcc ?? 1, Kt));
         convertBytes.Complete();
              
         return dataToQueries.Receive();

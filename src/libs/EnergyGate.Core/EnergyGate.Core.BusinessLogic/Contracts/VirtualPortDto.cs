@@ -12,7 +12,8 @@ public class VirtualPortDto
     public PortsFamily Family { get; set; }
     public int ReqInterval { get; set; } = 15;
  //   public bool IsPoll { get; set; } = true;
+    public string Alias { get; set; }     
 
     public virtual ICollection<AccPointDto> AccPoints { get; set; }
-    public override string ToString() => $"{Family} Id/Addr [{Id}/{NetAddress} {Name}]";
+    public override string ToString() => $"{Family} Id/Addr [{Id}/{NetAddress} {Name}:{Alias} ]";
 }

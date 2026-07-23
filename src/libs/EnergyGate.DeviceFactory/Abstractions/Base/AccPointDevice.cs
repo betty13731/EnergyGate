@@ -28,17 +28,15 @@ public abstract class AccPointDevice : IAccPointDevice
     protected int? Tintegr { get; set; } = 60;
     public PointsFamily Family { get; protected set; }
     public Status GetStatus() => UnitStatus.ObjStatus;
-    public AccPointDevice(AccPointDto? accPointDto)
-    {
-        _accPointDto = accPointDto;       
-    }
+    public AccPointDevice(AccPointDto? accPointDto) => _accPointDto = accPointDto;       
+    
     public void AddCommands(IPCommands? mCommands) => modelCommands = mCommands;
 
     public async Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {        
         var response = new List<IDbCommandContext>();
-        ChangeStatus(IsPoll, $"Участвует в опросе :{IsPoll}");
+        ChangeStatus(IsPoll, $"Участвует в опросе: {IsPoll}");
         if (IsPoll is Status.IsPolling)
         {
             var result = await DataWork(virtualPortConnect, energyDate,powerDate, Cancel);
@@ -59,7 +57,7 @@ public abstract class AccPointDevice : IAccPointDevice
         return buffer[0] * 256 + buffer[1];
     }
   
-    public override string ToString() => $"{_accPointDto} {UnitStatus}";
+    public override string ToString() => _accPointDto.ToString();
     public virtual DateTime? GetDate()
     {
         return lastDbExec;

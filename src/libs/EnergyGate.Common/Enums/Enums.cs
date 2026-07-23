@@ -3,7 +3,7 @@ public enum PollMode
 {
     None,
     Mercury201_ZU,
-    Mercury230_15,
+    Mercury234_15,
     All
 }
 
@@ -30,13 +30,21 @@ public enum Status
     Failed,
     Initialized,
     IsRunning,
-    Stopped
+    Stopped,
+    Waited
 }
 public enum Unit
 {
     None,
     Port,
     Point
+}
+
+public enum ConnectFamily
+{
+    WinSerial,
+    LinuxSerial,
+    Tcp
 }
 public enum PortsFamily
 {

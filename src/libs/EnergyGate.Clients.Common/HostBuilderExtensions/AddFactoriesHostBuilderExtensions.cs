@@ -41,6 +41,7 @@ public static class AddFactoriesHostBuilderExtensions
         services.AddScoped<EnergyDeviceFactory>();
         services.AddScoped<AccPointFactory>();
         services.AddScoped<PCommandFactory>();
+        services.AddScoped<ConnectFactory>();
 
         // Регистрация множества реализаций IPCommands.
         // TryAddEnumerable предотвращает повторную регистрацию тех же реализаций при повторном вызове.

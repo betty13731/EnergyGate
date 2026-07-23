@@ -23,7 +23,7 @@ public abstract class ModelCommands : IPCommands
         var response = new ResponseUnitResult(true, null);
         try
         {
-            if (virtualPortConnect is null) throw new ReadException("SerialConnect is null");
+            if (virtualPortConnect is null) throw new ReadException("Connect is null");
             {
                 var command = (addr?.Concat(pCommands[type].Command)).Concat(addCommand is null ? [] : addCommand);
                 readBuffer = await virtualPortConnect.Read(Crc, command?.ToArray(), pCommands[type].BytesRead, token);

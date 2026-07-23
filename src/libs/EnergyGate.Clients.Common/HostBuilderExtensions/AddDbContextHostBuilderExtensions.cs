@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using EnergyGate.Common.Abstractions;
-using MySql.EntityFrameworkCore;
+using Serilog;
 namespace EnergyGate.Clients.Common.HostBuilderExtensions;
 
 public static class AddDbContextHostBuilderExtensions
@@ -44,35 +44,35 @@ public static class AddDbContextHostBuilderExtensions
         // Создаём один LoggerFactory для EF, чтобы не писать в Console напрямую.
         var loggerFactory = LoggerFactory.Create(builder =>
         {
-            builder.AddConsole();
+            builder.AddSerilog();
             
             builder.SetMinimumLevel(LogLevel.Debug);
         });
 
         // Вспомогательное локальное действие для конфигурации DbContextOptions
-        void ConfigureDbOptions(DbContextOptionsBuilder options, string connectionString)
+        void ConfigureDbOptions(DbContextOptionsBuilder options, string connectionString, ServerVersion serverVersion)
         {
-            options.UseMySQL(connectionString, mysqlOptions =>
+            options.UseMySql(connectionString, serverVersion, mysqlOptions =>
             {
                 mysqlOptions.MaxBatchSize(100);
-                mysqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(5), null);
+                mysqlOptions.EnableRetryOnFailure(3, TimeSpan.FromSeconds(20), null);
             });
 
             options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                    .UseLoggerFactory(loggerFactory)
                    .EnableDetailedErrors()
                    .EnableSensitiveDataLogging();
-        }
+        }    
 
-    //    var serverVersion = new MySqlServerVersion(isDevelopment ? new Version(8, 0, 32) : new Version(5, 7, 33));
+        var serverVersion = ServerVersion.AutoDetect(dbOptions.GetConnectionString());
         services.AddPooledDbContextFactory<DevicesContext>(options =>
         {
-        ConfigureDbOptions(options, dbOptions.GetConnectionString());//, serverVersion);
+            ConfigureDbOptions(options, dbOptions.GetConnectionString(),serverVersion);
             // лог уровень можно регулировать через логгер-фабрику
         })
        .AddPooledDbContextFactory<PointDataContext>(options =>
        {
-           ConfigureDbOptions(options, dbOptions.GetConnectionString());
+           ConfigureDbOptions(options, dbOptions.GetConnectionString(), serverVersion);
            // точечные настройки для PointDataContext
            options.ConfigureWarnings(b => b.Ignore(RelationalEventId.CommandExecuted));
        });

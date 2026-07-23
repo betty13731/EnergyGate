@@ -1,5 +1,5 @@
-﻿using EnergyGate.Apps.ConsoleClient.Helpers;
-using EnergyGate.Apps.ConsoleClient.Interfaces;
+﻿using EnergyGate.Apps.Console.Client.Helpers;
+using EnergyGate.Apps.Console.Client.Interfaces;
 using EnergyGate.Clients.Common.Abstractions;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions;
@@ -8,7 +8,7 @@ using H.NotifyIcon.Core;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
 using System.Drawing;
-namespace EnergyGate.Apps.ConsoleClient.Services;
+namespace EnergyGate.Apps.Console.Client.Services;
 
 public class ConsoleService : IConsoleService
 {
@@ -32,7 +32,7 @@ public class ConsoleService : IConsoleService
         }
         catch(Exception ex)
         {
-            Console.WriteLine($"Exception:{ex.Message} {ex.StackTrace}");
+            System.Console.WriteLine($"Exception:{ex.Message} {ex.StackTrace}");
         }
 
     }
@@ -68,15 +68,15 @@ public class ConsoleService : IConsoleService
         };
         trayIcon.Create();
 
-        Console.WriteLine("TrayIcon created.");
-        Console.WriteLine("Available commands:");
-        Console.WriteLine("clear           - Clears notifications");
-        Console.WriteLine("set-focus       - Sets focus on tray icon");
-        Console.WriteLine("remove          - Removes tray icon");
-        Console.WriteLine("create          - Creates tray icon");
-        Console.WriteLine("show            - Shows tray icon");
-        Console.WriteLine("hide            - Hides tray icon");
-        Console.WriteLine("exit            - Closes console application and clears resources.");
+        System.Console.WriteLine("TrayIcon created.");
+        System.Console.WriteLine("Available commands:");
+        System.Console.WriteLine("clear           - Clears notifications");
+        System.Console.WriteLine("set-focus       - Sets focus on tray icon");
+        System.Console.WriteLine("remove          - Removes tray icon");
+        System.Console.WriteLine("create          - Creates tray icon");
+        System.Console.WriteLine("show            - Shows tray icon");
+        System.Console.WriteLine("hide            - Hides tray icon");
+        System.Console.WriteLine("exit            - Closes console application and clears resources.");
 
         Stopwatch stopWatch = new Stopwatch();
         bool _isStarted = false;
@@ -88,7 +88,7 @@ public class ConsoleService : IConsoleService
             {
                 if (_isStarted)
                 {
-                    var line = Console.ReadLine() ?? string.Empty;
+                    var line = System.Console.ReadLine() ?? string.Empty;
 
                     if (line.StartsWith("clear"))
                     {
@@ -116,7 +116,7 @@ public class ConsoleService : IConsoleService
                     }
                     else if (line.StartsWith("exit"))
                     {
-                        Console.WriteLine($"Exit.");
+                        System.Console.WriteLine($"Exit.");
                         await _timeService.StopAsync(cs.Token);
                         cs.Cancel();
                         ShowInfo(trayIcon, $"Прервано");
@@ -124,20 +124,20 @@ public class ConsoleService : IConsoleService
                     }
                     else
                     {
-                        Console.WriteLine($"Command {line} not found.");
+                        System.Console.WriteLine($"Command {line} not found.");
                     }
                     continue;
                 }
                 {
-                    Console.WriteLine($"Enter PollType [Default - All Accounts, 3 - Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230], 4 - Mercury234 ц15:");
-                    var numString = Console.ReadLine() ?? string.Empty;
+                    System.Console.WriteLine($"Enter PollType [Default - All Accounts, 3 - Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230], 4 - Mercury234 ц15:");
+                    var numString = System.Console.ReadLine() ?? string.Empty;
                     try
                     {
                         var result = int.TryParse(numString, out _pollType);
                     }
                     catch (FormatException ex)
                     {
-                        Console.WriteLine(ex.Message);
+                        System.Console.WriteLine(ex.Message);
                     }
                  
                     ShowInfo(trayIcon, $"Enter PollType : {_pollType}");
@@ -224,7 +224,7 @@ public class ConsoleService : IConsoleService
                         {
                             var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
                             ShowInfo(trayIcon, poll_message);
-                            Console.WriteLine(poll_message);
+                            System.Console.WriteLine(poll_message);
                             stopWatch.Stop();
                         });
                     }
@@ -244,7 +244,7 @@ public class ConsoleService : IConsoleService
             }
             catch (Exception exception)
             {
-                Console.WriteLine($"Exception: {exception}");
+                System.Console.WriteLine($"Exception: {exception}");
             }
         }
         virtualPorts?.ForEach(port => { port.StatusChanged -= DeviceStatusChanged; });
@@ -264,7 +264,7 @@ public class ConsoleService : IConsoleService
             title: $"{Title} {nameof(NotificationIcon.Info)}",
             message: message,
             icon: NotificationIcon.Info);
-        Console.WriteLine(nameof(trayIcon.ShowNotification));
+        System.Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 
     void ShowWarning(TrayIcon trayIcon, string message)
@@ -273,7 +273,7 @@ public class ConsoleService : IConsoleService
             title: $"{Title} {nameof(NotificationIcon.Warning)}",
             message: message,
             icon: NotificationIcon.Warning);
-        Console.WriteLine(nameof(trayIcon.ShowNotification));
+        System.Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 
     void ShowError(TrayIcon trayIcon, string message)
@@ -282,7 +282,7 @@ public class ConsoleService : IConsoleService
             title: $"{Title} {nameof(NotificationIcon.Error)}",
             message: message,
             icon: NotificationIcon.Error);
-        Console.WriteLine(nameof(trayIcon.ShowNotification));
+        System.Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 
     static void ShowCustom(TrayIcon trayIcon, string message, Icon icon)
@@ -291,42 +291,42 @@ public class ConsoleService : IConsoleService
             title: "Custom",
             message: message,
             customIconHandle: icon.Handle);
-        Console.WriteLine(nameof(trayIcon.ShowNotification));
+        System.Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 
     static void ClearNotifications(TrayIcon trayIcon)
     {
         trayIcon.ClearNotifications();
-        Console.WriteLine(nameof(trayIcon.ClearNotifications));
+        System.Console.WriteLine(nameof(trayIcon.ClearNotifications));
     }
 
     static void SetFocus(TrayIcon trayIcon)
     {
         trayIcon.SetFocus();
-        Console.WriteLine(nameof(trayIcon.SetFocus));
+        System.Console.WriteLine(nameof(trayIcon.SetFocus));
     }
 
     static void Remove(TrayIcon trayIcon)
     {
         trayIcon.Remove();
-        Console.WriteLine(nameof(trayIcon.Remove));
+        System.Console.WriteLine(nameof(trayIcon.Remove));
     }
 
     static void Create(TrayIcon trayIcon)
     {
         trayIcon.Create();
-        Console.WriteLine(nameof(trayIcon.Create));
+        System.Console.WriteLine(nameof(trayIcon.Create));
     }
 
     static void Show(TrayIcon trayIcon)
     {
         trayIcon.Show();
-        Console.WriteLine(nameof(trayIcon.Show));
+        System.Console.WriteLine(nameof(trayIcon.Show));
     }
 
     static void Hide(TrayIcon trayIcon)
     {
         trayIcon.Hide();
-        Console.WriteLine(nameof(trayIcon.Hide));
+        System.Console.WriteLine(nameof(trayIcon.Hide));
     }
 }

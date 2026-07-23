@@ -1,0 +1,153 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			 xmlns:local="using:EnergyGate.Apps.Avalonia.Client.Converters"
+			 xmlns:vm="using:EnergyGate.Apps.Avalonia.Client.ViewModels"
+		     xmlns:cvm="using:EnergyGate.Clients.Common.ViewModels" 
+			 x:DataType="vm:DevicesPageViewModel"
+			    xmlns:u="https://irihi.tech/ursa"
+			 x:Class="EnergyGate.Apps.Avalonia.Client.Views.DevicesPageView">
+<UserControl.Resources>
+	<local:StatusColorConverter x:Key="StatusColorConverter"/>
+	</UserControl.Resources>
+	<Design.DataContext>
+              <vm:DevicesPageViewModel/>
+    </Design.DataContext>
+
+		<Grid  RowDefinitions="Auto, *">
+			<StackPanel>
+				<TextBlock Text="{Binding Title}"
+						   FontWeight="Bold"
+						   FontSize="18"/>					
+				<StackPanel Orientation="Horizontal">
+				<TextBlock Text="Poll type:" VerticalAlignment="Center" Margin="0,0,5,0" FontWeight="Bold"/>
+				  <u:EnumSelector Width="200"         
+            EnumType="{Binding AMRContext.EnumPollType}"
+            Value="{Binding AMRContext.PollType, Mode=TwoWay}" />	
+			</StackPanel>		</StackPanel>
+				
+				 <TreeDataGrid Grid.Row="1"
+				          CanUserResizeColumns="True" 
+						  CanUserSortColumns="True"
+						   Source="{Binding Source}">
+					<TreeDataGrid.Resources>
+						<DataTemplate x:Key="DescriptionCell" DataType="cvm:DeviceItemViewModel">
+							<StackPanel Orientation="Horizontal">						
+							  <TextBlock Margin="5" MaxWidth="400" Text="{Binding Description}" Classes.haschildren="{Binding HasChildren}" Classes.selected="{Binding IsSelected}" VerticalAlignment="Center">
+								<TextBlock.Styles>								 
+									<Style Selector="TextBlock.haschildren">
+										<Setter Property="FontWeight" Value="Bold"/>
+										<Setter Property="Foreground" Value="DarkBlue"/>
+									</Style>
+								 		<Style Selector="TextBlock.selected">
+										<Setter Property="Foreground" Value="Green"/>
+									</Style>
+										 <Style Selector="TextBlock">
+										<Setter Property="FontWeight" Value="Bold"/>
+									<Setter Property="Foreground" Value="DodgerBlue"/>
+									</Style>									
+								</TextBlock.Styles>
+							  </TextBlock>							
+								</StackPanel>
+						</DataTemplate>      
+					 	<DataTemplate x:Key="StatusCell" DataType="cvm:DeviceItemViewModel">									
+						  <TextBlock Padding="3 0" Margin="3" Text="{Binding Status}" VerticalAlignment="Center" Foreground="White" 
+							Background="{Binding Status, Converter={StaticResource StatusColorConverter}}"/>				
+						</DataTemplate>      
+						</TreeDataGrid.Resources>
+				<!--	  <TreeDataGrid.Styles>
+                        <Style Selector="TreeDataGrid TreeDataGridRow:nth-child(2n)">
+                            <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+                        </Style>
+                    </TreeDataGrid.Styles>-->
+					  <TreeDataGrid.Styles>						
+						  <Style Selector="TreeDataGrid TreeDataGridRow:nth-child(2n)">
+						  <Setter Property="Background" Value="#20808080"/>
+						</Style>
+						   <Style Selector="TreeDataGrid TreeDataGridRow:selected">
+						  <Setter Property="Background" Value="Gray"/>
+						</Style>
+						<Style Selector="TreeDataGrid :is(TreeDataGridExpanderCell):nth-child(1)">
+						  <Setter Property="TextBlock.FontWeight" Value="Bold"/>
+						</Style>
+						  	<!--<Style Selector="TreeDataGrid :is(TreeDataGridCell):nth-child(1)">
+						  <Setter Property="TextBlock.FontWeight" Value="Normal"/>
+						</Style>-->
+						<Style Selector="TreeDataGrid TreeDataGridColumnHeader:nth-child(1)">
+						  <Setter Property="TextBlock.FontWeight" Value="Bold"/>
+						</Style>	
+					  </TreeDataGrid.Styles>     
+				</TreeDataGrid>
+					
+			 <!--  <DataGrid ItemsSource="{Binding GridData}"
+						  Margin="8" 
+						  CanUserResizeColumns="False"
+						  CanUserSortColumns="False"
+						  AutoGenerateColumns="False" VerticalScrollBarVisibility="Auto"
+
+						  ScrollViewer.AllowAutoHide="True">
+				    <DataGrid.Columns>
+                             
+                         --><!--      <DataGridTextColumn x:DataType="cvm:DeviceItemViewModel"
+                            Width="6*"
+                            Binding="{Binding Parent}"
+                            Header="Parent" />--><!--
+						   <DataGridTextColumn x:DataType="cvm:DeviceItemViewModel"
+                            Width="3*"
+                            Binding="{Binding Description}"
+                            Header="Description" />
+                        <DataGridTextColumn x:DataType="cvm:DeviceItemViewModel"
+                            Width="1*"
+                            Binding="{Binding Status}"
+                            Header="Status"
+                            />
+						  <DataGridTextColumn x:DataType="cvm:DeviceItemViewModel"
+                            Width="3*"
+                            Binding="{Binding Message}"
+                            Header="Message"
+                            />                             
+				
+					</DataGrid.Columns>
+				   </DataGrid>-->
+		</Grid>
+
+</UserControl>
+		<!--	<Grid RowDefinitions="*,Auto">
+		<TreeView Margin="0,10" ItemsSource="{Binding DeviceItems}">
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate ItemsSource="{Binding Children}">
+						<StackPanel Orientation="Horizontal" Spacing="5">
+							<TextBlock Text="{Binding }" />
+							<TextBlock Text="{Binding  Status}" />
+						</StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+			 <TreeDataGrid 
+						  Margin="8" 
+						  CanUserResizeColumns="True"
+						  CanUserSortColumns="True"
+						  ScrollViewer.AllowAutoHide="True"
+						  Source="{Binding Source}">
+						<TreeDataGrid.Resources>
+					<DataTemplate x:Key="AlbumCell" DataType="cvm:DeviceItemViewModel">
+						<StackPanel Orientation="Horizontal">
+							 <TextBlock
+							HorizontalAlignment="Stretch"
+							VerticalAlignment="Center"
+							Background="Transparent"
+							Text="{Binding Unit}" />
+						  <TextBlock
+							HorizontalAlignment="Stretch"
+							VerticalAlignment="Center"
+							Background="Transparent"
+							Text="{Binding Id}" Margin="5,0,0,0" />
+						  <TextBlock Margin="5 0" FontWeight="Bold" Text="{Binding Description}"/>
+					   
+							</StackPanel>
+					</DataTemplate>                  
+						</TreeDataGrid.Resources>
+				</TreeDataGrid>
+			</Grid>-->

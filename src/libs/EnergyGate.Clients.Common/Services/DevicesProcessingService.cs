@@ -9,51 +9,102 @@ using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 
 namespace EnergyGate.Clients.Common.Services;
-
-public class DevicesProcessingService : IScopedProcessingService
+public class 
+    DevicesProcessingService : IScopedProcessingService
 {
     private readonly IMessenger _messenger;
     private readonly IServiceScopeFactory _factory;
-    private readonly ITimeService _timeService;  
- 
+    private readonly ITimeService _timeService;
+
     private List<IVirtualPort>? _virtualPorts;
-    private readonly Stopwatch _stopWatch = new ();
-    private readonly PollMode _pollType = PollMode.None;
+    private readonly Stopwatch _stopWatch = new();
+    private PollMode _pollType = PollMode.None;
+    public PollMode PollType
+    {
+        get => _pollType;
+        private set
+        {
+            lock (_sync)
+            {
+                _pollType = value;
+                Message = $"Poll mode changed to: {value}";
 
-    private Status _status = Status.Unknown;
-    // Cancellation token source linked to DoWorkAsync token to allow event handlers to cancel operations
+                // Cancel ongoing linked operations so they can react quickly
+                _linkedCts?.Cancel();
+
+                StatusAMR = Status.Stopped;
+            }
+        }
+    }
+
+    private string _message = string.Empty;
+    public string Message
+    {
+        get => _message;
+        private set
+        {
+            _message = value;
+            _logger?.LogInformation(_message);
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = StatusAMR, Message = _message, PollType = PollType }));
+        }
+    }
+        
+    private Status _statusService = Status.Unknown;
+    public Status StatusAMR 
+    {
+        get =>_statusService;
+        private set 
+        {
+            _statusService = value;
+            _message = $"DevicesProcessingService status changed to: {value}";
+            _logger?.LogInformation(_message);
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = value, Message = Message, PollType = PollType }));
+        } 
+    }   
+  
+// Cancellation token source linked to DoWorkAsync token to allow event handlers to cancel operations
     private CancellationTokenSource? _linkedCts;
-
+    private TaskCompletionSource<bool>? _resumeTcs;
+    private readonly object _sync = new();
+ 
     private readonly ILogger<DevicesProcessingService>? _logger;
     
     public DevicesProcessingService(IServiceScopeFactory factory, ITimeService timeService, 
-        IMessenger messenger, ILogger<DevicesProcessingService>? logger)
+       ILogger<DevicesProcessingService>? logger)
     {
         _logger = logger;
-        _messenger = messenger;
         _timeService = timeService;
         _factory = factory;
-       
+        _messenger = WeakReferenceMessenger.Default;        
         _messenger.Register<DeviceItemsRequestMessage>(this, DeviceItemsReply);
+      
+        _messenger.Register<ChangePollModeMessage>(this, (r,m) => PollType = m.Item);
     }
+    
     private void DeviceItemsReply(object? sender, DeviceItemsRequestMessage? m)
     {
+        // Create a stable snapshot and order by string representation once
+        var portsSnapshot = _virtualPorts?
+            .Select(p => (Port: p, Desc: p.ToString()))
+            .OrderBy(x => x.Desc)
+            .ToList();
+
         var items = new List<DeviceItem>();
 
-        var portsSnapshot = _virtualPorts;
         if (portsSnapshot != null)
         {
-            foreach (var port in portsSnapshot)
+            foreach (var (port, desc) in portsSnapshot)
             {
+                // Add port item
                 items.Add(new DeviceItem
                 {
                     Status = port.UnitStatus,
                     Id = port.Id,
-                    ParentId = 0,
                     Unit = port.Unit,
-                    Description = port.ToString(),
+                    Description = desc,
                 });
 
+                // Add points if any
                 if (port.AccPoints != null)
                 {
                     items.AddRange(port.AccPoints.Select(point => new DeviceItem
@@ -68,13 +119,14 @@ public class DevicesProcessingService : IScopedProcessingService
             }
         }
 
-        m?.Reply(items.OrderBy(p => p.ParentId));
+        m?.Reply(items.OrderBy(p => p.ParentId).ToList());
     }
     public async Task<Status> InitializePortsAsync(CancellationToken token = default)
     {
         await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
         var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
         var ports = await pollService.GetPorts(PortsFamily.UNKNOWN, token);
+       
         if (ports == null || ports.Count == 0) return Status.Unknown;
 
         // Подписываемся на событие изменения статуса
@@ -96,7 +148,7 @@ public class DevicesProcessingService : IScopedProcessingService
             // Логируем изменения состояния для портов (не точек) структурированно
             if (device.Unit != Unit.Point)
             {
-                _logger?.LogInformation($"Device status changed: {device} Message: {device.UnitStatus.Message}");
+                Message = $"{device} {device.UnitStatus.Message}";
             }
 
             var item = new DeviceItem
@@ -104,14 +156,14 @@ public class DevicesProcessingService : IScopedProcessingService
                 Status = device.UnitStatus,
                 Id = device.Id,
                 Unit = device.Unit,
-                ParentId = device.Unit == Unit.Point ? args?.ParentId ?? 0 : 0,
+                ParentId = args?.ParentId ?? 0,
             };
-
+        
             _messenger.Send(new DeviceItemMessage(item));
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Ошибка в обработчике DeviceStatusChanged");
+            Message = "Ошибка в обработчике DeviceStatusChanged";
         }
     }
     private async void OnTimeTriggered(object? s, PollTimeArgs e)
@@ -121,7 +173,7 @@ public class DevicesProcessingService : IScopedProcessingService
             // Если уже выполняется длительный опрос, отложим запуск следующего
             if (_stopWatch.IsRunning)
             {
-                await Task.Delay(1000).ConfigureAwait(false);
+                await Task.Delay(1000);
                 return;
             }
 
@@ -130,104 +182,138 @@ public class DevicesProcessingService : IScopedProcessingService
             await using var asyncScope = _factory.CreateAsyncScope();
             var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
 
-            var ports = _virtualPorts?.Where(p => p.ReqInterval == Intervals.Timered).ToList() ?? new List<IVirtualPort>();
+            var ports = _virtualPorts?.Where(p => p.ReqInterval == Intervals.Timered).ToList() ?? [];
             var token = _linkedCts?.Token ?? CancellationToken.None;
 
-            await pollService.Poll(ports, e.PollTime, Intervals.Timered, token).ContinueWith(d =>
-            {
-                var pollMessage = $"Start: {e.PollTime:O} Stop: {DateTime.Now:O} Interval: {_stopWatch.Elapsed:hh\\:mm\\:ss}";
-                _logger?.LogInformation(pollMessage);
-            });
+            await pollService.Poll(ports, e.PollTime, Intervals.Timered, token);
+            Message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {_stopWatch.Elapsed:hh\\:mm\\:ss}";
         }
         catch (OperationCanceledException)
         {
-            _logger?.LogInformation("OnTimeTriggered cancelled");
+            Message = "OnTimeTriggered cancelled";
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Ошибка в OnTimeTriggered");
+            Message = "Ошибка в OnTimeTriggered";
         }
         finally
         {
             if (_stopWatch.IsRunning) _stopWatch.Stop();
         }
     }
+    private async void  CycledPoll()
+    {
+        await using var asyncScope = _factory.CreateAsyncScope();
+        var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+
+        var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled).ToList()
+                                 ?? [];
+
+        await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
+    }
+    private async void CycledTest()
+    {
+        await using var asyncScope = _factory.CreateAsyncScope();
+        var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+
+        var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled && p.Id == 32).ToList()
+                                 ?? [];
+
+        await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
+    }
     public async Task DoWorkAsync(CancellationToken token = default)
     {
         // создаём связанный CTS, чтобы передать его в OnTimeTriggered вызовы
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
         _linkedCts = linked;
+
         try
-        {   
+        {
             while (!token.IsCancellationRequested)
-            {
+            {              
                 try
                 {
-                    if (_status is Status.IsRunning) await Task.Delay(Timeout.Infinite, token);
-
-                    if (_status is Status.Unknown)
+                    if (StatusAMR == Status.Unknown)
                     {
-                        _status = await InitializePortsAsync(token);
-                        if (_status is not Status.Initialized)
+                        StatusAMR = await InitializePortsAsync(_linkedCts.Token);
+
+                        if (StatusAMR is not Status.Initialized)
                         {
                             // Если не удалось инициализировать — подождём и попробуем снова
-                            await Task.Delay(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
-                            continue;
-                        }
+                            await Task.Delay(TimeSpan.FromSeconds(10), _linkedCts.Token).ConfigureAwait(false);
 
-                        _messenger.Send(new DevicesProcessingInitMessage());
+                            Message = $"DevicesProcessingService status is {StatusAMR}, attempting initialization...";
+
+                            continue;
+                        }                        
+                    }
+                    if (StatusAMR != Status.Stopped)
+                    {
+                        Message = $"DevicesProcessingService is {StatusAMR}, waiting for cancellation...";
+                        await Task.Delay(Timeout.Infinite, _linkedCts.Token);                      
                     }
 
                     // Подписываемся на событие один раз
                     _timeService.OnTimeTriggered -= OnTimeTriggered;
 
-                    switch(_pollType)
-                    {
+                    switch (PollType)
+                    {                        
                         case PollMode.Mercury201_ZU:
-                            {
-                                await using var asyncScope = _factory.CreateAsyncScope();
-                                var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-
-                                var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled).ToList()
-                                                  ?? new List<IVirtualPort>();
-
-                                await pollService.Poll(portsToPoll, null, Intervals.Cycled, token);
-                            }
-                            _status = Status.IsRunning;
+                            CycledPoll();                   
+                            StatusAMR = Status.IsRunning;
                             break;
                         case PollMode.All:
-                            {
-                                // Для циклического режима можно запускать опрос в DoWorkAsync без таймера
-                                _timeService.OnTimeTriggered += OnTimeTriggered;
+                            
+                            _timeService.OnTimeTriggered += OnTimeTriggered;
+                            await _timeService.StartAsync(_linkedCts.Token);
 
-                                await using var asyncScope = _factory.CreateAsyncScope();
-                                var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+                            CycledPoll();
+                            StatusAMR = Status.IsRunning;
 
-                                var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled).ToList()
-                                                  ?? new List<IVirtualPort>();
-
-                                await pollService.Poll(portsToPoll, null, Intervals.Cycled, token);
-                            }
-                            _status = Status.IsRunning;
                             break;
-                       
+                        case PollMode.Mercury234_15:
+                         
+                            CycledTest();
+                            StatusAMR = Status.IsRunning;
+
+                            break;
                         default:
-                            _logger?.LogWarning($"Unknown PollMode: {_pollType}");
+                            StatusAMR = Status.Waited;
+                            Message = $"Unknown PollMode: {_pollType}";
                             break;
                     }
-                    _status = Status.IsRunning;
                 }
-                catch (OperationCanceledException)
+                catch (AggregateException exception)
                 {
-                    // завершение по токену — корректно выйти из циклов
-                    _logger?.LogInformation("DevicesProcessingService stopping by cancellation token");
-                    break;
+                    Message = "Ошибка в DoWorkAsync";
+                    // короткая пауза перед новой попыткой, чтобы не спамить в случае постоянных ошибок
+                    await Task.Delay(TimeSpan.FromSeconds(5), token);
+
                 }
                 catch (Exception exception)
                 {
-                    _logger?.LogError(exception, "Ошибка в DoWorkAsync");
+                    if (exception is OperationCanceledException)
+                    {
+                        if (token.IsCancellationRequested)
+                        {
+                            // завершение по токену — корректно выйти из циклов
+                            Message = "DevicesProcessingService stopping by cancellation token";
+                            break;
+                        }
+                        
+                        try
+                        {
+                            _timeService.OnTimeTriggered -= OnTimeTriggered;
+                            await _timeService.StopAsync(_linkedCts.Token);
+                            _linkedCts?.Dispose();
+                            linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+                            _linkedCts = linked;
+                        }
+                        catch (ObjectDisposedException) { }
+                    }
+                    Message = "Ошибка в DoWorkAsync";
                     // короткая пауза перед новой попыткой, чтобы не спамить в случае постоянных ошибок
-                    await Task.Delay(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(5), token);
                 }
             }
         }
@@ -245,16 +331,17 @@ public class DevicesProcessingService : IScopedProcessingService
                 }
 
                 _timeService.OnTimeTriggered -= OnTimeTriggered;
+                await _timeService.StopAsync(token);
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "Ошибка при отписке от событий в DevicesProcessingService");
+                Message = "Ошибка при отписке от событий в DevicesProcessingService";
             }
 
             _linkedCts?.Cancel();
             _linkedCts?.Dispose();
             _linkedCts = null;
-            _status = Status.Stopped;
+            StatusAMR = Status.Stopped;
         }
     }   
 }

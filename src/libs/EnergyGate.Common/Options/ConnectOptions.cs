@@ -1,0 +1,31 @@
+﻿using System.IO.Ports;
+using EnergyGate.Common.Enums;
+namespace EnergyGate.Common.Options;
+
+public class ConnectOptions
+{
+    public SerialOptions Serial { get; set; } = new SerialOptions();
+    public TcpOptions Tcp { get; set; } = new TcpOptions();
+    public int WriteTimeout { get; set; } = 5000;
+    public int ReadTimeout { get; set; } = 5000;
+    public int ConnectAttempts { get; set; } = 1;
+    public int SleepRead { get; set; } = 200;
+    public int SleepConnect { get; set; } = 5000;
+    public int NumberOfRetries { get; set; } = 4;
+    public ConnectFamily Family { get; set; } = ConnectFamily.WinSerial;
+}
+
+public class SerialOptions
+{
+    public string PortName { get; set; } = "COM1";
+    public int BaudRate { get; set; } = 9600;
+    public Parity Parity {get;set;} = Parity.None;
+    public StopBits StopBits { get; set; } = StopBits.One;
+    public int DataBits { get; set; } = 8;
+}
+
+public class TcpOptions
+{
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 5000;
+}

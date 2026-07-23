@@ -9,6 +9,3 @@ public class DeviceItem
     public string Description { get; set; }
     public ObjectStatus Status { get; set; }
 }
-
-
-

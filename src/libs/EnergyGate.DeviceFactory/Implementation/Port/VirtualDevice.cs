@@ -1,11 +1,10 @@
-﻿using EnergyGate.Core.BusinessLogic.Contracts;
+﻿using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.DeviceFactory.Abstractions.Base;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Port;
 
-public class VirtualDevice : VirtualPortDevice
-{
-    public VirtualDevice(VirtualPortDto virtualPortDTO, IPointDataService pointDataService) : 
-        base(virtualPortDTO, pointDataService) { }
-}
+public class VirtualDevice(VirtualPortDto portDto, IVirtualPortConnect portConnect, IPointDataService pointDataService) : VirtualPortDevice(portDto, portConnect, pointDataService)
+{ }
+

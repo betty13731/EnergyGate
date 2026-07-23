@@ -22,7 +22,8 @@ public class VirtualPort : IEntity<int>
     public PortsFamily Family { get; set; }
     public int ReqInterval { get; set; } = 15;
     public bool IsPoll { get; set; } = true;
-
+    [Column("Alias")]
+    public string Alias { get; set; }
     public virtual ICollection<AccPoint> AccPoints { get; set; }
-    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family}";
+    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family} Alias:{Alias}";
 }

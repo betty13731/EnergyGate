@@ -1,6 +1,6 @@
 ﻿using System.Text.RegularExpressions;
 
-namespace EnergyGate.Apps.ConsoleClient.Helpers;
+namespace EnergyGate.Apps.Console.Client.Helpers;
 
 public static class ConsoleHelper
 {
@@ -17,24 +17,24 @@ public static class ConsoleHelper
             {
                 if (piece.StartsWith("[") && piece.EndsWith("]"))
                 {
-                    Console.ForegroundColor = color;
-                    Console.Write(piece.ToArray(), 1, piece.Length - 2);
-                    Console.ForegroundColor = ConsoleColor.White;
+                    System.Console.ForegroundColor = color;
+                    System.Console.Write(piece.ToArray(), 1, piece.Length - 2);
+                    System.Console.ForegroundColor = ConsoleColor.White;
                 }
                 else
-                   Console.Write(piece);                    
+                    System.Console.Write(piece);                    
             }
 
-            Console.WriteLine();
+            System.Console.WriteLine();
         }
     }
     public static void WriteLineError(string message)
     {
         lock (_locker)
         {
-            Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine(message);
-            Console.ForegroundColor = ConsoleColor.White;
+            System.Console.ForegroundColor = ConsoleColor.Red;
+            System.Console.WriteLine(message);
+            System.Console.ForegroundColor = ConsoleColor.White;
         }
     }
 }

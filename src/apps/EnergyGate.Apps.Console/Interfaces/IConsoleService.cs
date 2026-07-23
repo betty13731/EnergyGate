@@ -1,4 +1,4 @@
-namespace EnergyGate.Apps.ConsoleClient.Interfaces;
+namespace EnergyGate.Apps.Console.Client.Interfaces;
 interface IConsoleService
 {
     void Run();

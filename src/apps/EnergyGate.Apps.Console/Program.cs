@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 
-using EnergyGate.Apps.ConsoleClient.Services;
-using EnergyGate.Apps.ConsoleClient.Interfaces;
+using EnergyGate.Apps.Console.Client.Services;
+using EnergyGate.Apps.Console.Client.Interfaces;
 
 var app = Host.CreateDefaultBuilder()
      .UseContentRoot(Directory.GetCurrentDirectory())   

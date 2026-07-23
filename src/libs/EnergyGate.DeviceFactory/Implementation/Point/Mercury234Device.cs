@@ -1,4 +1,4 @@
-﻿using System.Data;
+﻿ using System.Data;
 using EnergyGate.DeviceFactory.Implementation.Command;
 using System.Threading.Tasks.Dataflow;
 using EnergyGate.Common.Enums;
@@ -184,7 +184,7 @@ public class Mercury234 : AccPointDevice
                 try
                 {
                     var data = lastData.Skip(1).Take(5).Select(p => Convert.ToInt16(p.ToString("X"))).ToArray();
-                    m_arxDate = new DateTime(2000 + data[4], data[3], data[2], data[0], data[1], 0);
+                    m_arxDate = new DateTime(data[4] +2000, data[3], data[2], data[0], data[1], 0);
                 }
                 catch (Exception ex)
                 {
@@ -257,7 +257,7 @@ public class Mercury234 : AccPointDevice
         lastPointer?.Item1.SetValue((byte)(lastAddr / 256), 1);
         lastPointer?.Item1.SetValue((byte)(lastAddr % 256), 2);
     
-        return new ResponseUnitResult(Status.Success,$"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}");
+        return new ResponseUnitResult(Status.Success, $"{context.type}: Addr {Convert.ToHexString(lastPointer?.Item1)}");
     }
 
     public async ValueTask<Status> Init(IVirtualPortConnect virtualPortConnect, CancellationToken Cancel = default)
@@ -315,7 +315,7 @@ public class Mercury234 : AccPointDevice
             MemSize = data[2] == 1 ? 8191 : 0;
 
             response.ResponseStatus.Change(null, 
-                $"{context.type}:SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]");
+                $"{context.type}: SerialNumber {SerialNumber} VariantIspoln [{VarIspoln}] ConstAcc [{ConstAcc}] historyFlag [{IsHistory}]");
         } 
         return response;
     }

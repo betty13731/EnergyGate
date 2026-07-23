@@ -3,107 +3,73 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Exceptions;
-using System.IO.Ports;
+using System;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
-public class VirtualPortConnect : IVirtualPortConnect
+
+public abstract class VirtualPortConnect : IVirtualPortConnect
 {
-    public ObjectStatus UnitStatus { get; private set; } = new();
+    public ObjectStatus UnitStatus { get; protected set; } = new();
 
-    private SerialPortOptions? serialOptions = new();
-    public SerialPortOptions? Options => serialOptions;
-    private readonly SerialPort? serialPort;
-    private byte[] readBuffer = new byte[256];
-    private string? _name;
+    protected ConnectOptions? _connectOptions;
+    public ConnectOptions? Options => _connectOptions;
+    protected byte[] readBuffer = new byte[256];
 
-    public VirtualPortConnect(string? port) 
+    public abstract Task Connect();
+    public abstract void Disconnect();
+    public abstract Task<Status> CheckStatus();
+
+    public virtual Status GetStatus() => UnitStatus.ObjStatus;
+    public VirtualPortConnect(ConnectOptions? options)
     {
-        _name = port;
-        serialPort = (_name is null) ? null : new SerialPort(_name);
+        _connectOptions = options;
     }
-    public async Task Connect()
-    {       
-        if (serialPort is null) return;
-        var tryConnect = 0;
-        while (tryConnect < serialOptions?.ConnectAttempts)
-        {
-            if (serialPort.IsOpen) break;
-            try
-            {
-                serialPort.BaudRate = serialOptions.BaudRate;
-                serialPort.Parity = serialOptions.Parity;
-                serialPort.StopBits = serialOptions.StopBits;
-                serialPort.DataBits = serialOptions.DataBits;
-                serialPort.WriteTimeout = serialOptions.WriteTimeout;
-                serialPort.ReadTimeout = serialOptions.ReadTimeout;
-
-                serialPort.Open();
-                tryConnect = 0;
-            }
-            catch (Exception e)
-            {
-                 UnitStatus.Change(null, $"Connect() ошибка #{tryConnect} {e.Message}");
-                 tryConnect++;
-                 await Task.Delay(serialOptions.SleepConnect);
-                 Disconnect();
-                 continue;
-            }
-        }
-        if (tryConnect >= serialOptions?.ConnectAttempts)
-        {
-            Disconnect();
-            
-            throw new ReadException(UnitStatus.Message);
-        }
-    }
-    public void Disconnect() => serialPort?.Close();
-
-    public async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
+    public virtual async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
     {
         var countRetries = 0;
-        
-        while (serialOptions?.NumberOfRetries > countRetries)
+
+        while (_connectOptions?.NumberOfRetries > countRetries)
         {
             try
             {
                 await Connect();
-                var writeBuffer = writestr?.Concat(crc.GetCrc(writestr)).ToArray();
-                serialPort?.Write(writeBuffer, 0, writeBuffer.Length);
-                await Task.Delay(serialOptions.SleepRead);
-                serialPort?.Read(readBuffer, 0, bytesToRead);
+                var writeBuffer = writestr?.Concat(crc.GetCrc(writestr)).ToArray();               
+
+                if (token.HasValue)
+                {
+                   
+                    await PerformReadWrite(writeBuffer, bytesToRead, token.Value);
+                }
+                else
+                {
+                    await PerformReadWrite(writeBuffer, bytesToRead, token);
+                }
 
                 if (crc.VerifyCrc(readBuffer.Take(bytesToRead).ToArray()))
                 {
                     Disconnect();
                     break;
                 }
-                UnitStatus.Change(null,"Ошибка CRC");
+                UnitStatus.Change(null, "Ошибка CRC");
             }
             catch (Exception e)
             {
-                UnitStatus.Change(Status.TimedOut, "Ошибка TimeOut");
+                UnitStatus.Change(null, "Ошибка TimeOut");
             }
             Array.Clear(readBuffer, 0, readBuffer.Length);
             countRetries++;
             Disconnect();
-            await Task.Delay(serialOptions.SleepRead);
+            await Task.Delay(_connectOptions?.SleepRead ?? 200);
         }
-        if (serialOptions?.NumberOfRetries <= countRetries)
+        if (_connectOptions?.NumberOfRetries <= countRetries)
         {
             throw new ReadException(UnitStatus.Message);
         }
         return readBuffer.Take(bytesToRead).ToArray();
     }
-    public Status GetStatus() => UnitStatus.ObjStatus;
-    public void CheckStatus()
-    {
-        var result = SerialPort.GetPortNames().Where(p => p.Equals(_name)).Count() > 0;
-
-        if (result)
-            UnitStatus.Change(Status.Found, $"SerialPort found");
-        else
-            UnitStatus.Change(Status.NotFound, $"SerialPort NotFound");
-    }
+    protected virtual string[] GetPorts() => Array.Empty<string>();
+    protected abstract Task PerformReadWrite(byte[]? writeBuffer, int bytesToRead, CancellationToken? token);
+	
 }
 public class Crc16 : ICrc
 {

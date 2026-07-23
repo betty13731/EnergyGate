@@ -13,6 +13,7 @@ public interface IBaseDevice
     void ChangeStatus(ObjectStatus? ppStatus);
     void ChangeStatus(Status? pStatus, string? pMessage);
     Status GetStatus();
+    string ToString();
 }
 public class DeviceStatusChangedEventArgs : EventArgs
 {
