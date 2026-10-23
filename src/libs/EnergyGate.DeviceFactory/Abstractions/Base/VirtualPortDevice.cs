@@ -8,6 +8,7 @@ using System.Diagnostics;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
+/// <summary>Базовый цикл опроса точек одного порта и пакетной записи результата.</summary>
 public abstract class VirtualPortDevice : IVirtualPort
 {
     public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;
@@ -40,7 +41,7 @@ public abstract class VirtualPortDevice : IVirtualPort
         Connect = portConnect;
        
         _pointDataService = pointDataService;
-      }
+     }
         
     public async Task<Status> Poll(DateTime? energyDate, IEnumerable<(int, DateTime)>? powerDates, CancellationToken Cancel = default)
     {      
@@ -53,7 +54,8 @@ public abstract class VirtualPortDevice : IVirtualPort
                     
             var queries = new List<IDbCommandContext>();
       
-            foreach (var point in _points)
+            // Приборы упорядочиваются по parity, чтобы минимизировать перенастройку линии.
+            foreach (var point in _points.OrderBy(p => p.AccPointDto.Parity))
             {
                 if (Cancel.IsCancellationRequested)
                 {
@@ -64,6 +66,7 @@ public abstract class VirtualPortDevice : IVirtualPort
 
                 if (Connect.GetStatus() is Status.Found)
                 {
+                    
                     DateTime? lastPowerDate = null;
                     if (energyDate is null)
                     {
@@ -71,11 +74,10 @@ public abstract class VirtualPortDevice : IVirtualPort
                         {
                             lastPowerDate = powerDates?.Where(p => p.Item1.Equals(point.Id)).Single().Item2;
                         }
-                        catch (InvalidOperationException ex) 
+                        catch (InvalidOperationException)
                         {
                             lastPowerDate = new(polltime.Year, polltime.Month, polltime.Day, 0, 0, 0);
                         }
-                        catch (Exception ex) { }
                     }
                     var result = await point.GetDataFromDevice(_virtualPortConnect, energyDate, lastPowerDate, Cancel);
                     if (result.Any())
@@ -89,12 +91,12 @@ public abstract class VirtualPortDevice : IVirtualPort
                         DbCommandType.InsertError,
                         new Dictionary<string, object>()
                         {
-                            {"@date", energyDate},
-                            {"@message", $"{this}" },
-                            { "@id", point.Id}
+                                {"@date", energyDate},
+                                {"@message", $"{this}" },
+                                { "@id", point.Id}
                         })
-                    );
-                }    
+                );
+            }    
                 point.StatusChanged -= DeviceStatusChanged;
             }
             if (!Cancel.IsCancellationRequested)
@@ -137,8 +139,7 @@ public abstract class VirtualPortDevice : IVirtualPort
       
         return GetStatus();
     }  
-    public virtual async void RebootDevice() => await Task.Delay(1);
-    public override string ToString() => _portDto.ToString();
+    public override string ToString() => $"{_portDto} {_virtualPortConnect}" ;
 
     public void ChangeStatus(Status? pStatus, string? pMessage)
     {

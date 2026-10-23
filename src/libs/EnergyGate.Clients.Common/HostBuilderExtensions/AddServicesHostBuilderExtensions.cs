@@ -1,4 +1,4 @@
-﻿using EnergyGate.Clients.Common.Abstractions;
+﻿using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Services;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Services;

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using EnergyGate.Core.DataAccess.Context;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+/// <summary>Читает конфигурацию портов и вложенные точки одним набором запросов.</summary>
 public class VirtualPortService:IVirtualPortService
 {
     private readonly IMapper _mapper;
@@ -23,6 +24,7 @@ public class VirtualPortService:IVirtualPortService
 
         var entities = await dbContext.VirtualPorts
                     .AsNoTracking()
+                    .AsSplitQuery()
                     .OrderByDescending(o => o.Family)
                     .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes)
                     .Include(a => a.AccPoints).ThenInclude(p => p.Params)
@@ -37,8 +39,10 @@ public class VirtualPortService:IVirtualPortService
 
         using var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel);
 
+        // SplitQuery предотвращает декартово умножение коллекций DevTypes и Params.
         var entities = await dbContext.VirtualPorts
                     .AsNoTracking()
+                    .AsSplitQuery()
                     .Where(p => p.NetAddress.StartsWith(ip))
                     .OrderByDescending(o => o.Family)
                     .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes)
@@ -53,6 +57,7 @@ public class VirtualPortService:IVirtualPortService
 
         var entities = await dbContext.VirtualPorts
                     .AsNoTracking()
+                    .AsSplitQuery()
                     .Where(p => p.Family == type)
                     .OrderByDescending(o => o.Family)
                     .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes)
@@ -61,6 +66,7 @@ public class VirtualPortService:IVirtualPortService
 
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
+
     public async Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default)
     {
         if (range == null) return;

@@ -3,7 +3,6 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Exceptions;
-using System;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
@@ -11,6 +10,7 @@ public abstract class VirtualPortConnect : IVirtualPortConnect
 {
     public ObjectStatus UnitStatus { get; protected set; } = new();
 
+    protected IConnectHelper? _connectHelper;
     protected ConnectOptions? _connectOptions;
     public ConnectOptions? Options => _connectOptions;
     protected byte[] readBuffer = new byte[256];
@@ -20,48 +20,53 @@ public abstract class VirtualPortConnect : IVirtualPortConnect
     public abstract Task<Status> CheckStatus();
 
     public virtual Status GetStatus() => UnitStatus.ObjStatus;
-    public VirtualPortConnect(ConnectOptions? options)
+    public VirtualPortConnect(ConnectOptions? options, IConnectHelper? connectHelper = null)
     {
         _connectOptions = options;
+        _connectHelper = connectHelper;
     }
-    public virtual async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
-    {
-        var countRetries = 0;
 
-        while (_connectOptions?.NumberOfRetries > countRetries)
+    public virtual async Task<byte[]?> Read(ICrc crc, byte[]? writestr, int bytesToRead, CancellationToken? token = default)
+    {                                                                                                  
+        if (_connectHelper != null)
+        {               
+            var modifyConnect = await _connectHelper?.ModifyConnect(_connectOptions);
+            if (!modifyConnect)
+            {
+                UnitStatus.Change(null, "ModifyConnect() failed");
+                throw new ReadException(UnitStatus.Message);
+            }
+        }
+     
+        var countRetries = 0;
+        var maxRetries = _connectOptions?.NumberOfRetries ?? 0;
+
+        while (countRetries < maxRetries)
         {
             try
             {
                 await Connect();
-                var writeBuffer = writestr?.Concat(crc.GetCrc(writestr)).ToArray();               
-
-                if (token.HasValue)
-                {
-                   
-                    await PerformReadWrite(writeBuffer, bytesToRead, token.Value);
-                }
-                else
-                {
-                    await PerformReadWrite(writeBuffer, bytesToRead, token);
-                }
+                var writeBuffer = writestr?.Concat(crc.GetCrc(writestr)).ToArray();
+                await PerformReadWrite(writeBuffer, bytesToRead, token);
 
                 if (crc.VerifyCrc(readBuffer.Take(bytesToRead).ToArray()))
                 {
                     Disconnect();
                     break;
                 }
-                UnitStatus.Change(null, "Ошибка CRC");
+                UnitStatus.Change(null, "CRC error");
             }
-            catch (Exception e)
+            catch
             {
-                UnitStatus.Change(null, "Ошибка TimeOut");
+                UnitStatus.Change(null, "TimeOut error");
             }
             Array.Clear(readBuffer, 0, readBuffer.Length);
             countRetries++;
             Disconnect();
             await Task.Delay(_connectOptions?.SleepRead ?? 200);
         }
-        if (_connectOptions?.NumberOfRetries <= countRetries)
+
+        if (countRetries >= maxRetries)
         {
             throw new ReadException(UnitStatus.Message);
         }
@@ -69,7 +74,6 @@ public abstract class VirtualPortConnect : IVirtualPortConnect
     }
     protected virtual string[] GetPorts() => Array.Empty<string>();
     protected abstract Task PerformReadWrite(byte[]? writeBuffer, int bytesToRead, CancellationToken? token);
-	
 }
 public class Crc16 : ICrc
 {
@@ -128,24 +132,14 @@ public class Crc16 : ICrc
     }
     public bool VerifyCrc(byte[] frame)
     {
-        var b = false;
-
+        if (frame.Length <= 2)
         {
-            var length = frame.Length;
-            int sum = frame.Select(p => (int)p).Sum();
-            foreach (var item in frame)
-            {
-                sum += item;
-            }
-            if (length > 2 && sum != 0)
-            {
-                byte[] cutAnswer = new byte[length - 2];
-                Array.Copy(frame, 0, cutAnswer, 0, length - 2);
-                b = BitConverter.ToUInt16(frame, length - 2) ==
-                       BitConverter.ToUInt16(GetCrc(cutAnswer), 0);
-                return b;
-            }
+            return false;
         }
-        return b;
+
+        var cutAnswer = new byte[frame.Length - 2];
+        Array.Copy(frame, 0, cutAnswer, 0, frame.Length - 2);
+        var computedCrc = GetCrc(cutAnswer);
+        return BitConverter.ToUInt16(frame, frame.Length - 2) == BitConverter.ToUInt16(computedCrc, 0);
     }
 }

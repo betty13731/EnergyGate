@@ -1,4 +1,4 @@
-﻿using EnergyGate.Clients.Common.Abstractions;
+﻿using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Common.Enums;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

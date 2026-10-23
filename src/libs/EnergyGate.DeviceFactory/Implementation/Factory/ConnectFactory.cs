@@ -3,31 +3,45 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.DeviceFactory.Implementation.Connect;
+using EnergyGate.DeviceFactory.Implementation.Helper;
 
 namespace EnergyGate.DeviceFactory.Implementation.Factory;
 
+/// <summary>Выбирает реализацию последовательного или TCP-подключения виртуального порта.</summary>
 public class ConnectFactory
 { 
     public IVirtualPortConnect? GetConnect(VirtualPortDto portDto)
     {
-        var family = portDto.Family == PortsFamily.USR ? ConnectFamily.Tcp : OperatingSystem.IsLinux() ? ConnectFamily.LinuxSerial: ConnectFamily.WinSerial;
-      
-        IVirtualPortConnect? connect = family switch
+        var isLinux = OperatingSystem.IsLinux();
+        
+        var helper = portDto.Family == PortsFamily.MOXA ? new MoxaHelper() : null;
+        
+        IVirtualPortConnect? connect = portDto.Connect switch
         {
-            ConnectFamily.WinSerial => new SerialConnect(new ConnectOptions() 
-                        { 
-                        Serial = new SerialOptions { PortName = portDto.Name }
-                    }),
-            ConnectFamily.LinuxSerial => new LinuxSerial(new ConnectOptions() 
-                        { 
-                            Family = family,
-                            Serial = new SerialOptions { PortName = portDto.Alias } 
-                        }),
+            ConnectFamily.Serial => 
+                isLinux ? new LinuxSerial(new ConnectOptions()
+                     {
+                        Family = portDto.Connect,
+                        Serial = new SerialOptions { PortName = portDto.Alias }
+                     }) 
+                     : new SerialConnect(new ConnectOptions() 
+                     { 
+                         Serial = new SerialOptions { PortName = portDto.Name }
+                     }),
+            
             ConnectFamily.Tcp => new TcpConnect(new ConnectOptions() 
                 {
-                       Family = family,
-                       Tcp = new TcpOptions { Host = portDto.NetAddress, Port = int.TryParse(portDto.Alias, out int result)? result : 26 } 
-                }),
+                       Family = portDto.Connect,
+                       Tcp = new TcpOptions
+                       {
+                           Host = portDto.NetAddress,
+                           Port = portDto.Alias,
+                           ApiUser = portDto.ApiUser,
+                           ApiPassHashed = portDto.ApiPassHashed,
+                           ApiPort = portDto.ApiPort,
+                           PortNumber = portDto.PortNumber
+                       } 
+                }, helper),
             _ => null,
         };
         

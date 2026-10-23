@@ -1,0 +1,144 @@
+<Application x:Class="Steampower.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:Steampower.Wpf.Converters">
+    <Application.Resources>
+        <converters:NumberFormatConverter x:Key="NumberFormatConverter" />
+        <SolidColorBrush x:Key="InkBrush" Color="#5E5E5E" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#4F4F4F" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#0574AF" />
+        <Geometry x:Key="PrintIcon">M4,7 L4,2 L16,2 L16,7 M4,14 L4,19 L16,19 L16,14 M2,7 L18,7 L18,14 L2,14 Z M6,10 L14,10</Geometry>
+        <Geometry x:Key="PreviewIcon">M1,10 C5,3 15,3 19,10 C15,17 5,17 1,10 Z M7,10 A3,3 0 1 0 13,10 A3,3 0 1 0 7,10</Geometry>
+        <Geometry x:Key="ExcelIcon">M4,2 L14,2 L18,6 L18,19 L4,19 Z M14,2 L14,6 L18,6 M7,9 L11,15 M11,9 L7,15</Geometry>
+        <Geometry x:Key="MailIcon">M2,4 L18,4 L18,16 L2,16 Z M2,5 L10,11 L18,5</Geometry>
+        <Geometry x:Key="LoadIcon">M4,5 A7,7 0 1 1 3,12 M4,5 L4,1 M4,5 L8,5</Geometry>
+        <Geometry x:Key="SaveIcon">M3,2 L17,2 L19,4 L19,18 L3,18 Z M6,2 L6,8 L15,8 L15,2 M7,12 L15,12 L15,17 L7,17 Z</Geometry>
+        <Geometry x:Key="DeleteArchiveIcon">M4,5 L18,5 M8,5 L8,3 L14,3 L14,5 M6,7 L7,18 L15,18 L16,7 M9,8 L9,16 M13,8 L13,16</Geometry>
+        <Geometry x:Key="ExpandTreeIcon">M3,3 L9,3 L9,9 L3,9 Z M13,3 L19,3 L19,9 L13,9 Z M3,13 L9,13 L9,19 L3,19 Z M13,13 L19,13 L19,19 L13,19 Z M6,6 L16,6 M6,6 L6,16 M16,6 L16,16 M6,16 L16,16</Geometry>
+        <Geometry x:Key="DatabaseIcon">M3,5 C3,2 17,2 17,5 C17,8 3,8 3,5 Z M3,5 L3,15 C3,18 17,18 17,15 L17,5 M3,10 C3,13 17,13 17,10</Geometry>
+        <Style x:Key="ToolbarPanelStyle" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ToolbarWrapPanelStyle" TargetType="WrapPanel">
+            <Setter Property="Margin" Value="6,6,6,10" />
+        </Style>
+        <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="7" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="DatePicker">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="LargeExpandTreeViewItemStyle" TargetType="TreeViewItem">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TreeViewItem">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ToggleButton x:Name="ExpandButton" Grid.Row="0" Grid.Column="0"
+                                          Width="20" Height="20" Margin="0" Padding="0"
+                                          Focusable="False" IsTabStop="False"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <Path x:Name="ExpandArrow" Data="M 0 0 L 14 10 L 0 20 Z"
+                                      Fill="{DynamicResource InkBrush}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5" />
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent" Padding="0">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Header" Grid.Row="0" Grid.Column="1"
+                                              ContentSource="Header" HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                            <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger SourceName="ExpandButton" Property="IsChecked" Value="True">
+                                <Setter TargetName="ExpandArrow" Property="RenderTransform">
+                                    <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="ExpandButton" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Header" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TreeViewItem" BasedOn="{StaticResource LargeExpandTreeViewItemStyle}" />
+        <Style TargetType="DataGrid">
+            <Setter Property="AlternationCount" Value="2" />
+            <Setter Property="RowBackground" Value="White" />
+            <Setter Property="AlternatingRowBackground" Value="#F3F7FA" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#DEDEDE" />
+            <Setter Property="Foreground" Value="#4A4A4A" />
+            <Setter Property="FontFamily" Value="Trebuchet MS" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="#0574AF" />
+                    <Setter Property="BorderBrush" Value="#0574AF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Application.Resources>
+</Application>

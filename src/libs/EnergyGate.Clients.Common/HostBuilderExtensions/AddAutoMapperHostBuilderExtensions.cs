@@ -23,7 +23,8 @@ public static class AddAutoMapperHostBuilderExtensions
                 typeof(AccPointMappingsProfile),
                 typeof(VirtualPortMappingsProfile),
                 typeof(DevTypeMappingsProfile),
-                typeof(ParamMappingsProfile)
+                typeof(ParamMappingsProfile),
+                typeof(ArchMappingsProfile)
             };
 
 

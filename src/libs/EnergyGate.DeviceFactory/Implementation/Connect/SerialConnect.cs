@@ -76,4 +76,5 @@ public class SerialConnect : VirtualPortConnect
         serialPort?.Read(readBuffer, 0, bytesToRead);
     }
     protected override  string[] GetPorts() => SerialPort.GetPortNames();
+    public override string ToString() => $"{Options?.Family}";
 }

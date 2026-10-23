@@ -1,5 +1,5 @@
-﻿using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
+using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.DeviceFactory.Abstractions;
@@ -8,6 +8,8 @@ using EnergyGate.DeviceFactory.Implementation.Factory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EnergyGate.DeviceFactory.Services;
+
+/// <summary>Координирует создание портов и циклический либо периодический опрос.</summary>
 public class PollService : IPollService
 {
     private readonly IServiceScopeFactory _factory;
@@ -20,7 +22,7 @@ public class PollService : IPollService
         var result = new List<IVirtualPort>();
         await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
 
-        var dbOptions = asyncScope.ServiceProvider.GetRequiredService<IDbOptions>();
+        var dbOptions = asyncScope.ServiceProvider.GetRequiredService<DbConnectionOptions>();
         var serverStatus = await dbOptions.GetServerStatus();
 
         if (serverStatus.ObjStatus is Status.Success)

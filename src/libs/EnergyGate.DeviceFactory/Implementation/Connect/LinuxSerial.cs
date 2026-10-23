@@ -18,4 +18,5 @@ public class LinuxSerial : SerialConnect
        
         return list.ToArray();
     }
+    public override string ToString() => $"{Options?.Family} [{Options?.Serial.PortName}]";
 }

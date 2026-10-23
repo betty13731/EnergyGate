@@ -1,9 +1,67 @@
 ﻿namespace EnergyGate.Common.Enums;
+
+using System.Reflection;
+using System.ComponentModel;
+
+/// <summary>Тип узла расчётного дерева.</summary>
+public enum ObjectType
+{
+    [Description("Объект")]
+    Object,
+    [Description("Группа")]
+    Group,
+    [Description("Точка")]
+    Point
+}
+
+/// <summary>Назначение ветки tree_schema и arch_tree_schema.</summary>
+public enum DocumentType
+{
+    [Description("Не задано")]
+    None = 0,
+    [Description("Точки учета")]
+    Points = 100000,
+    [Description("Шаблон баланса, подстанции")]
+    BalanceTemplate = 200000,
+    [Description("Шаблон СПП")]
+    SppTemplate = 300000,
+    [Description("Итоги баланса")]
+    BalanceTotal = 400000
+}
+
+public static class EnumExtensions
+{
+    public static string GetDescription(this Enum value) =>
+        value.GetType().GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description
+        ?? value.ToString();
+}
+
+/// <summary>Reporting archive period persisted as m, d1 or d2.</summary>
+public enum ArchivePeriod
+{
+    [Description("Месяц")]
+    Monthly,
+    [Description("Первая декада")]
+    FirstDecade,
+    [Description("Вторая декада")]
+    SecondDecade
+}
+
+/// <summary>Источник расчётных данных точки учёта.</summary>
+public enum DataType
+{
+    [Description("Не задано")]
+    None,
+    [Description("Мощность")]
+    Power,
+    [Description("Энергия")]
+    Energy
+}
 public enum PollMode
 {
     None,
     Mercury201_ZU,
-    Mercury234_15,
+    Test,
     All
 }
 
@@ -42,15 +100,16 @@ public enum Unit
 
 public enum ConnectFamily
 {
-    WinSerial,
-    LinuxSerial,
-    Tcp
+    Tcp,
+    Serial,
+    None
 }
 public enum PortsFamily
 {
     UNKNOWN,
     MOXA,
     USR,
+    WB,
     COM
 }
 public enum PointsFamily
@@ -87,5 +146,7 @@ public enum DbCommandType
     InsertError,
     InsertPower,
     InsertInquiry,
-    PowerHistorySproc
+    PowerHistorySproc,
+    UpdateEnergy,
+    UpdatePower
 }

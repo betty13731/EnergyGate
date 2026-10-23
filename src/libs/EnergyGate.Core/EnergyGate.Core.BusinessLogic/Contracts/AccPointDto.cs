@@ -3,6 +3,8 @@ using System.IO.Ports;
 using System.Text;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
+
+/// <summary>Точка учёта с параметрами прибора, связи и расчётными коэффициентами.</summary>
 public class AccPointDto
 {
     public int Id { get; set; }
@@ -20,7 +22,7 @@ public class AccPointDto
     public int VariantIspoln { get; set; }
     public bool U1 { get; set; } = false;
     public float? K { get; set; }
-    public string? Data { get; set; }
+    public DataType Data { get; set; }
     public int DevTypeId { get; set; } = 1;
     public bool Auto { get; set; } = true;
     public bool IsPoll { get; set; } = false;

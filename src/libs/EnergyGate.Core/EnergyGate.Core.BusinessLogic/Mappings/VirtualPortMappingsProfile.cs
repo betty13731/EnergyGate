@@ -10,6 +10,6 @@ public class VirtualPortMappingsProfile: Profile
     {
         CreateMap<VirtualPort, VirtualPortDto>();
         CreateMap<VirtualPortDto, VirtualPort>()
-          .ForMember(d => d.IsPoll, map => map.Ignore());
+          .ForMember(destination => destination.IsPoll, options => options.Ignore());
     }
 }

@@ -16,7 +16,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="..\..\libs\EnergyGate.Clients.Common\Assets\Avalonia\**\*">
+      <Link>Assets\Avalonia\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </AvaloniaResource>
     <EmbeddedResource Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </EmbeddedResource>

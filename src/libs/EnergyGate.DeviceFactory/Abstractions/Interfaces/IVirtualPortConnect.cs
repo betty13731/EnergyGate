@@ -1,7 +1,6 @@
 ﻿using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Options;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 public interface IVirtualPortConnect
@@ -17,9 +16,9 @@ public interface IVirtualPortConnect
 
 }
 
-public interface IConnectOptions
+public interface IConnectHelper
 {
-    
+    Task<bool> ModifyConnect(ConnectOptions options);
 }
 public interface ICrc
 {

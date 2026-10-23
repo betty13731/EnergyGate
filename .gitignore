@@ -33,6 +33,20 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+# Local Steampower credentials
+/src/apps/Steampower.Settings/appsettings.Local.json
+/PortMapping.ini
+/STPE_Duplicates_2026.csv
+/docker/
+/session-state/
+/tools/
+/artefacts/
+
+# Ignore dot-prefixed directories, keeping GitHub configuration tracked
+**/.*/
+!/.github/
+!/.github/**
+
 # Visual Studio 2015/2017 cache/options directory
 .vs/
 # Uncomment if you have tasks that create the project's static files in wwwroot

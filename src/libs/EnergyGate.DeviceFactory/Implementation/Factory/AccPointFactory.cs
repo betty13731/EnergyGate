@@ -4,6 +4,7 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Factory;
 
+/// <summary>Создаёт драйвер прибора по семейству точки учёта.</summary>
 public class AccPointFactory
 {
     private readonly PCommandFactory? _commandFactory;

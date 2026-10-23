@@ -7,6 +7,7 @@ using MySqlConnector;
 using System.Data;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
+/// <summary>Группирует команды по типу и записывает показания пакетно.</summary>
 public class PointDataService : IPointDataService
 {
     protected readonly IDbContextFactory<PointDataContext> _dbContextFactory;
@@ -21,9 +22,11 @@ public class PointDataService : IPointDataService
                case when tag_id = 11 then @data1 else case when tag_id = 12 then @data2 
                else case when tag_id = 13 then @data3 else value end  end end end WHERE device_id = @id;" },
       {DbCommandType.InsertEnergy, @"insert into energy (inquiry_datetimestamp,Device_id,DateTimeStamp,Ap,An,Rp,Rn) values(@date,@id,@date,@data0,@data1,@data2,@data3);" },
+      {DbCommandType.UpdateEnergy, @"CALL `SaveEnergyInput`(@id,@date,@data0);" },
       {DbCommandType.InsertError, @"insert into errors (datetimestamp, device_id, error_message) values(@date,@id,@message);"},
       {DbCommandType.InsertPower, @"insert into `power` (device_id, datetimestamp, pi, bad, ap, an, rp, rn) values(@id,@date,@pi,@bad,@data0,@data1,@data2,@data3);
                                       update devices set lastpowerdatetime = (select max(datetimestamp) from power where device_id = @id) WHERE device_id = @id;"},
+      {DbCommandType.UpdatePower, @"CALL `SavePowerInput`(@id,@date,@data0);"},
         {DbCommandType.InsertInquiry,@"insert into inquirys(inquiry_datetimestamp) values(@date);" }
     };
     public string? this[DbCommandType dbCommand] => _commands[dbCommand];
@@ -94,13 +97,6 @@ public class PointDataService : IPointDataService
                             }
                             break;
                     }
-                    // var bulkConfig = new BulkConfig() { SetOutputIdentity = true };                
-
-                    //   await dbContext.BulkInsertAsync(entities, new BulkConfig { SetOutputIdentity = false }, (a) => Console.Write(a));
-                    //if (dbContext?.Database.GetDbConnection().State == ConnectionState.Closed)
-                    //{
-                    //    await dbContext.Database.OpenConnectionAsync(Cancel);
-                    //}
                 }
                 catch (Exception ex) { }
             }

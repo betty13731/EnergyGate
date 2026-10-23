@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Scripts\SavePointInputProcedures.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EnergyGate.Core.Domen\EnergyGate.Core.Domen.csproj" />
   </ItemGroup>
 

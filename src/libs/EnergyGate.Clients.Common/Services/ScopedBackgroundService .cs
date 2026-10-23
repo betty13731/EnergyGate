@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
 namespace EnergyGate.Clients.Common.Services;
 
 public sealed class ScopedBackgroundService : BackgroundService

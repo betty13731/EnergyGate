@@ -4,7 +4,7 @@ using Avalonia.Markup.Xaml;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Apps.Avalonia.Client.ViewModels;
 using EnergyGate.Apps.Avalonia.Client.Views;
-using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.ViewModels;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.Services;
@@ -85,16 +85,16 @@ public partial class App : Application
         AddAutoMapperHostBuilderExtensions.ConfigureMapper(serviceCollection);
         AddServicesHostBuilderExtensions.ConfigureServices(serviceCollection);
 
-        // Hosted service управляется хостом; не регистрируем его как scoped IHostedService
+        // Hosted service пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ; пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ scoped IHostedService
         serviceCollection.AddScoped<ScopedBackgroundService>();
-        serviceCollection.TryAddSingleton<IMessenger>(StrongReferenceMessenger.Default);
+        serviceCollection.TryAddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         serviceCollection.AddScoped<IScopedProcessingService, DevicesProcessingService>();
         AddFactoriesHostBuilderExtensions.ConfigureFactories(serviceCollection);
-        // Вью модели
+        // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         serviceCollection.AddTransient<MainViewModel>();
         serviceCollection.AddTransient<AMRViewModel>();
         serviceCollection.AddTransient<DevicesPageViewModel>();
-        // Вьюшки
+        // пїЅпїЅпїЅпїЅпїЅпїЅ
         serviceCollection.AddSingleton(provider => new MainWindow { DataContext = provider.GetRequiredService<MainViewModel>() });
        serviceCollection.AddSingleton(provider => new DevicesPageView { DataContext = provider.GetRequiredService<DevicesPageViewModel>() });
         //.AddSingleton(provider => new MnemonicToolView { DataContext = provider.GetRequiredService<MnemonicViewModel>() })
@@ -102,7 +102,7 @@ public partial class App : Application
         //.AddSingleton(provider => new ArchiveToolView { DataContext = provider.GetRequiredService<ArchiveToolViewModel>() })
 
      
-        // Диалог вью модели            
+        // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ            
 
         return serviceCollection.BuildServiceProvider();
     }

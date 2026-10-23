@@ -18,42 +18,42 @@ public class HomePageViewModel : ViewModelBase
             {
                 Name = "Splash Screen",
                 Description = "Shows a splash screen.",
-                Icon = LoadIcon("/Assets/loading.png"),
+                Icon = LoadIcon("/Assets/Avalonia/loading.png"),
                 Page = PagesEnum.SplashPage
             },
             new PageModel
             {
                 Name = "Theme Settings",
                 Description = "Shows a window with theme settings.",
-                Icon = LoadIcon("/Assets/color.png"),
+                Icon = LoadIcon("/Assets/Avalonia/color.png"),
                 Page = PagesEnum.ThemeSettingsPage
             },
             new PageModel
             {
                 Name = "Text Input Dialog",
                 Description = "Shows a dialog to input text.",
-                Icon = LoadIcon("/Assets/input.png"),
+                Icon = LoadIcon("/Assets/Avalonia/input.png"),
                 Page = PagesEnum.TextInputDialogPage
             },
             new PageModel
             {
                 Name = "Converter Usage",
                 Description = "Shows a window with a data grid.",
-                Icon = LoadIcon("/Assets/grid.png"),
+                Icon = LoadIcon("/Assets/Avalonia/grid.png"),
                 Page = PagesEnum.ConverterUsagePage
             },
             new PageModel
             {
                 Name = "Task Dialog",
                 Description = "Shows a window with task dialogs.",
-                Icon = LoadIcon("/Assets/dialog.png"),
+                Icon = LoadIcon("/Assets/Avalonia/dialog.png"),
                 Page = PagesEnum.TaskDialogPage
             },
             new PageModel
             {
                 Name = "Progress Ring Dialog",
                 Description = "Shows a dialog to progressing ring.",
-                Icon = LoadIcon("/Assets/progress.png"),
+                Icon = LoadIcon("/Assets/Avalonia/progress.png"),
                 Page = PagesEnum.ProgressRingPage
             }
 

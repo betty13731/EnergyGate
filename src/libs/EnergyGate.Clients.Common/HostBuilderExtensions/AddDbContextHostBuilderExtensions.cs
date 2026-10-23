@@ -13,6 +13,7 @@ using EnergyGate.Common.Abstractions;
 using Serilog;
 namespace EnergyGate.Clients.Common.HostBuilderExtensions;
 
+/// <summary>Регистрирует рабочую и архивную базы, их контексты и сервисы данных.</summary>
 public static class AddDbContextHostBuilderExtensions
 {
     public static IHostBuilder AddDbContext(this IHostBuilder host)
@@ -30,15 +31,18 @@ public static class AddDbContextHostBuilderExtensions
         var isDevelopment = appSection.GetValue<bool?>(nameof(AppOptions.Development)) ?? true;
 
         var dbSection = config.GetSection($"{nameof(DbConnectionOptions)}:{(isDevelopment ? "Development" : "Production")}");
-        var dbOptions = dbSection.Get<DbConnectionOptions>()
-            ?? throw new InvalidOperationException($"Configuration section '{dbSection.Path}' is missing or malformed.");
+        var dbOptions = dbSection.Get<DbConnectionOptions>() ?? new DbConnectionOptions();
+        // Архив Steampower может находиться в отдельной БД с собственной кодировкой.
+        var archiveDbOptions = config.GetSection(nameof(ArchiveDbOptions)).Get<ArchiveDbOptions>()
+            ?? new ArchiveDbOptions();
 
         // Регистрация конфигурации/опций
-        services.AddSingleton<IDbOptions>(dbOptions);
+        services.AddSingleton(dbOptions);
+        services.AddSingleton(archiveDbOptions);
 
-        services.AddScoped<IVirtualPortService, VirtualPortService>();
+        services.AddSingleton<IVirtualPortService, VirtualPortService>();
+        services.AddSingleton<IPointDataService, PointDataService>();
         services.AddScoped<IDevicesContext, DevicesContext>();
-        services.AddScoped<IPointDataService, PointDataService>();
         services.AddScoped<IPointDataContext, PointDataContext>();
 
         // Создаём один LoggerFactory для EF, чтобы не писать в Console напрямую.
@@ -64,7 +68,12 @@ public static class AddDbContextHostBuilderExtensions
                    .EnableSensitiveDataLogging();
         }    
 
-        var serverVersion = ServerVersion.AutoDetect(dbOptions.GetConnectionString());
+        var serverVersion = new MySqlServerVersion(dbOptions.ServerVersion);
+        var archiveServerVersion = new MySqlServerVersion(archiveDbOptions.ServerVersion);
+        services.AddPooledDbContextFactory<ArchivesContext>(options =>
+        {
+            ConfigureDbOptions(options, archiveDbOptions.GetConnectionString(), archiveServerVersion);
+        });
         services.AddPooledDbContextFactory<DevicesContext>(options =>
         {
             ConfigureDbOptions(options, dbOptions.GetConnectionString(),serverVersion);

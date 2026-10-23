@@ -23,6 +23,11 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
                 v => v.ToString(),
                 v => (PortsFamily)Enum.Parse(typeof(PortsFamily), v));
         modelBuilder
+            .Property(e => e.Connect)
+            .HasConversion(
+                v => v.ToString(),
+                v => (ConnectFamily)Enum.Parse(typeof(ConnectFamily), v));
+        modelBuilder
    .Property(e => e.IsPoll)
          .HasConversion(
              v => v ? 'y' : 'n',
@@ -39,6 +44,9 @@ public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
    
         modelBuilder
            .Property<string>("com_port");
+        modelBuilder.Property(e => e.Data).HasConversion(
+            value => value == DataType.Power ? "power" : value == DataType.Energy ? "energy" : null,
+            value => value == "power" ? DataType.Power : value == "energy" ? DataType.Energy : DataType.None);
     modelBuilder
            .Property(e => e.Parity)
            .HasConversion(

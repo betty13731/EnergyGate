@@ -12,7 +12,7 @@ public class ConnectOptions
     public int SleepRead { get; set; } = 200;
     public int SleepConnect { get; set; } = 5000;
     public int NumberOfRetries { get; set; } = 4;
-    public ConnectFamily Family { get; set; } = ConnectFamily.WinSerial;
+    public ConnectFamily Family { get; set; } = ConnectFamily.Serial;
 }
 
 public class SerialOptions
@@ -27,5 +27,10 @@ public class SerialOptions
 public class TcpOptions
 {
     public string Host { get; set; } = "127.0.0.1";
-    public int Port { get; set; } = 5000;
+    public string Port { get; set; } = "5000";
+    public string ApiUser { get; set; }
+    
+    public string ApiPassHashed { get; set; }
+    public string ApiPort { get; set; } = string.Empty;
+    public string PortNumber { get; set; }
 }

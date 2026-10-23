@@ -1,6 +1,7 @@
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.DeviceFactory.Abstractions.Base;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Exceptions;
 using System.Net.Sockets;
 
@@ -11,12 +12,12 @@ public class TcpConnect : VirtualPortConnect
     private TcpClient? tcpClient;
     private NetworkStream? networkStream;
 
-    public TcpConnect(ConnectOptions? options) : base(options)
+    public TcpConnect(ConnectOptions? options, IConnectHelper connectHelper) : base(options, connectHelper)
     {     
     }
 
     public override async Task Connect()
-    {
+    {      
         tcpClient = new TcpClient();
         var tryConnect = 0;
         while (tryConnect < _connectOptions?.ConnectAttempts)
@@ -24,7 +25,7 @@ public class TcpConnect : VirtualPortConnect
            if (tcpClient.Connected) break;
             try
             {
-                await tcpClient.ConnectAsync(_connectOptions.Tcp.Host, _connectOptions.Tcp.Port);
+                await tcpClient.ConnectAsync(_connectOptions.Tcp.Host, int.Parse(_connectOptions.Tcp.Port));
                 networkStream = tcpClient.GetStream();
                 networkStream.ReadTimeout = _connectOptions?.ReadTimeout ?? 5000;
                 tryConnect = 0;
@@ -54,7 +55,7 @@ public class TcpConnect : VirtualPortConnect
 
     public override async Task<Status> CheckStatus()
     {
-        if (_connectOptions?.Tcp.Host is null || _connectOptions.Tcp.Port <= 0)
+        if (_connectOptions?.Tcp.Host is null || int.Parse(_connectOptions.Tcp.Port) <= 0)
         {
             UnitStatus.Change(Status.NotFound, "TCP host or port is not configured");
             return UnitStatus.ObjStatus;   
@@ -81,7 +82,7 @@ public class TcpConnect : VirtualPortConnect
                 {
                     try
                     {
-                        await testClient.ConnectAsync(_connectOptions.Tcp.Host, _connectOptions.Tcp.Port, cts.Token);
+                        await testClient.ConnectAsync(_connectOptions.Tcp.Host, 966, cts.Token);
                         // Connection succeeded
                         UnitStatus.Change(Status.Found, $"TCP host {_connectOptions.Tcp.Host}:{_connectOptions.Tcp.Port} is available");
                     }
@@ -167,4 +168,5 @@ public class TcpConnect : VirtualPortConnect
             }
         }
     }
+    public override string ToString() => $"{Options?.Family} [{Options?.Tcp.Port}]";
 }

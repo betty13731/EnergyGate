@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnergyGate.Core.DataAccess.Interfaces;
 
-public interface IDevicesContext
+public interface IDevicesContext : IAsyncDisposable
 {
     DbSet<VirtualPort> VirtualPorts { get; set; }
     DbSet<AccPoint> AccPoints { get; set; }

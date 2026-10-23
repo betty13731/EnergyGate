@@ -9,7 +9,7 @@
         x:Class="EnergyGate.Apps.Avalonia.Client.Views.MainWindow"     
         ExtendClientAreaTitleBarHeightHint="30"
         Title="EnergyGate"
-       	Icon="/Assets/avalonia-logo.ico"> 
+       	Icon="/Assets/Avalonia/avalonia-logo.ico"> 
      <views:MainView />
     </Window>
 <!--    <Design.PreviewWith>

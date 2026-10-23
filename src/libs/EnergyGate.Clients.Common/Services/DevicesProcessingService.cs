@@ -1,5 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.Messaging;
-using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions;
@@ -216,7 +216,7 @@ public class
         await using var asyncScope = _factory.CreateAsyncScope();
         var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
 
-        var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled && p.Id == 32).ToList()
+        var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.MOXA && p.Id == 4).OrderBy(p => p.Id).ToList()
                                  ?? [];
 
         await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
@@ -271,7 +271,7 @@ public class
                             StatusAMR = Status.IsRunning;
 
                             break;
-                        case PollMode.Mercury234_15:
+                        case PollMode.Test:
                          
                             CycledTest();
                             StatusAMR = Status.IsRunning;

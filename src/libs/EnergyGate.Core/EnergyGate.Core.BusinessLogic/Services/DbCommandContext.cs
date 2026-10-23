@@ -80,9 +80,4 @@ public class DbCommandContext : IDbCommandContext
         };
         return result;
     }
-    //private DbParameter CreateDbParameter(string name, object value)
-    //       => new MySqlParameter {
-    //           ParameterName = name,
-    //           Value = value
-    //       };
 }

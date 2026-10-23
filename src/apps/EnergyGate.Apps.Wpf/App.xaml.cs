@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Messaging;
 
 using EnergyGate.Apps.Wpf.HostBuilderExtensions;
 using EnergyGate.Clients.Common.Services;
-using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using H.NotifyIcon;
 
 using Microsoft.Extensions.Configuration;

@@ -1,6 +1,6 @@
 ﻿using EnergyGate.Apps.Console.Client.Helpers;
 using EnergyGate.Apps.Console.Client.Interfaces;
-using EnergyGate.Clients.Common.Abstractions;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;

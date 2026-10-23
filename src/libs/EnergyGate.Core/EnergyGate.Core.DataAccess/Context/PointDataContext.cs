@@ -3,6 +3,7 @@ using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Interfaces;
 namespace EnergyGate.Core.DataAccess.Context;
 
+/// <summary>Контекст показаний приборов power/energy и связанных технических данных.</summary>
 public class PointDataContext : DbContext, IPointDataContext
 {
     public DbSet<Error> Errors { get; set; }

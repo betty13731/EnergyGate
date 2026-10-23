@@ -35,7 +35,7 @@
 					<TreeDataGrid.Resources>
 						<DataTemplate x:Key="DescriptionCell" DataType="cvm:DeviceItemViewModel">
 							<StackPanel Orientation="Horizontal">						
-							  <TextBlock Margin="5" MaxWidth="400" Text="{Binding Description}" Classes.haschildren="{Binding HasChildren}" Classes.selected="{Binding IsSelected}" VerticalAlignment="Center">
+							  <TextBlock Margin="5" MaxWidth="500" Text="{Binding Description}" Classes.haschildren="{Binding HasChildren}" Classes.selected="{Binding IsSelected}" VerticalAlignment="Center">
 								<TextBlock.Styles>								 
 									<Style Selector="TextBlock.haschildren">
 										<Setter Property="FontWeight" Value="Bold"/>

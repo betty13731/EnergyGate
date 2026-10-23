@@ -24,6 +24,17 @@ public class VirtualPort : IEntity<int>
     public bool IsPoll { get; set; } = true;
     [Column("Alias")]
     public string Alias { get; set; }
+    public string ApiUser { get; set; }
+    [Column("ApiPassword")]
+    public string ApiPassHashed { get; set; }
+    public string ApiPort { get; set; }
+    public string PortNumber { get; set; }
+
+    public ConnectFamily Connect { get; set;  }
+
+    public string HelperVersion { get; set; }
+
+
     public virtual ICollection<AccPoint> AccPoints { get; set; }
-    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family} Alias:{Alias}";
+    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family}{HelperVersion} Alias:{Alias}{Connect}";
 }

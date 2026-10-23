@@ -8,7 +8,8 @@ public class AccPointMappingsProfile: Profile
     public AccPointMappingsProfile()
     {
         CreateMap<AccPoint, AccPointDto>()
-            .ForMember(d=>d.AddrArr,map=> map.Ignore());
+            .ForMember(d=>d.AddrArr,map=> map.Ignore())
+            .ForMember(d => d.VirtualPorts, map => map.Ignore());
 
         CreateMap<AccPointDto, AccPoint>()
           .ForMember(d=> d.LastPowerDate,map=>map.Ignore());

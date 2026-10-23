@@ -27,51 +27,53 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     public ObservableCollection<DeviceItemViewModel> DeviceItems => _deviceItems;
     
     private readonly IMessenger _messenger;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
     public AMRViewModel()
     {
         _messenger = WeakReferenceMessenger.Default;
         _messenger.RegisterAll(this);
+        _ = LoadDeviceItemsAsync();
     }
-    public async void Receive(ServiceStatusItemMessage message)
+
+    public void Receive(ServiceStatusItemMessage message)
     {
         if (message.Item.ServiceStatus != Status.Initialized) return;
-        
-        if (!_deviceItems.Any())
-        { 
-            PollType = message.Item.PollType;
+        PollType = message.Item.PollType;
+        _ = LoadDeviceItemsAsync();
+    }
 
-            try
+    private async Task LoadDeviceItemsAsync()
+    {
+        await _loadGate.WaitAsync();
+        try
+        {
+            if (_deviceItems.Any()) return;
+
+            var result = await _messenger.Send<DeviceItemsRequestMessage>();
+            foreach (var item in result)
             {
-                var result = await _messenger.Send<DeviceItemsRequestMessage>();
-
-                foreach (var item in result)
+                switch (item.Unit)
                 {
-                    switch (item.Unit)
-                    {
-                        case Unit.Port:
-                            if (!_deviceItems.Any(e => e.Id.Equals(item.Id)))
-                                _deviceItems.Add(new DeviceItemViewModel(item));
-                            break;
-                        case Unit.Point:
-                            var element = _deviceItems.FirstOrDefault(e => e.Id.Equals(item.ParentId));
-                            if (!element.Children.Any(e => e.Id.Equals(item.Id)))
-                                element.Children.Add(new DeviceItemViewModel(item));
-                            break;
-                    }
+                    case Unit.Port:
+                        if (!_deviceItems.Any(e => e.Id.Equals(item.Id)))
+                            _deviceItems.Add(new DeviceItemViewModel(item));
+                        break;
+                    case Unit.Point:
+                        var element = _deviceItems.FirstOrDefault(e => e.Id.Equals(item.ParentId));
+                        if (element is not null && !element.Children.Any(e => e.Id.Equals(item.Id)))
+                            element.Children.Add(new DeviceItemViewModel(item));
+                        break;
                 }
             }
-            catch (Exception ex)
-            {
-                // Whoops!
-            }
-            finally
-            {
-            //    Dispatcher.UIThread.InvokeAsync(() =>
-               {
-                    OnPropertyChanged("AMRContext.DeviceItems");
-                }
-                //);
-            }
+        }
+        catch (Exception)
+        {
+            // The service can still be initializing; the Initialized notification retries the request.
+        }
+        finally
+        {
+            OnPropertyChanged("AMRContext.DeviceItems");
+            _loadGate.Release();
         }
     }
     public void Receive(DeviceItemMessage message)

@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.IO.Ports;
 using EnergyGate.Core.Domen.Entities.Abstractions;
+using EnergyGate.Common.Enums;
 namespace EnergyGate.Core.Domen.Entities;
 
 [Table("devices")]
@@ -28,7 +29,7 @@ public class AccPoint : IEntity<int>
     public int VariantIspoln { get; set; }
     public bool U1 { get; set; } = false;
     public float? K { get; set; }
-    public string? Data { get; set; }
+    public EnergyGate.Common.Enums.DataType Data { get; set; }
     [Column("dev_type")]
     public int DevTypeId { get; set; } = 1;
     public bool Auto { get; set; } = true;
