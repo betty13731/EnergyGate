@@ -97,12 +97,6 @@ public static class AddLoggerHostBuilderExtensions
                 loggingBuilder.ClearProviders();
                 loggingBuilder.AddSerilog(dispose: true);
 
-                // Регистрируем Microsoft console provider если включено (оставляет форматирование default)
-                if (options.EnableConsole)
-                {
-                    loggingBuilder.AddSimpleConsole();
-                }
-
                 // Устанавливаем минимальный уровень для Microsoft.Extensions.Logging (чтобы фильтрация работала корректно)
                 loggingBuilder.SetMinimumLevel(options.MinimumLevel);
             });

@@ -3,6 +3,7 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using MySqlConnector;
 using System.Data;
 
@@ -11,8 +12,13 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 public class PointDataService : IPointDataService
 {
     protected readonly IDbContextFactory<PointDataContext> _dbContextFactory;
-    public PointDataService(IDbContextFactory<PointDataContext> dbContextFactory) =>
+    private readonly ILogger<PointDataService> _logger;
+
+    public PointDataService(IDbContextFactory<PointDataContext> dbContextFactory, ILogger<PointDataService> logger)
+    {
         _dbContextFactory = dbContextFactory;
+        _logger = logger;
+    }
 
     private Dictionary<DbCommandType, string> _commands = new()
     {
@@ -98,7 +104,10 @@ public class PointDataService : IPointDataService
                             break;
                     }
                 }
-                catch (Exception ex) { }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Ошибка выполнения пакетной команды {CommandType}.", commandType);
+                }
             }
         }
         return result;
@@ -112,7 +121,11 @@ public class PointDataService : IPointDataService
                 var result = await dbContext.Powers.GroupBy(g => g.AccPointId).Select(p => ValueTuple.Create(p.Key, p.Max(x => x.Date))).ToListAsync();
                 return result.ToList();
             }
-            catch (Exception ex) { return new List<(int id, DateTime date)>(); }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Не удалось получить даты последних показаний мощности.");
+                return new List<(int id, DateTime date)>();
+            }
         }
     }
 }

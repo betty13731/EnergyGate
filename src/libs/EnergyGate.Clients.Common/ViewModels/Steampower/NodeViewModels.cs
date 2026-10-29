@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
-public abstract partial class NodeViewModel : ObservableObject
+public abstract partial class NodeViewModel : ViewModelBase
 {
     protected NodeViewModel(NodeModel model)
     {
@@ -42,6 +42,7 @@ public abstract partial class NodeViewModel : ObservableObject
     }
     public int Id => Model.Id;
     public bool IsDocumentRoot => Id == 0;
+    public string IdAddressDisplay => $"{Id}/{Address}";
     public int ParentId { get => Model.ParentId; set => SetValue(Model.ParentId, value, v => Model.ParentId = v); }
     public DocumentType DocId => Model.DocId;
     public ObjectType Type
@@ -116,9 +117,30 @@ public abstract partial class NodeViewModel : ObservableObject
 public class TemplateNodeViewModel(TemplateNodeModel model) : NodeViewModel(model)
 {
     private TemplateNodeModel Template => (TemplateNodeModel)Model;
+    private string pointName = string.Empty;
+    private string pointAddress = model.Address;
     public string SppTemplateDisplayName => Template.SppTemplateDisplayName;
-    public string PointInfo => Template.PointInfo;
+    public string PointInfo => Template.Type == ObjectType.Point
+        ? $"[ID/CA:{Template.TypeId}/{PointAddress}{(string.IsNullOrWhiteSpace(PointName) ? string.Empty : $", {PointName}")} {Template.Caption}]"
+        : string.Empty;
     public string SppTemplateSuffix => Template.SppTemplateSuffix;
+    public string TemplateViewText => $"{Name}{(string.IsNullOrEmpty(PointInfo) ? string.Empty : $" {PointInfo}")}{SppTemplateSuffix}{(IsDocumentRoot ? string.Empty : $"    Type: {Type} | Node: {Id} | Parent: {ParentId}")}";
+    public string PointName
+    {
+        get => pointName;
+        set
+        {
+            if (SetProperty(ref pointName, value)) OnPropertyChanged(nameof(PointInfo));
+        }
+    }
+    public string PointAddress
+    {
+        get => pointAddress;
+        set
+        {
+            if (SetProperty(ref pointAddress, value)) OnPropertyChanged(nameof(PointInfo));
+        }
+    }
     protected override NodeViewModel Create(NodeModel child) => new TemplateNodeViewModel((TemplateNodeModel)child);
 }
 

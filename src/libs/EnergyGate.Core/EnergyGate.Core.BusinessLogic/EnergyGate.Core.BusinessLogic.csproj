@@ -10,12 +10,13 @@
 
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="16.2.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
     <PackageReference Include="LiteDB" Version="6.0.0-prerelease.322" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\EnergyGate.Common\EnergyGate.Common.csproj" />
     <ProjectReference Include="..\..\EFCore.MySql\EFCore.MySql.csproj" />
     <ProjectReference Include="..\EnergyGate.Core.DataAccess\EnergyGate.Core.DataAccess.csproj" />
   </ItemGroup>

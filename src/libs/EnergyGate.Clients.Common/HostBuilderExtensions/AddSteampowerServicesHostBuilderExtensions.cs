@@ -24,6 +24,7 @@ public static class AddSteampowerServicesHostBuilderExtensions
             _ => throw new InvalidOperationException($"Неизвестный CalculationCache:DbProvider '{dbProvider}'. Допустимые значения: SQLite, LiteDB.")
         });
         services.AddSingleton<ISteampowerBusinessService, SteampowerBusinessService>();
+        services.AddSingleton<ISteampowerCalculationWorkflowService, SteampowerCalculationWorkflowService>();
         services.AddSingleton<ITreeSchemaCrudService, TreeSchemaCrudService>();
         services.AddSingleton<ISteampowerClientService, SteampowerClientService>();
         services.AddSingleton<ICalculationWorkflowDialogService>(sp =>

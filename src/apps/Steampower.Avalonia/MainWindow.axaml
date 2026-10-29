@@ -1,0 +1,119 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:enums="using:EnergyGate.Common.Enums"
+        xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+        xmlns:views="using:Steampower.Avalonia.Views"
+        x:Class="Steampower.Avalonia.MainWindow"
+        Title="Steampower | Учет энергоресурсов"
+        Width="1500" Height="760" MinWidth="1100" MinHeight="560"
+        Background="White" FontSize="14">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Border Grid.Row="0" Background="#15AEFD" Padding="28,16">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="STEAMPOWER" Foreground="White" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
+                    <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold" IsVisible="{Binding IsCalculationTabSelected}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Настольный клиент Avalonia" Foreground="#EAF7FE" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <Border Grid.Row="1" Background="White" Padding="20,14" BorderBrush="#DADADA" BorderThickness="0,0,0,1">
+            <Grid RowDefinitions="Auto,Auto">
+                <WrapPanel VerticalAlignment="Center" ItemSpacing="7">
+                    <TextBlock Text="Дата отчета" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <CalendarDatePicker Width="140" Height="30" Margin="0,0,16,0"
+                                        SelectedDate="{Binding SelectedDate, Mode=TwoWay}" />
+                    <TextBlock Text="Период" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValueBinding="{Binding Tag}" Width="135">
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.FirstDecade}">Первая декада</ComboBoxItem>
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
+                    </ComboBox>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть или свернуть дерево активной вкладки">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.ExpandTree}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding RefreshCommand}" ToolTip.Tip="Повторно проверить подключения и сформировать расчёт">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Load}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding AuditPointStateCommand}" ToolTip.Tip="Сверить точки архива с текущими данными">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Audit}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding SaveArchiveTreeToolbarCommand}" ToolTip.Tip="Сохранить архив за выбранный период">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Save}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding DeleteArchiveTreeToolbarCommand}" ToolTip.Tip="Удалить архив за выбранный период">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.DeleteArchive}" Fill="Transparent" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding PrintSelectedTabCommand}" ToolTip.Tip="Печать выбранной вкладки">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Print}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding ExportSelectedTabCommand}" ToolTip.Tip="Экспорт выбранной вкладки в Excel">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Excel}" Fill="Transparent" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <!--
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding SendEmailForSelectedTabCommand}" ToolTip.Tip="Отправить отчёт активной вкладки по email">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Mail}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    -->
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding CheckDatabaseAvailabilityCommand}" ToolTip.Tip="Проверить подключение к обеим базам">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Database}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" /></Viewbox>
+                    </Button>
+                </WrapPanel>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding DatabaseAvailability}" Margin="0,10,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="10,6" Background="#F9FAFB">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse Width="9" Height="9" Classes.available="{Binding IsConnectionAvailable}" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Endpoint}" Foreground="#667085" FontSize="12" />
+                                        <TextBlock Text="{Binding ConnectionStatusText}" Foreground="#667085" FontSize="12" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+        <TabControl Grid.Row="2" Margin="20" SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="OnTabSelectionChanged">
+            <TabItem Header="Расчет (Баланс, Подстанции)">
+                <views:CalculationView DataContext="{Binding Calculation}" />
+            </TabItem>
+            <TabItem Header="Отчет СПП">
+                <views:SppReportView DataContext="{Binding SppReport}" />
+            </TabItem>
+            <TabItem Header="Итоги баланса">
+                <views:TotalView DataContext="{Binding Summary}" />
+            </TabItem>
+            <TabItem Header="Точки (Приборы)">
+                <views:PointsView DataContext="{Binding Points}" />
+            </TabItem>
+            <TabItem Header="Ввод данных">
+                <views:InputView DataContext="{Binding Summary}" />
+            </TabItem>
+            <TabItem Header="Шаблоны">
+                <views:TemplatesView DataContext="{Binding Templates}" />
+            </TabItem>
+        </TabControl>
+        <Border Grid.Row="3" Background="#F8F9FA" BorderBrush="#E9ECEF" BorderThickness="0,1,0,0" Padding="20,8">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Status}" FontWeight="Medium" />
+                <TextBlock Text="{Binding Message}" Foreground="#4F4F4F" />
+            </StackPanel>
+        </Border>
+        <Border Grid.RowSpan="4" IsVisible="{Binding IsBusy,FallbackValue=False}" Background="#66000000">
+            <Border MinWidth="260" Padding="24" Background="White" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{Binding Message}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                    <ProgressBar Height="6" IsIndeterminate="True" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

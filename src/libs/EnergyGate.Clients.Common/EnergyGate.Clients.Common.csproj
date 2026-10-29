@@ -14,20 +14,24 @@
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="CommunityToolkit.Common" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+    <PackageReference Include="SkiaSharp" Version="4.153.1" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EnergyGate.Common\EnergyGate.Common.csproj" />
     <ProjectReference Include="..\EnergyGate.DeviceFactory\EnergyGate.DeviceFactory.csproj" />
     <ProjectReference Include="..\EnergyGate.Core\EnergyGate.Core.BusinessLogic\EnergyGate.Core.BusinessLogic.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Reference Include="Semi.Avalonia.DataGrid">
-      <HintPath>..\thirdparty\Semi.Avalonia\Semi.Avalonia.DataGrid.dll</HintPath>
-    </Reference>
   </ItemGroup>
 
 </Project>

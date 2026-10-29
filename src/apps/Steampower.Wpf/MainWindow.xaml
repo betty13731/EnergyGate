@@ -11,9 +11,6 @@
             <b:InvokeCommandAction Command="{Binding LoadCommand}" />
         </b:EventTrigger>
     </b:Interaction.Triggers>
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-    </Window.Resources>
     <Grid>
         <DockPanel>
         <Border DockPanel.Dock="Top" Background="#15AEFD" Padding="28,16">
@@ -22,6 +19,18 @@
                 <StackPanel>
                     <TextBlock Text="STEAMPOWER" Foreground="White" FontSize="14" FontWeight="Bold" />
                     <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
+                    <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedTabIndex}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
                 <TextBlock Grid.Column="1" Text="Настольный клиент WPF" Foreground="#B8C1C3" VerticalAlignment="Center" />
             </Grid>
@@ -38,28 +47,33 @@
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
                     </ComboBox>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Раскрыть или свернуть дерево активной вкладки" Command="{Binding ToggleActiveTreeCommand}">
-                        <Viewbox><Path Data="{StaticResource ExpandTreeIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource ExpandTreeIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Повторно проверить подключения и сформировать или переформировать расчёт" Command="{Binding RefreshCommand}">
-                        <Viewbox><Path Data="{StaticResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сверить точки архива с текущими данными" Command="{Binding AuditPointStateCommand}">
-                        <TextBlock Text="≠" FontSize="22" FontWeight="Bold" Foreground="{StaticResource InkBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Viewbox><Path Data="{DynamicResource AuditIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сохранить данные" Command="{Binding SaveCommand}">
-                        <Viewbox><Path Data="{StaticResource SaveIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Заменить строки архива за выбранный период текущим расчётом (только arch_tree_schema)" Command="{Binding SaveArchiveTreeToolbarCommand}">
+                        <Viewbox><Path Data="{DynamicResource SaveIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить строки архива за выбранный период (только arch_tree_schema)" Command="{Binding DeleteArchiveTreeToolbarCommand}">
-                        <Viewbox><Path Data="{StaticResource DeleteArchiveIcon}" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource DeleteArchiveIcon}" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Печать выбранной вкладки (A4, альбомная ориентация)" Command="{Binding PrintSelectedTabCommand}">
-                        <Viewbox><Path Data="{StaticResource PrintIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource PrintIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт выбранной вкладки в Excel" Command="{Binding ExportSelectedTabCommand}">
-                        <Viewbox><Path Data="{StaticResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
                     </Button>
+                    <!--
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Отправить отчёт активной вкладки по email" Command="{Binding SendEmailForSelectedTabCommand}">
+                        <Viewbox><Path Data="{DynamicResource MailIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    -->
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Проверить доступность серверов и подключение к обеим базам" Command="{Binding CheckDatabaseAvailabilityCommand}">
-                        <Viewbox><Path Data="{StaticResource DatabaseIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource DatabaseIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                 </StackPanel>
                 <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding DatabaseAvailability}">
@@ -108,7 +122,7 @@
                 </StackPanel>
             </DockPanel>
         </Border>
-        <TabControl Margin="20" Background="Transparent" SelectedIndex="{Binding SelectedTabIndex}">
+        <TabControl Margin="20" Background="Transparent" SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="OnTabSelectionChanged">
             <TabItem Header="Расчет (Баланс, Подстанции)">
                 <views:CalculationView DataContext="{Binding Calculation}" />
             </TabItem>
@@ -131,7 +145,7 @@
         </DockPanel>
         <Grid x:Name="BusyIndicator"
               Background="#40000000"
-              Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}">
+              Visibility="{Binding IsBusy, FallbackValue=Collapsed, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Border MinWidth="240" Padding="24" Background="White" CornerRadius="4"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>

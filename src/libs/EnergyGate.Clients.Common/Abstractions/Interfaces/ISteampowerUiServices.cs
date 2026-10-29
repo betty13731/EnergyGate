@@ -1,5 +1,6 @@
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using EnergyGate.Common.Enums;
 
@@ -12,38 +13,46 @@ public interface ISteampowerReportExportService
     void ExportTemplate(string filePath, string sheetName, IEnumerable<NodeViewModel> nodes);
 }
 
-public interface IReportFileDialogService
+public interface IReportPdfExportService
 {
-    string? SelectFile(string fileName);
+    void ExportReport(string filePath, string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows);
 }
 
+public interface IReportFileDialogService
+{
+    Task<string?> SelectFileAsync(string fileName);
+}
+
+/* Email sending is temporarily disabled.
 public interface IReportEmailService
 {
     Task SendAsync(string recipient, string subject, string attachmentPath);
 }
+*/
 
 public interface ISteampowerReportPreviewService
 {
-    void ShowPreview(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows);
-    void ShowPreviewWithIcons(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows);
+    Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows);
+    Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows);
 }
 
 public interface IPointStateAuditDialogService
 {
-    void Show(PointStateAuditReport report);
+    Task ShowAsync(PointStateAuditReport report);
 }
 
 public interface ICalculationWorkflowDialogService
 {
-    Task RunAsync(string title, IReadOnlyList<string> stages, Func<ICalculationWorkflowSession, Task> workflow);
-    bool Confirm(string title, string message);
-    void ShowInformation(string title, string message);
-    void ShowWarning(string title, string message);
+    Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow);
+    Task<bool> ConfirmAsync(string title, string message);
+    Task ShowInformationAsync(string title, string message);
+    Task ShowWarningAsync(string title, string message);
 }
 
 public interface ICalculationWorkflowSession
 {
     bool DeleteArchiveAndCache { get; }
+    CalculationStructureChoice StructureChoice { get; }
     void StartStage(string name);
     void CompleteStage(string details);
     void FailStage(string details);
@@ -55,9 +64,9 @@ public interface ICalculationWorkflowSession
 
 public interface ITemplateNodeEditorService
 {
-    TemplateNodeEdit? Show(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false);
+    Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false);
 }
 
-public interface ISteampowerUiServices : ISteampowerReportExportService, IReportEmailService, IDialogService
+public interface ISteampowerUiServices : ISteampowerReportExportService, IReportPdfExportService, IDialogService
 {
 }

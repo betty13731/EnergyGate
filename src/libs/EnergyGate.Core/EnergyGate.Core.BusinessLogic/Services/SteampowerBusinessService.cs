@@ -61,6 +61,52 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         return await Task.WhenAll(checks);
     }
 
+    public async Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default)
+    {
+        await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
+        return await archivesContext.ArchTreeSchema.AsNoTracking()
+            .AnyAsync(item => item.Choice == period.Choice && item.Date == period.Date.Date, cancellationToken);
+    }
+
+    public async Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default)
+    {
+        var archiveTask = ArchiveExistsAsync(period, cancellationToken);
+        var archivedWorkspaceTask = _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(
+            GetCacheKey("archived-workspace-v4", period), cancellationToken);
+        var calculatedWorkspaceTask = _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(
+            GetCacheKey("calculated-workspace-v4", period), cancellationToken);
+        var currentWorkspaceTask = _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(
+            GetCacheKey("current-tree-workspace-v1", period), cancellationToken);
+        var dailyMeasurementsTask = _calculationCache.TryGetAsync<List<DailyMeasurement>>(
+            GetCacheKey("daily-v2", period), DailyCacheLifetime, cancellationToken);
+        var auditTask = _calculationCache.TryGetPermanentAsync<CalculationAuditReport>(
+            GetAuditCacheKey(period), cancellationToken);
+        var pointStateTask = _calculationCache.TryGetPermanentAsync<PointStateAuditReport>(
+            GetCacheKey("point-state-audit", period), cancellationToken);
+
+        await Task.WhenAll(
+            archiveTask,
+            archivedWorkspaceTask,
+            calculatedWorkspaceTask,
+            currentWorkspaceTask,
+            dailyMeasurementsTask,
+            auditTask,
+            pointStateTask);
+
+        var hasArchivedWorkspaceInCache = archivedWorkspaceTask.Result is not null
+            || calculatedWorkspaceTask.Result is not null;
+        var hasPeriodCache = hasArchivedWorkspaceInCache
+            || currentWorkspaceTask.Result is not null
+            || dailyMeasurementsTask.Result is not null
+            || auditTask.Result is not null
+            || pointStateTask.Result is not null;
+
+        return new SteampowerPeriodPrecheckResult(
+            archiveTask.Result,
+            hasArchivedWorkspaceInCache,
+            hasPeriodCache);
+    }
+
     private static async Task<DatabaseAvailabilityDto> CheckDatabaseAsync<TContext>(
         string name,
         string server,
@@ -150,13 +196,20 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         CancellationToken cancellationToken = default,
         bool forceReload = false,
         bool recalculateArchived = true,
-        bool saveNewArchive = true)
+        bool saveNewArchive = true,
+        CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree)
     {
         // forceReload запускает новый расчёт, иначе используется сохранённый снимок периода.
         try
         {
             await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
-            var cacheKey = GetCacheKey(recalculateArchived ? "calculated-workspace-v4" : "archived-workspace-v4", period);
+            var cacheName = structureChoice switch
+            {
+                CalculationStructureChoice.CurrentTree => "current-tree-workspace-v1",
+                CalculationStructureChoice.StoredArchive => "archived-workspace-v4",
+                _ => "calculated-workspace-v4"
+            };
+            var cacheKey = GetCacheKey(cacheName, period);
             if (!forceReload && await _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(cacheKey, cancellationToken) is { } cached)
             {
                 CalculationEngine.PopulateSppReportValuesFromStoredValues(cached.Workspace);
@@ -164,7 +217,11 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 return (cached.Workspace, currentTemplates);
             }
 
-            var (archived, workspace) = await LoadWorkspaceTreeAsync(archivesContext, period, cancellationToken);
+            var (archived, workspace) = await LoadWorkspaceTreeAsync(
+                archivesContext,
+                period,
+                cancellationToken,
+                forceCurrentTree: structureChoice == CalculationStructureChoice.CurrentTree);
             var points = await LoadDevicePointsAsync(cancellationToken);
             var templates = await LoadCurrentTreeAsync(archivesContext, cancellationToken, templatesOnly: true);
             if (archived)
@@ -338,7 +395,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 && node.DocId is DocumentType.Points or DocumentType.None;
             foreach (var (field, current) in GetAuditValues(node))
             {
-                if (isPoint && field != "Accounting") continue;
+                if (isPoint && field != "Accounting" && !CalculationAuditRow.IsPointPeriodMeasurementField(field)) continue;
                 if (!oldValues.TryGetValue(field, out var saved)) continue;
                 if (saved.HasValue != current.HasValue
                     || saved.HasValue && Math.Abs(saved.Value - current!.Value) > 0.000001)
@@ -386,26 +443,30 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         await using var pointContext = await CreatePointContextAsync(cancellationToken);
         await LoadCurrentPointDataAsync(pointContext, nodes, period, cancellationToken);
         process.Add("Показания power и граничные energy загружены из источника данных; структура архива не изменялась.");
+        var pointMeasurementRows = ComparePointPeriodMeasurements(nodes, savedValues);
+        process.Add($"Сначала сверены показания Energy/Power точек: расхождений {pointMeasurementRows.Count(row => row.IsDifference)} из {pointMeasurementRows.Count} полей.");
         ResetDerivedValues(nodes);
         CalculationEngine.ApplyDerivedValues(nodes);
         process.Add("Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
         await _calculationCache.StoreAsync(GetCacheKey("calculated-workspace-v4", period), CreateWorkspaceCacheEntry(nodes), cancellationToken);
 
-        var rows = new List<CalculationAuditRow>();
+        var rows = new List<CalculationAuditRow>(pointMeasurementRows);
         foreach (var node in nodes)
         {
             if (!savedValues.TryGetValue(node.Id, out var oldValues)) continue;
             foreach (var (field, newValue) in GetAuditValues(node))
             {
                 if (!oldValues.TryGetValue(field, out var saved)) continue;
-                rows.Add(new CalculationAuditRow(
+                var row = new CalculationAuditRow(
                     node.Id,
                     node.Name,
                     node.DocId.ToString(),
                     field,
                     saved,
                     newValue,
-                    saved.HasValue && newValue.HasValue ? newValue.Value - saved.Value : null));
+                    saved.HasValue && newValue.HasValue ? newValue.Value - saved.Value : null);
+                if (!row.IsPointPeriodMeasurement)
+                    rows.Add(row);
             }
         }
         process.Add($"Сверено {rows.Count} значений по счётчикам и расчётным строкам; расхождений: {rows.Count(row => row.IsDifference)}, предупреждений: {rows.Count(row => row.IsWarning)}.");
@@ -448,15 +509,42 @@ public class SteampowerBusinessService : ISteampowerBusinessService
 
     private static string FormatAuditValue(double? value) => value?.ToString("0.########", CultureInfo.InvariantCulture) ?? "∅";
 
+    private static List<CalculationAuditRow> ComparePointPeriodMeasurements(
+        IReadOnlyList<MeasurementNode> nodes,
+        IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues)
+    {
+        var rows = new List<CalculationAuditRow>();
+        foreach (var node in nodes.Where(node => node.Type == ObjectType.Point
+            && node.DocId is DocumentType.Points or DocumentType.None))
+        {
+            if (!archivedValues.TryGetValue(node.Id, out var savedValues)) continue;
+            foreach (var (field, currentValue) in GetAuditValues(node))
+            {
+                var row = new CalculationAuditRow(node.Id, node.Name, node.DocId.ToString(), field,
+                    null, currentValue, null);
+                if (!row.IsPointPeriodMeasurement || !savedValues.TryGetValue(field, out var archivedValue)) continue;
+                rows.Add(row with
+                {
+                    ArchivedValue = archivedValue,
+                    Difference = archivedValue.HasValue && currentValue.HasValue
+                        ? currentValue.Value - archivedValue.Value
+                        : null
+                });
+            }
+        }
+        return rows;
+    }
+
     private static WorkspaceCacheEntry CreateWorkspaceCacheEntry(IReadOnlyList<MeasurementNode> workspace)
         => new(workspace);
 
     private async Task<(bool Archived, List<MeasurementNode> Nodes)> LoadWorkspaceTreeAsync(
         IArchivesContext context,
         ReportPeriod period,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool forceCurrentTree = false)
     {
-        var archived = await context.ArchTreeSchema.AsNoTracking()
+        var archived = !forceCurrentTree && await context.ArchTreeSchema.AsNoTracking()
             .AnyAsync(item => item.Choice == period.Choice && item.Date == period.Date.Date, cancellationToken);
         var nodes = archived
             ? await LoadArchivedTreeAsync(context, period, cancellationToken)
@@ -881,14 +969,17 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         {
             if (node.Data == DataType.Power)
             {
-                yield return ("Ap2", node.Ap2);
-                yield return ("Ap3", node.Ap3);
+                yield return ("PowerProfile", node.Accounting.HasValue
+                    ? node.Accounting.Value - node.ApC.GetValueOrDefault()
+                    : null);
+                yield return ("PowerStart", node.Ap2);
+                yield return ("PowerEnd", node.Ap3);
                 yield return ("ApC", node.ApC);
             }
             else
             {
-                yield return ("Ap1", node.Ap1);
-                yield return ("Ap2", node.Ap2);
+                yield return ("EnergyStart", node.Ap1);
+                yield return ("EnergyEnd", node.Ap2);
             }
             yield return ("Accounting", node.Accounting);
         }
@@ -916,14 +1007,15 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         {
             if (node.Data == DataType.Power)
             {
-                yield return ("Ap2", node.Ap2);
-                yield return ("Ap3", node.Ap3);
+                yield return ("PowerProfile", node.Ap1.GetValueOrDefault());
+                yield return ("PowerStart", node.Ap2);
+                yield return ("PowerEnd", node.Ap3);
                 yield return ("ApC", node.ApC ?? 0);
             }
             else
             {
-                yield return ("Ap1", node.Ap1);
-                yield return ("Ap2", node.Ap2);
+                yield return ("EnergyStart", node.Ap1);
+                yield return ("EnergyEnd", node.Ap2);
             }
             yield return ("Accounting", node.Accounting);
         }
@@ -946,26 +1038,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         }
     }
 
-
-    public async Task SaveNodeAsync(MeasurementNode node, ReportPeriod period, CancellationToken cancellationToken = default)
-    {
-        await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
-        // Archived workspaces are snapshots and must be written back to the
-        // corresponding archive row.  For a live workspace use tree_schema.
-        var archived = await archivesContext.ArchTreeSchema.FirstOrDefaultAsync(
-            item => item.Id == node.Id && item.Choice == period.Choice && item.Date == period.Date.Date,
-            cancellationToken);
-        if (archived is not null)
-        {
-            archived.Sign = ToDatabaseSign(node.Sign);
-        }
-        else
-        {
-            var entity = await archivesContext.TreeSchema.SingleAsync(item => item.Id == node.Id, cancellationToken);
-            entity.Sign = ToDatabaseSign(node.Sign);
-        }
-        await archivesContext.SaveChangesAsync(cancellationToken);
-    }
 
     public async Task SaveArchiveTreeAsync(
         IReadOnlyList<MeasurementNode> nodes,
@@ -1070,6 +1142,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
     {
         await _calculationCache.RemoveAsync(
         [
+            GetCacheKey("current-tree-workspace-v1", period),
             GetCacheKey("archived-workspace-v4", period),
             GetCacheKey("calculated-workspace-v4", period),
             GetCacheKey("daily-v2", period),

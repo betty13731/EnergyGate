@@ -25,6 +25,7 @@ public static class AddConfigurationHostBuilderExtensions
 
         // Базовый файл конфигурации
         config.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
+        config.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
         // Переменные окружения
         config.AddEnvironmentVariables();

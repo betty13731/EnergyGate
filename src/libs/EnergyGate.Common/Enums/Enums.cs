@@ -39,12 +39,13 @@ public static class EnumExtensions
 /// <summary>Reporting archive period persisted as m, d1 or d2.</summary>
 public enum ArchivePeriod
 {
-    [Description("Месяц")]
-    Monthly,
+   
     [Description("Первая декада")]
     FirstDecade,
     [Description("Вторая декада")]
-    SecondDecade
+    SecondDecade,
+    [Description("Месяц")]
+    Monthly
 }
 
 /// <summary>Источник расчётных данных точки учёта.</summary>
@@ -57,6 +58,18 @@ public enum DataType
     [Description("Энергия")]
     Energy
 }
+
+/// <summary>Структура, используемая для формирования расчёта.</summary>
+public enum CalculationStructureChoice
+{
+    [Description("Текущая структура (tree_schema): пересчитать по актуальному дереву; если архива нет — создать его после подтверждения.")]
+    CurrentTree,
+    [Description("Структура архива (arch_tree_schema): пересчитать сохранённое дерево без изменения архива.")]
+    ArchivedTree,
+    [Description("Сохранённый архив: показать архивные значения без пересчёта.")]
+    StoredArchive
+}
+
 public enum PollMode
 {
     None,

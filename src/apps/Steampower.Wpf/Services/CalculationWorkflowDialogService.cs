@@ -1,26 +1,31 @@
 using System.Windows;
+using System.Windows.Threading;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
-using EnergyGate.Clients.Common.ViewModels.Steampower;
-using Steampower.Wpf.Views;
+using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Core.BusinessLogic.Contracts;
+using Steampower.Wpf.Views.Dialogs;
 
 namespace Steampower.Wpf.Services;
 
+/// <summary>Показывает окно выбора структуры, подтверждений и прогресса бизнес-сценария.</summary>
 public class CalculationWorkflowDialogService : ICalculationWorkflowDialogService
 {
-    public async Task RunAsync(string title, IReadOnlyList<string> stages, Func<ICalculationWorkflowSession, Task> workflow)
+    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow)
     {
-        var viewModel = new CalculationWorkflowViewModel(title, stages, workflow);
+        var dispatcher = Application.Current?.Dispatcher
+            ?? throw new InvalidOperationException("Для диалога расчёта недоступен UI Dispatcher.");
+        var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, workflow, new DispatcherSynchronizationContext(dispatcher));
         var window = new CommonDialogWindow(viewModel);
-        window.ShowDialog();
+        await window.ShowAsync();
         await viewModel.WorkflowCompletion;
     }
 
-    public bool Confirm(string title, string message) =>
-        MessageBox.Show(Application.Current?.MainWindow, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    public async Task<bool> ConfirmAsync(string title, string message) =>
+        await new CommonDialogWindow(new MessageDialogViewModel(title, message, isConfirmation: true)).ShowAsync() == true;
 
-    public void ShowInformation(string title, string message) =>
-        MessageBox.Show(Application.Current?.MainWindow, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+    public async Task ShowInformationAsync(string title, string message) =>
+        _ = await new CommonDialogWindow(new MessageDialogViewModel(title, message)).ShowAsync();
 
-    public void ShowWarning(string title, string message) =>
-        MessageBox.Show(Application.Current?.MainWindow, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    public async Task ShowWarningAsync(string title, string message) =>
+        _ = await new CommonDialogWindow(new MessageDialogViewModel(title, message, isWarning: true)).ShowAsync();
 }

@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Steampower.Avalonia.Controls"
+             x:Class="Steampower.Avalonia.Controls.TreeNodeCell">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding TreeLevel, Converter={StaticResource TreeLevelIndentConverter}}">
+        <Button Classes="tree-toggle" Classes.leaf="{Binding !HasChildren}" Command="{Binding ToggleExpansionCommand}" ToolTip.Tip="Развернуть или свернуть узел" Focusable="False" IsTabStop="False">
+            <Path Classes="tree-arrow" Classes.expanded="{Binding IsExpanded}" Data="M 0 0 L 14 10 L 0 20 Z" Width="8" Height="12" Stretch="Uniform" Fill="#5E5E5E" />
+        </Button>
+        <Image Width="20" Height="20" Margin="0,1,8,1">
+            <Image.Source>
+                <MultiBinding Converter="{StaticResource TemplateNodeIconConverter}">
+                    <Binding Path="Sign" RelativeSource="{RelativeSource AncestorType=controls:TreeNodeCell}" />
+                    <Binding Path="IsExpanded" />
+                </MultiBinding>
+            </Image.Source>
+        </Image>
+        <TextBlock Text="{Binding Text, RelativeSource={RelativeSource AncestorType=controls:TreeNodeCell}}" FontSize="16" Padding="4,0" VerticalAlignment="Center" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             x:Class="Steampower.Avalonia.Views.TemplatesView">
+    <Border Classes="card">
+    <Grid RowDefinitions="Auto,*">
+        <WrapPanel Margin="0,0,0,10" ItemSpacing="6">
+            <Button Width="36" Height="34" Padding="7" Command="{Binding AddTemplateNodeCommand}" ToolTip.Tip="Добавить строку">
+                <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Add}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="2" /></Viewbox>
+            </Button>
+            <Button Width="36" Height="34" Padding="7" Command="{Binding EditTemplateNodeCommand}" ToolTip.Tip="Изменить строку">
+                <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Edit}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.5" StrokeJoin="Round" /></Viewbox>
+            </Button>
+            <Button Width="36" Height="34" Padding="7" Command="{Binding DeleteTemplateNodeCommand}" ToolTip.Tip="Удалить строку">
+                <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Delete}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.5" StrokeJoin="Round" /></Viewbox>
+            </Button>
+        </WrapPanel>
+        <TreeView x:Name="TemplateTree" Grid.Row="1" ItemsSource="{Binding TemplateRoots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" DragDrop.AllowDrop="True">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                    <Setter Property="FontWeight" Value="{Binding Converter={StaticResource ReportRowFontWeightConverter}}" />
+                    <Setter Property="Foreground" Value="{Binding IsPoint, Converter={StaticResource PointRowForegroundConverter}}" />
+                    <Setter Property="MinHeight" Value="26" />
+                    <Setter Property="FontSize" Value="16" />
+                </Style>
+                <Style Selector="TreeViewItem:nth-child(even)">
+                    <Setter Property="Background" Value="#F3F7FA" />
+                </Style>
+                <Style Selector="TreeViewItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+                    <Setter Property="TextElement.Foreground" Value="#0574AF" />
+                </Style>
+            </TreeView.Styles>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="{x:Type vm:NodeViewModel}" ItemsSource="{Binding Children}">
+                    <StackPanel Orientation="Horizontal" Height="26" VerticalAlignment="Center">
+                        <Image Width="20" Height="20" Margin="0,1,8,1">
+                            <Image.Source>
+                                <MultiBinding Converter="{StaticResource TemplateNodeIconConverter}">
+                                    <Binding Path="Sign" />
+                                    <Binding Path="IsExpanded" />
+                                </MultiBinding>
+                            </Image.Source>
+                        </Image>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="16"
+                                       FontWeight="{Binding Converter={StaticResource ReportRowFontWeightConverter}}"
+                                       Foreground="{Binding IsPoint, Converter={StaticResource PointRowForegroundConverter}}" />
+                            <TextBlock Text="{Binding PointInfo}" Margin="6,0,0,0" FontSize="16"
+                                       FontWeight="{Binding Converter={StaticResource ReportRowFontWeightConverter}}"
+                                       Foreground="{Binding IsPoint, Converter={StaticResource PointRowForegroundConverter}}" />
+                            <TextBlock Text="{Binding SppTemplateSuffix}" Margin="6,0,0,0" FontSize="16"
+                                       FontWeight="{Binding Converter={StaticResource ReportRowFontWeightConverter}}"
+                                       Foreground="{Binding IsPoint, Converter={StaticResource PointRowForegroundConverter}}" />
+                            <StackPanel Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding !IsDocumentRoot}">
+                                <StackPanel.Styles>
+                                    <Style Selector="TextBlock">
+                                        <Setter Property="FontSize" Value="11" />
+                                        <Setter Property="Foreground" Value="Gray" />
+                                    </Style>
+                                </StackPanel.Styles>
+                                <TextBlock Text="Type: " /><TextBlock Text="{Binding Type, Mode=OneWay}" />
+                                <TextBlock Text=" | Node: " /><TextBlock Text="{Binding Id, Mode=OneWay}" />
+                                <TextBlock Text=" | Parent: " /><TextBlock Text="{Binding ParentId, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+    </Grid>
+    </Border>
+</UserControl>

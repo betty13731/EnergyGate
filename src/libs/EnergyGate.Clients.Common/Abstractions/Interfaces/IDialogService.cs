@@ -2,7 +2,7 @@ namespace EnergyGate.Clients.Common.Abstractions.Interfaces;
 
 public interface IGenericDialogService
 {
-    bool? ShowDialog(IDialogViewModel viewModel);
+    Task<bool?> ShowDialogAsync(IDialogViewModel viewModel);
 }
 
 public interface IDialogService : IReportFileDialogService, ISteampowerReportPreviewService,

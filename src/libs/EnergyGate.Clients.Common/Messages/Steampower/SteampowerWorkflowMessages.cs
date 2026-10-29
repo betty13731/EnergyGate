@@ -10,11 +10,21 @@ namespace EnergyGate.Clients.Common.Messages.Steampower;
 /// Асинхронный запрос на загрузку и расчёт периода Steampower через шину сообщений.
 /// Не объявляется sealed согласно регламенту проекта.
 /// </summary>
-public class SteampowerLoadPeriodRequest(ReportPeriod period, bool forceReload) 
+public class SteampowerLoadPeriodRequest(
+    ReportPeriod period,
+    bool forceReload,
+    SteampowerPeriodPrecheckResult precheck)
     : AsyncRequestMessage<SteampowerLoadPeriodResult?>
 {
     public ReportPeriod Period { get; } = period;
     public bool ForceReload { get; } = forceReload;
+    public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
+}
+
+public class SteampowerPeriodPrecheckRequest(ReportPeriod period)
+    : AsyncRequestMessage<SteampowerPeriodPrecheckResult>
+{
+    public ReportPeriod Period { get; } = period;
 }
 
 /// <summary>
@@ -38,6 +48,7 @@ public class SteampowerLoadPeriodResult
     public IReadOnlyList<TemplateNodeModel> Templates { get; init; } = [];
     public IReadOnlyList<DailyMeasurementModel> DailyMeasurements { get; init; } = [];
     public bool HasArchive { get; init; }
+    public CalculationStructureChoice StructureChoice { get; init; }
     public bool RecalculateArchived { get; init; }
     public bool SaveNewArchive { get; init; }
     public bool HasDifferences { get; init; }
@@ -54,16 +65,13 @@ public class CheckDatabaseAvailabilityRequest
 {
 }
 
+public class ClearCalculationCacheRequest : AsyncRequestMessage<bool>
+{
+}
+
 public class SteampowerAuditPointStateRequest(ReportPeriod period)
     : AsyncRequestMessage<PointStateAuditReport>
 {
-    public ReportPeriod Period { get; } = period;
-}
-
-public class SteampowerSaveNodeRequest(NodeModel node, ReportPeriod period)
-    : AsyncRequestMessage<bool>
-{
-    public NodeModel Node { get; } = node;
     public ReportPeriod Period { get; } = period;
 }
 

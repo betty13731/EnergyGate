@@ -9,7 +9,6 @@ internal class WorkspaceTreeBuilder
     {
         var allNodes = workspace.Select(model => new WorkspaceNodeViewModel(model)).ToList();
         var byId = allNodes.ToDictionary(node => node.Id);
-        var roots = new List<WorkspaceNodeViewModel>();
         var pointNodes = new List<WorkspaceNodeViewModel>();
         var reportNodes = new List<WorkspaceNodeViewModel>();
         var totalNodes = new List<WorkspaceNodeViewModel>();
@@ -20,8 +19,6 @@ internal class WorkspaceTreeBuilder
         {
             if (node.ParentId != 0 && byId.TryGetValue(node.ParentId, out var parent))
                 parent.AddChild(node);
-            else
-                roots.Add(node);
 
             if (node.Type == ObjectType.Point && (node.DocId == DocumentType.Points || node.DocId == DocumentType.None))
                 pointNodes.Add(node);

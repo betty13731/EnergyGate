@@ -79,5 +79,10 @@ public class LiteDbSteampowerCalculationCache : SteampowerCalculationCacheBase, 
             collection.Delete(key);
     }, cancellationToken);
 
+    public override Task ClearAllAsync(CancellationToken cancellationToken) => Task.Run(() =>
+    {
+        collection.DeleteAll();
+    }, cancellationToken);
+
     public void Dispose() => database.Dispose();
 }

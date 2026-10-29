@@ -2,18 +2,21 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Clients.Common.Messages.Steampower;
 
 namespace EnergyGate.Clients.Common.Abstractions.Interfaces;
 
 /// <summary>Клиентский фасад Steampower между ViewModel и бизнес-слоем.</summary>
 public interface ISteampowerClientService
 {
+    SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage);
     Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default);
-    Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false, bool recalculateArchived = true, bool saveNewArchive = true);
+    Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default);
+    Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false, bool recalculateArchived = true, bool saveNewArchive = true, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree);
     Task<CalculationAuditReport> AuditArchiveCalculationAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false);
     Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DailyMeasurementModel>> LoadDailyMeasurementsAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false);
-    Task SaveNodeAsync(NodeModel node, ReportPeriod period, CancellationToken cancellationToken = default);
     Task SaveArchiveTreeAsync(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period, CancellationToken cancellationToken = default);
     Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken cancellationToken = default);

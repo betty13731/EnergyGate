@@ -39,6 +39,7 @@ public abstract class SteampowerCalculationCacheBase : ISteampowerCalculationCac
     }
 
     public abstract Task RemoveAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken);
+    public abstract Task ClearAllAsync(CancellationToken cancellationToken);
 
     protected abstract Task<CacheEntry?> ReadAsync(string key, CancellationToken cancellationToken);
     protected abstract Task WriteAsync(string key, CacheEntry entry, CancellationToken cancellationToken);

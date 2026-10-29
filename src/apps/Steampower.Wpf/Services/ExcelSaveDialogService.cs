@@ -5,7 +5,9 @@ namespace Steampower.Wpf.Services;
 
 public class ExcelSaveDialogService : IReportFileDialogService
 {
-    public string? SelectFile(string fileName)
+    public Task<string?> SelectFileAsync(string fileName) => Task.FromResult(SelectFile(fileName));
+
+    private static string? SelectFile(string fileName)
     {
         var dialog = new SaveFileDialog
         {

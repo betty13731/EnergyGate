@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              x:Class="Steampower.Avalonia.Views.Dialogs.EmailRecipientView">
+    <Grid RowDefinitions="Auto,Auto,Auto">
+        <TextBlock Text="Адрес получателя" Margin="0,0,0,8" />
+        <TextBox Grid.Row="1" Text="{Binding RecipientEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 VerticalContentAlignment="Center" />
+        <TextBlock Grid.Row="2" Text="{Binding ValidationMessage}" Foreground="Red" Margin="0,6,0,0" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+             x:Class="Steampower.Avalonia.Views.InputView">
+    <Border Classes="card">
+    <DockPanel>
+        <Button DockPanel.Dock="Top" Width="36" Height="34" Padding="7" Command="{Binding SaveInputCommand}" HorizontalAlignment="Left" Margin="0,0,0,10" ToolTip.Tip="Сохранить показание выбранного прибора">
+            <PathIcon Data="{x:Static icons:AppIcons.Save}" Width="20" Height="20" Foreground="#0574AF" />
+        </Button>
+        <DataGrid ItemsSource="{Binding InputNodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" IsReadOnly="False" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" IsReadOnly="True" Width="120" CellStyleClasses="center" />
+                <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" IsReadOnly="True" Width="180" CellStyleClasses="point-name" />
+                <DataGridTextColumn Header="Начало" Binding="{Binding StartReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="110" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="Конец" Binding="{Binding EndReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="110" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="Показание" Binding="{Binding Accounting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="130" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="КП" Binding="{Binding Klf, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="70" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="КП × показание" Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" IsReadOnly="True" Width="140" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="Данные" Binding="{Binding DataShort}" IsReadOnly="True" Width="120" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+    </Border>
+</UserControl>

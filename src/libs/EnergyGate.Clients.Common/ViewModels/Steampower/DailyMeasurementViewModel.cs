@@ -4,7 +4,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
-public class DailyMeasurementViewModel(DailyMeasurementModel model) : ObservableObject
+public class DailyMeasurementViewModel(DailyMeasurementModel model) : ViewModelBase
 {
     public DailyMeasurementModel Model { get; } = model;
     public int DeviceId => Model.DeviceId;

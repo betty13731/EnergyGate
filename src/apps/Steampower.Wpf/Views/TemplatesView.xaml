@@ -2,17 +2,24 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:EnergyGate.Clients.Common.ViewModels.Steampower;assembly=EnergyGate.Clients.Common"
-             xmlns:views="clr-namespace:Steampower.Wpf.Views"
-             xmlns:converters="clr-namespace:Steampower.Wpf.Converters">
+             xmlns:views="clr-namespace:Steampower.Wpf.Views">
     <UserControl.Resources>
         <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource LargeExpandTreeViewItemStyle}">
+            <Setter Property="AlternationCount" Value="2" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="FontWeight" Value="{Binding Converter={StaticResource ReportRowFontWeightConverter}}" />
+            <Setter Property="Foreground" Value="{Binding IsPoint, Converter={StaticResource PointRowForegroundConverter}}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="MinHeight" Value="26" />
+            <Style.Triggers>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="#F3F7FA" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
-        <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
-        <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
         <HierarchicalDataTemplate x:Key="CalculationTemplate" DataType="{x:Type local:NodeViewModel}" ItemsSource="{Binding Children}">
             <StackPanel Orientation="Horizontal" Height="26" VerticalAlignment="Center">
                 <Image Width="20" Height="20" Margin="0,1,8,1" RenderOptions.BitmapScalingMode="HighQuality">
@@ -44,20 +51,20 @@
             </StackPanel>
         </HierarchicalDataTemplate>
     </UserControl.Resources>
-    <Border Margin="0,12,0,0" Background="White" BorderBrush="#DADADA" BorderThickness="1">
-        <DockPanel Margin="6">
-            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolbarWrapPanelStyle}">
+    <Border Style="{StaticResource ViewCardStyle}">
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolbarWrapPanelStyle}" Margin="0,0,0,10">
                 <Button Style="{StaticResource IconButtonStyle}" Command="{Binding AddTemplateNodeCommand}" ToolTip="Добавить строку">
-                    <Viewbox><Path Data="M10,1 L10,19 M1,10 L19,10" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" /></Viewbox>
+                    <Viewbox><Path Data="{DynamicResource AddIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" /></Viewbox>
                 </Button>
                 <Button Style="{StaticResource IconButtonStyle}" Command="{Binding EditTemplateNodeCommand}" ToolTip="Изменить строку">
-                    <Viewbox><Path Data="M3,15 L2,19 6,18 17,7 14,4 Z M12.5,5.5 L15.5,8.5" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" /></Viewbox>
+                    <Viewbox><Path Data="{DynamicResource EditIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" /></Viewbox>
                 </Button>
                 <Button Style="{StaticResource IconButtonStyle}" Command="{Binding DeleteTemplateNodeCommand}" ToolTip="Удалить строку">
-                    <Viewbox><Path Data="M3,5 L17,5 M7,5 L7,2 L13,2 L13,5 M5,7 L6,18 L14,18 L15,7 M8,8 L8,16 M12,8 L12,16" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" /></Viewbox>
+                    <Viewbox><Path Data="{DynamicResource DeleteIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" /></Viewbox>
                 </Button>
             </WrapPanel>
-            <TreeView x:Name="templateTree" ItemsSource="{Binding TemplateRoots}" ItemTemplate="{StaticResource CalculationTemplate}"
+            <TreeView x:Name="templateTree" ItemsSource="{Binding TemplateRoots}" ItemTemplate="{StaticResource CalculationTemplate}" AlternationCount="2"
                       AllowDrop="True" views:TreeViewDragDropBehavior.MoveCommand="{Binding MoveNodeCommand}" />
         </DockPanel>
     </Border>

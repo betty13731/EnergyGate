@@ -3,13 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:converters="clr-namespace:Steampower.Wpf.Converters"
              mc:Ignorable="d" d:DesignHeight="600" d:DesignWidth="1000">
     <UserControl.Resources>
-        <converters:BooleanToHiddenVisibilityConverter x:Key="BooleanToHiddenVisibilityConverter" />
-        <converters:TreeLevelIndentConverter x:Key="TreeLevelIndentConverter" />
-        <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
-        <converters:TreeExpandArrowTransformConverter x:Key="TreeExpandArrowTransformConverter" />
         <DataTemplate x:Key="TotalContentCellTemplate">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                         Margin="{Binding TreeLevel, Converter={StaticResource TreeLevelIndentConverter}}">
@@ -30,23 +25,20 @@
                         </MultiBinding>
                     </Image.Source>
                 </Image>
-                <TextBlock Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name}" FontSize="16" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
-        <Style x:Key="NumericCellStyle" TargetType="TextBlock">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="TextAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
     </UserControl.Resources>
-    <DataGrid ItemsSource="{Binding TotalNodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-              AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-              GridLinesVisibility="Horizontal" RowHeaderWidth="0" RowHeight="26"
-              Margin="0,12,0,0" FontSize="15">
-        <DataGrid.Columns>
-            <DataGridTemplateColumn Header="Содержание" Width="400" CellTemplate="{StaticResource TotalContentCellTemplate}" />
-            <DataGridTextColumn Header="кВт" Binding="{Binding TotalValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}"
-                                Width="80" ElementStyle="{StaticResource NumericCellStyle}" />
-        </DataGrid.Columns>
-    </DataGrid>
+    <Border Style="{StaticResource ViewCardStyle}">
+        <DataGrid ItemsSource="{Binding TotalNodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                  AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal" RowHeaderWidth="0" RowHeight="26"
+                  RowStyle="{StaticResource WorkspaceDataGridRowStyle}">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Содержание" Width="400" CellTemplate="{StaticResource TotalContentCellTemplate}" />
+                <DataGridTextColumn Header="кВт" Binding="{Binding TotalValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}"
+                                    Width="80" ElementStyle="{StaticResource NumericCellStyle}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </Border>
 </UserControl>

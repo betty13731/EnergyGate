@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 
 namespace Steampower.Wpf.Converters;
 
-public class TemplateNodeIconConverter : IMultiValueConverter
+public class TemplateNodeIconConverter : IMultiValueConverter, IValueConverter
 {
     private static readonly ImageSource Folder = Load("folder.ico");
     private static readonly ImageSource OpenFolder = Load("folder_open.ico");
@@ -31,6 +31,14 @@ public class TemplateNodeIconConverter : IMultiValueConverter
             "" when isExpanded => OpenFolder,
             _ => Folder
         };
+
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is string sign && sign is "+" or "-" or "__"
+            ? GetImageSource(sign, false)
+            : null;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();

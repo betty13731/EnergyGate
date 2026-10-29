@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Messaging.Messages;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Messages.Dialogs;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.ViewModels.Steampower;
+using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 
@@ -11,37 +11,37 @@ namespace EnergyGate.Clients.Common.Services;
 
 public class DialogService(IMessenger messenger, IClipboardService? clipboardService = null) : IDialogService
 {
-    public string? SelectFile(string fileName) => Send<SelectReportFileRequest, string?>(new SelectReportFileRequest(fileName));
+    public Task<string?> SelectFileAsync(string fileName) =>
+        SendAsync<SelectReportFileRequest, string?>(new SelectReportFileRequest(fileName));
 
-    public void ShowPreview(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows) =>
-        Send<ShowReportPreviewRequest, bool>(new ShowReportPreviewRequest(title, columns, rows));
-
-    public void ShowPreviewWithIcons(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows) =>
-        Send<ShowReportPreviewRequest, bool>(new ShowReportPreviewRequest(title, columns, rows));
-
-    public void Show(PointStateAuditReport report) =>
-        ShowDialog(new PointStateAuditViewModel(report, clipboardService));
-
-    public async Task RunAsync(string title, IReadOnlyList<string> stages, Func<ICalculationWorkflowSession, Task> workflow)
+    public async Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows)
     {
-        var request = new RunCalculationWorkflowRequest(title, stages, workflow);
-        _ = messenger.Send(request);
-        if (request.HasReceivedResponse)
-        {
-            await request;
-        }
+        var request = new ShowReportPreviewRequest(title, columns, rows);
+        _ = await SendAsync<ShowReportPreviewRequest, bool>(request);
     }
 
-    public bool Confirm(string title, string message) =>
-        Send<ConfirmDialogRequest, bool>(new ConfirmDialogRequest(title, message));
+    public async Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows)
+    {
+        var request = new ShowReportPreviewRequest(title, columns, rows);
+        _ = await SendAsync<ShowReportPreviewRequest, bool>(request);
+    }
 
-    public void ShowInformation(string title, string message) =>
-        Send<InformationDialogRequest, bool>(new InformationDialogRequest(title, message));
+    public Task ShowAsync(PointStateAuditReport report) =>
+        ShowDialogAsync(new PointStateAuditViewModel(report, clipboardService));
 
-    public void ShowWarning(string title, string message) =>
-        Send<WarningDialogRequest, bool>(new WarningDialogRequest(title, message));
+    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow) =>
+        _ = await SendAsync<RunCalculationWorkflowRequest, bool>(new RunCalculationWorkflowRequest(title, stages, precheck, workflow));
 
-    public TemplateNodeEdit? Show(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false)
+    public Task<bool> ConfirmAsync(string title, string message) =>
+        SendAsync<ConfirmDialogRequest, bool>(new ConfirmDialogRequest(title, message));
+
+    public async Task ShowInformationAsync(string title, string message) =>
+        _ = await SendAsync<InformationDialogRequest, bool>(new InformationDialogRequest(title, message));
+
+    public async Task ShowWarningAsync(string title, string message) =>
+        _ = await SendAsync<WarningDialogRequest, bool>(new WarningDialogRequest(title, message));
+
+    public async Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false)
     {
         var pointOptions = points.Select(point => new TemplatePointOption(point.Id, point.Name, point.Address, point.Caption)).ToList();
         var viewModel = new TemplateNodeEditorViewModel(
@@ -54,16 +54,19 @@ public class DialogService(IMessenger messenger, IClipboardService? clipboardSer
             node?.TypeIdT ?? 0,
             documentType,
             pointOptions);
-        return ShowDialog(viewModel) == true ? viewModel.Edit : null;
+        return await ShowDialogAsync(viewModel) == true ? viewModel.Edit : null;
     }
 
-    public bool? ShowDialog(IDialogViewModel viewModel) =>
-        Send<ShowCustomDialogRequest, bool?>(new ShowCustomDialogRequest(viewModel));
+    public Task<bool?> ShowDialogAsync(IDialogViewModel viewModel) =>
+        SendAsync<ShowCustomDialogRequest, bool?>(new ShowCustomDialogRequest(viewModel));
 
-    private TResponse? Send<TRequest, TResponse>(TRequest request)
-        where TRequest : RequestMessage<TResponse>
+    private async Task<TResponse> SendAsync<TRequest, TResponse>(TRequest request)
+        where TRequest : AsyncRequestMessage<TResponse>
     {
         messenger.Send(request);
-        return request.HasReceivedResponse ? request.Response : default;
+        if (!request.HasReceivedResponse)
+            throw new InvalidOperationException($"Обработчик диалога {typeof(TRequest).Name} не зарегистрирован.");
+        return await request;
     }
+
 }

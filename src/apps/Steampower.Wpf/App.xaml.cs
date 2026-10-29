@@ -1,10 +1,14 @@
 using System.Windows;
+using System.Windows.Media;
+using EnergyGate.Clients.Common.Assets;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Services;
+using EnergyGate.Clients.Common.ViewModels.Steampower;
 using Steampower.Wpf.Services;
-using Steampower.Wpf.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,25 +39,62 @@ public partial class App : Application
 
 		services.AddClientDialogServices();
 		services.AddSingleton<IClipboardService, WpfClipboardService>();
-		services.AddSingleton<ISteampowerReportExportService, ExcelExportService>();
+		services.AddSteampowerReportServices();
 		services.AddSingleton<ExcelSaveDialogService>();
-		services.AddSingleton(new EmailReportService(configuration));
 		services.AddSingleton<DialogMessageHandler>();
 		services.AddSingleton<CalculationWorkflowDialogService>();
 		services.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
-		services.AddSingleton<MainViewModel>();
-		services.AddSingleton(sp => new MainWindow { DataContext = sp.GetRequiredService<MainViewModel>() });
+		services.AddSingleton<SteampowerViewModel>();
+		services.AddSingleton(sp => new MainWindow { DataContext = sp.GetRequiredService<SteampowerViewModel>() });
 		return services.BuildServiceProvider();
 	}
 
-	protected override void OnStartup(StartupEventArgs e)
+	protected override async void OnStartup(StartupEventArgs e)
 	{
+		InitializeIcons();
 		base.OnStartup(e);
+		try
+		{
+			workflowCoordinator = Ioc.Default.GetRequiredService<SteampowerWorkflowCoordinator>();
+			var request = new ClearCalculationCacheRequest();
+			Ioc.Default.GetRequiredService<IMessenger>().Send(request);
+			if (!request.HasReceivedResponse)
+				throw new InvalidOperationException("Обработчик ClearCalculationCacheRequest не зарегистрирован в шине сообщений.");
+			await request.Response;
+		}
+		catch (Exception exception)
+		{
+			MessageBox.Show(
+				$"Не удалось очистить кэш расчёта. Приложение не будет запущено, чтобы избежать использования устаревших данных.\n\n{exception.Message}",
+				"Ошибка запуска",
+				MessageBoxButton.OK,
+				MessageBoxImage.Error);
+			Shutdown(-1);
+			return;
+		}
+
 		// Окно создаётся через DI: code-behind не формирует данные и не содержит бизнес-логики.
 		_ = Ioc.Default.GetRequiredService<DialogMessageHandler>();
-		workflowCoordinator = Ioc.Default.GetRequiredService<SteampowerWorkflowCoordinator>();
 		var mainWindow = Ioc.Default.GetRequiredService<MainWindow>();
 		MainWindow = mainWindow;
 		MainWindow.Show();
+	}
+
+	private void InitializeIcons()
+	{
+		var resources = Resources.MergedDictionaries[0];
+		resources["AuditIcon"] = Geometry.Parse(AppIcons.Audit);
+		resources["AddIcon"] = Geometry.Parse(AppIcons.Add);
+		resources["EditIcon"] = Geometry.Parse(AppIcons.Edit);
+		resources["DeleteIcon"] = Geometry.Parse(AppIcons.Delete);
+		resources["PrintIcon"] = Geometry.Parse(AppIcons.Print);
+		resources["PreviewIcon"] = Geometry.Parse(AppIcons.Preview);
+		resources["ExcelIcon"] = Geometry.Parse(AppIcons.Excel);
+		resources["MailIcon"] = Geometry.Parse(AppIcons.Mail);
+		resources["LoadIcon"] = Geometry.Parse(AppIcons.Load);
+		resources["SaveIcon"] = Geometry.Parse(AppIcons.Save);
+		resources["DeleteArchiveIcon"] = Geometry.Parse(AppIcons.DeleteArchive);
+		resources["ExpandTreeIcon"] = Geometry.Parse(AppIcons.ExpandTree);
+		resources["DatabaseIcon"] = Geometry.Parse(AppIcons.Database);
 	}
 }

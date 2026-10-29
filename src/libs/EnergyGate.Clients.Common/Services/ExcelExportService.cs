@@ -27,26 +27,25 @@ public class ExcelExportService : ISteampowerReportExportService
     {
         using var workbook = new XLWorkbook();
         var pointsSheet = workbook.Worksheets.Add("Приборы");
-        WriteHeader(pointsSheet, "ID", "CA", "Точка учета", "Начало, кВт", "Конец, кВт", "Счётчик, кВт", "КП", "КП*сч., кВт", "Архив, кВт", "+/−, кВт", "кВт/ч *24 *дн.", "кВт/ч", "К-т", "Расчёт, кВт", "Данные", "Порт");
+        WriteHeader(pointsSheet, "ID/CA", "Точка учета", "Начало, кВт", "Конец, кВт", "Счётчик, кВт", "КП", "КП*сч., кВт", "Архив, кВт", "+/−, кВт", "кВт/ч *24 *дн.", "кВт/ч", "К-т", "Расчёт, кВт", "Данные", "Порт");
         var pointRow = 2;
         foreach (var point in points)
         {
-            pointsSheet.Cell(pointRow, 1).Value = point.Id;
-            pointsSheet.Cell(pointRow, 2).Value = point.Address;
-            pointsSheet.Cell(pointRow, 3).Value = point.Name;
-            SetNumber(pointsSheet.Cell(pointRow, 4), point.StartReading);
-            SetNumber(pointsSheet.Cell(pointRow, 5), point.EndReading);
-            SetNumber(pointsSheet.Cell(pointRow, 6), point.MeterConsumption);
-            SetNumber(pointsSheet.Cell(pointRow, 7), point.Klf);
-            SetNumber(pointsSheet.Cell(pointRow, 8), point.KlfConsumption);
-            SetNumber(pointsSheet.Cell(pointRow, 9), point.ArchiveProfile);
-            SetNumber(pointsSheet.Cell(pointRow, 10), point.Difference);
-            SetNumber(pointsSheet.Cell(pointRow, 11), point.ApC);
-            SetNumber(pointsSheet.Cell(pointRow, 12), point.Cnst);
-            SetNumber(pointsSheet.Cell(pointRow, 13), point.Coefficient);
-            SetNumber(pointsSheet.Cell(pointRow, 14), point.CalculatedConsumption);
-            pointsSheet.Cell(pointRow, 15).Value = point.DataShort;
-            pointsSheet.Cell(pointRow, 16).Value = point.ComPort;
+            pointsSheet.Cell(pointRow, 1).Value = point.IdAddressDisplay;
+            pointsSheet.Cell(pointRow, 2).Value = point.Name;
+            SetNumber(pointsSheet.Cell(pointRow, 3), point.StartReading);
+            SetNumber(pointsSheet.Cell(pointRow, 4), point.EndReading);
+            SetNumber(pointsSheet.Cell(pointRow, 5), point.MeterConsumption);
+            SetNumber(pointsSheet.Cell(pointRow, 6), point.Klf);
+            SetNumber(pointsSheet.Cell(pointRow, 7), point.KlfConsumption);
+            SetNumber(pointsSheet.Cell(pointRow, 8), point.ArchiveProfile);
+            SetNumber(pointsSheet.Cell(pointRow, 9), point.Difference);
+            SetNumber(pointsSheet.Cell(pointRow, 10), point.ApC);
+            SetNumber(pointsSheet.Cell(pointRow, 11), point.Cnst);
+            SetNumber(pointsSheet.Cell(pointRow, 12), point.Coefficient);
+            SetNumber(pointsSheet.Cell(pointRow, 13), point.CalculatedConsumption);
+            pointsSheet.Cell(pointRow, 14).Value = point.DataShort;
+            pointsSheet.Cell(pointRow, 15).Value = point.ComPort;
             pointRow++;
         }
         FormatSheet(pointsSheet);
@@ -77,19 +76,11 @@ public class ExcelExportService : ISteampowerReportExportService
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add(sheetName);
-        WriteHeader(sheet, "ID", "Родитель", "Содержание", "Тип", "Знак", "ID/CA", "type_id_t", "Код 1С", "Коэффициент");
+        WriteHeader(sheet, "Содержание");
         var row = 2;
         foreach (var (node, level) in FlattenTemplateTree(nodes))
         {
-            sheet.Cell(row, 1).Value = node.Id;
-            sheet.Cell(row, 2).Value = node.ParentId;
-            sheet.Cell(row, 3).Value = $"{new string(' ', level * 4)}{node.Name}";
-            sheet.Cell(row, 4).Value = node.TypeLabel;
-            sheet.Cell(row, 5).Value = node.Sign;
-            sheet.Cell(row, 6).Value = node.TypeId;
-            sheet.Cell(row, 7).Value = node.TypeIdT;
-            sheet.Cell(row, 8).Value = node.Code1C;
-            SetNumber(sheet.Cell(row, 9), node.Koe);
+            sheet.Cell(row, 1).Value = $"{new string(' ', level * 4)}{(node is TemplateNodeViewModel template ? template.TemplateViewText : node.Name)}";
             row++;
         }
         FormatSheet(sheet);

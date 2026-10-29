@@ -1,0 +1,82 @@
+<UserControl x:Class="Steampower.Wpf.Views.Dialogs.PointStateAuditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EnergyGate.Clients.Common.ViewModels.Dialogs;assembly=EnergyGate.Clients.Common"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:PointStateAuditViewModel}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Заголовок и карточки статистики -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="Результаты сверки параметров точек" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                <TextBlock Text="{Binding PeriodInfo}" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}" FontSize="13" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border CornerRadius="4" Padding="12,6" Margin="0,0,8,0" BorderThickness="1"
+                        Background="{Binding HasDifferences, Converter={StaticResource AuditBadgeBackgroundConverter}, ConverterParameter=differences}"
+                        BorderBrush="{Binding HasDifferences, Converter={StaticResource AuditBadgeBorderBrushConverter}, ConverterParameter=differences}">
+                    <TextBlock Text="{Binding DifferencesText}" FontWeight="SemiBold"
+                               Foreground="{Binding HasDifferences, Converter={StaticResource AuditBadgeForegroundConverter}, ConverterParameter=differences}" />
+                </Border>
+                <Border CornerRadius="4" Padding="12,6" Margin="0,0,8,0" BorderThickness="1"
+                        Background="{Binding HasWarnings, Converter={StaticResource AuditBadgeBackgroundConverter}, ConverterParameter=warnings}"
+                        BorderBrush="{Binding HasWarnings, Converter={StaticResource AuditBadgeBorderBrushConverter}, ConverterParameter=warnings}">
+                    <TextBlock Text="{Binding WarningsText}" FontWeight="SemiBold"
+                               Foreground="{Binding HasWarnings, Converter={StaticResource AuditBadgeForegroundConverter}, ConverterParameter=warnings}" />
+                </Border>
+                <Border CornerRadius="4" Padding="12,6" Background="#F2F4F7" BorderBrush="#D0D5DD" BorderThickness="1">
+                    <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Foreground="#344054" />
+                </Border>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Панель быстрого поиска -->
+        <Border Grid.Row="1" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,12">
+            <DockPanel LastChildFill="True">
+                <TextBlock Text="Фильтр:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                <Button DockPanel.Dock="Right" Content="Очистить" MinWidth="75" Margin="8,0,0,0" Command="{Binding ClearFilterCommand}" />
+                <TextBox VerticalContentAlignment="Center" Padding="6,4" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Таблица расхождений и предупреждений -->
+        <DataGrid Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                  ItemsSource="{Binding FilteredRows}"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  RowHeaderWidth="0" FontSize="14" RowHeight="30" BorderBrush="#EAECF0" BorderThickness="1">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding PointId}" Width="65" />
+                <DataGridTextColumn Header="Точка учёта" Binding="{Binding PointName}" Width="2*" />
+                <DataGridTextColumn Header="Поле" Binding="{Binding Field}" Width="130" />
+                <DataGridTextColumn Header="В архиве" Binding="{Binding ArchivedValue}" Width="1.2*" />
+                <DataGridTextColumn Header="Сейчас" Binding="{Binding CurrentValue}" Width="1.2*" />
+                <DataGridTemplateColumn Header="Статус" Width="130">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="3" Padding="6,2" HorizontalAlignment="Left"
+                                    Background="{Binding IsWarning, Converter={StaticResource AuditStatusBackgroundConverter}}">
+                                <TextBlock Text="{Binding Status}" FontWeight="Medium" FontSize="12"
+                                           Foreground="{Binding IsWarning, Converter={StaticResource AuditStatusForegroundConverter}}" />
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Панель действий контента (копирование в буфер) -->
+        <DockPanel Grid.Row="3" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Left" Content="Копировать в буфер" MinWidth="160" Command="{Binding CopyToClipboardCommand}" />
+            <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource AccentBrush}" Text="{Binding CopyStatus}" />
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -3,44 +3,52 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Clients.Common.Services;
 
 /// <summary>
-/// Координатор расчёта и загрузки данных периода Steampower.
-/// Регистрируется в шине сообщений и обрабатывает SteampowerLoadPeriodRequest,
-/// публикуя прогресс в виде SteampowerWorkflowProgressMessage.
+/// Клиентский адаптер бизнес-сценария расчёта: обрабатывает Messenger-запросы,
+/// отображает прогресс и преобразует бизнес-результат в модели клиента.
 /// Не объявляется sealed согласно регламенту проекта.
 /// </summary>
 public class SteampowerWorkflowCoordinator
 {
     private readonly ISteampowerClientService _businessService;
+    private readonly ISteampowerCalculationWorkflowService _calculationWorkflowService;
     private readonly ICalculationWorkflowDialogService _workflowDialogService;
+    private readonly ISteampowerCalculationCache _calculationCache;
     private readonly IMessenger _messenger;
-    private readonly SteampowerCalculationWorkflowRunner _workflowRunner;
 
     public SteampowerWorkflowCoordinator(
         ISteampowerClientService businessService,
+        ISteampowerCalculationWorkflowService calculationWorkflowService,
         ICalculationWorkflowDialogService workflowDialogService,
+        ISteampowerCalculationCache calculationCache,
         IMessenger messenger)
     {
         _businessService = businessService;
+        _calculationWorkflowService = calculationWorkflowService;
         _workflowDialogService = workflowDialogService;
+        _calculationCache = calculationCache;
         _messenger = messenger;
-        _workflowRunner = new SteampowerCalculationWorkflowRunner(businessService);
+
+        _messenger.Register<SteampowerPeriodPrecheckRequest>(this, (_, request) =>
+            request.Reply(_businessService.PrecheckPeriodAsync(request.Period)));
 
         _messenger.Register<SteampowerLoadPeriodRequest>(this, (_, request) =>
-            request.Reply(ExecutePeriodLoadAsync(request.Period, request.ForceReload)));
+            request.Reply(ExecutePeriodLoadAsync(request.Period, request.ForceReload, request.Precheck)));
 
         _messenger.Register<CheckDatabaseAvailabilityRequest>(this, (_, request) =>
             request.Reply(_businessService.CheckDatabaseAvailabilityAsync()));
 
+        _messenger.Register<ClearCalculationCacheRequest>(this, (_, request) =>
+            request.Reply(ClearCalculationCacheAsync()));
+
         _messenger.Register<SteampowerAuditPointStateRequest>(this, (_, request) =>
             request.Reply(_businessService.AuditArchivePointStateAsync(request.Period)));
-
-        _messenger.Register<SteampowerSaveNodeRequest>(this, (_, request) =>
-            request.Reply(SaveNodeAsync(request.Node, request.Period)));
 
         _messenger.Register<SteampowerSaveInputRequest>(this, (_, request) =>
             request.Reply(SaveInputAsync(request.NodeId, request.Date, request.Accounting, request.Data)));
@@ -69,47 +77,51 @@ public class SteampowerWorkflowCoordinator
             request.Reply(_businessService.DeleteTemplateNodeAsync(request.DocumentType, request.NodeId)));
     }
 
-    public async Task<SteampowerLoadPeriodResult?> ExecutePeriodLoadAsync(ReportPeriod period, bool forceReload)
+    private async Task<bool> ClearCalculationCacheAsync()
+    {
+        await _calculationCache.ClearAllAsync(default);
+        return true;
+    }
+
+    /// <summary>Связывает UI-сессию с бизнес-сценарием и возвращает преобразованный результат для клиента.</summary>
+    /// <param name="period">Нормализованный период, выбранный для загрузки.</param>
+    /// <param name="forceReload">Признак обновления, переданный командой клиента.</param>
+    /// <returns>Результат для клиентских представлений либо <see langword="null"/>, если сценарий остановлен.</returns>
+    public async Task<SteampowerLoadPeriodResult?> ExecutePeriodLoadAsync(
+        ReportPeriod period,
+        bool forceReload,
+        SteampowerPeriodPrecheckResult precheck)
     {
         SteampowerCalculationWorkflowResult? workflowResult = null;
-        var hasArchive = false;
 
         await _workflowDialogService.RunAsync(
             $"Формирование расчёта: {period.Label} {period.Date:yyyy-MM-dd}",
-            _workflowRunner.Stages,
+            _calculationWorkflowService.Stages,
+            precheck,
             async session =>
             {
-                var progressSession = new ReportingWorkflowSession(session, _messenger, _workflowRunner.Stages);
+                var progressSession = new ReportingWorkflowSession(session, _messenger, _calculationWorkflowService.Stages);
                 try
                 {
-                    workflowResult = await _workflowRunner.RunAsync(
+                    workflowResult = await _calculationWorkflowService.RunAsync(
                         period,
                         forceReload,
-                        progressSession,
-                        message => progressSession.ReportMessage(message),
-                        archiveAvailable => hasArchive = archiveAvailable);
+                        session.DeleteArchiveAndCache,
+                        session.StructureChoice,
+                        session.ConfirmAsync,
+                        progressSession.ReportProgress);
 
                     if (workflowResult is null)
                         return;
 
-                    progressSession.CompleteStage($"Получено узлов: {workflowResult.Workspace.Count}; дневных измерений: {workflowResult.DailyMeasurements.Count}.");
-                    progressSession.StartStage(_workflowRunner.Stages[6]);
-                    progressSession.CompleteStage($"Данные загружены, шаблонов: {workflowResult.Templates.Count}.");
-
-                    progressSession.StartStage(_workflowRunner.Stages[7]);
-                    var summary = workflowResult.SaveNewArchive
-                        ? "Расчёт сформирован, сохранён в архив и открыт на вкладке расчёта подстанции."
-                        : workflowResult.RecalculateArchived
-                            ? "Расчёт переформирован по структуре архива и открыт на вкладке расчёта подстанции."
-                            : workflowResult.Warnings > 0
-                                ? $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {workflowResult.Warnings}."
-                                : "Архивный расчёт совпадает с текущими данными и открыт без пересчёта.";
+                    var summary = GetSummaryMessage(workflowResult);
+                    progressSession.StartStage(_calculationWorkflowService.Stages[7]);
                     progressSession.CompleteStage(summary);
                     progressSession.Complete(summary);
                 }
                 catch (Exception exception)
                 {
-                    progressSession.FailStage(exception.Message);
+                    progressSession.ReportFailure(exception.Message);
                     throw;
                 }
             });
@@ -117,38 +129,19 @@ public class SteampowerWorkflowCoordinator
         if (workflowResult is null)
             return null;
 
-        var summaryMessage = workflowResult.SaveNewArchive
-            ? "Расчёт сформирован, сохранён в архив и открыт на вкладке расчёта подстанции."
-            : workflowResult.RecalculateArchived
-                ? "Расчёт переформирован по структуре архива и открыт на вкладке расчёта подстанции."
-                : workflowResult.Warnings > 0
-                    ? $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {workflowResult.Warnings}."
-                    : "Архивный расчёт совпадает с текущими данными и открыт без пересчёта.";
+        return _businessService.MapCalculationWorkflowResult(period, workflowResult, GetSummaryMessage(workflowResult));
+    }
 
-        return new SteampowerLoadPeriodResult
+    private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result) => result.SaveNewArchive
+        ? "Расчёт по текущей структуре сформирован, сохранён в архив и открыт на вкладке расчёта подстанции."
+        : result.StructureChoice switch
         {
-            Period = period,
-            RawWorkspace = workflowResult.Workspace,
-            Templates = workflowResult.Templates,
-            DailyMeasurements = workflowResult.DailyMeasurements,
-            HasArchive = hasArchive,
-            RecalculateArchived = workflowResult.RecalculateArchived,
-            SaveNewArchive = workflowResult.SaveNewArchive,
-            HasDifferences = workflowResult.HasDifferences,
-            Differences = workflowResult.Differences,
-            PointChanges = workflowResult.PointChanges,
-            Warnings = workflowResult.Warnings,
-            DeletedArchiveRows = workflowResult.DeletedArchiveRows,
-            PeriodCacheCleared = workflowResult.PeriodCacheCleared,
-            SummaryMessage = summaryMessage
+            CalculationStructureChoice.CurrentTree => "Расчёт по текущей структуре tree_schema открыт на вкладке расчёта подстанции; архив не изменён.",
+            CalculationStructureChoice.ArchivedTree => "Расчёт переформирован по структуре архива и открыт на вкладке расчёта подстанции; архив не изменён.",
+            _ when result.HasDifferences => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
+            _ when result.Warnings > 0 => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
+            _ => "Сохранённый архив совпадает с текущими данными и открыт без пересчёта."
         };
-    }
-
-    private async Task<bool> SaveNodeAsync(NodeModel node, ReportPeriod period)
-    {
-        await _businessService.SaveNodeAsync(node, period);
-        return true;
-    }
 
     private async Task<bool> SaveInputAsync(int nodeId, DateTime date, double accounting, DataType data)
     {
@@ -177,25 +170,38 @@ public class SteampowerWorkflowCoordinator
     private class ReportingWorkflowSession(
         ICalculationWorkflowSession inner,
         IMessenger messenger,
-        IReadOnlyList<string> stages) : ICalculationWorkflowSession
+        IReadOnlyList<string> stages)
     {
         private int _currentStageIndex = 0;
 
         public bool DeleteArchiveAndCache => inner.DeleteArchiveAndCache;
+        public CalculationStructureChoice StructureChoice => inner.StructureChoice;
+
+        public void ReportProgress(SteampowerCalculationProgress progress)
+        {
+            _currentStageIndex = progress.StageIndex;
+            switch (progress.Kind)
+            {
+                case SteampowerCalculationProgressKind.StageStarted:
+                    StartStage(progress.StageName);
+                    break;
+                case SteampowerCalculationProgressKind.StageCompleted:
+                    CompleteStage(progress.Details);
+                    break;
+                case SteampowerCalculationProgressKind.StageFailed:
+                    ReportFailure(progress.Details);
+                    break;
+                case SteampowerCalculationProgressKind.Message:
+                    AddMessage(progress.Details);
+                    break;
+                case SteampowerCalculationProgressKind.Stopped:
+                    Stop(progress.Details);
+                    break;
+            }
+        }
 
         public void StartStage(string name)
         {
-            var index = -1;
-            for (var i = 0; i < stages.Count; i++)
-            {
-                if (string.Equals(stages[i], name, StringComparison.Ordinal))
-                {
-                    index = i;
-                    break;
-                }
-            }
-            _currentStageIndex = index >= 0 ? index : 0;
-
             inner.StartStage(name);
             messenger.Send(new SteampowerWorkflowProgressMessage(
                 name,
@@ -216,7 +222,7 @@ public class SteampowerWorkflowCoordinator
                 IsCompleted: true));
         }
 
-        public void FailStage(string details)
+        public void ReportFailure(string details)
         {
             inner.FailStage(details);
             var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
@@ -228,13 +234,13 @@ public class SteampowerWorkflowCoordinator
                 IsFailed: true));
         }
 
-        public void AddMessage(string message)
+        private void AddMessage(string message)
         {
             inner.AddMessage(message);
             ReportMessage(message);
         }
 
-        public void ReportMessage(string message)
+        private void ReportMessage(string message)
         {
             var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
             messenger.Send(new SteampowerWorkflowProgressMessage(
@@ -244,10 +250,7 @@ public class SteampowerWorkflowCoordinator
                 message));
         }
 
-        public Task<bool> ConfirmAsync(string title, string message) =>
-            inner.ConfirmAsync(title, message);
-
-        public void Stop(string message) => inner.Stop(message);
+        private void Stop(string message) => inner.Stop(message);
 
         public void Complete(string message) => inner.Complete(message);
     }

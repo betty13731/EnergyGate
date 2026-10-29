@@ -71,6 +71,7 @@ public static class CalculationEngine
                 value = Math.Round(coefficient * value, 0, MidpointRounding.AwayFromZero);
                 parent.ApP = parent.ApP.GetValueOrDefault() + value;
                 parent.ReportValue = parent.ApP;
+                if (string.IsNullOrEmpty(parent.Sign)) break;
                 value = parent.Sign == "-" ? -value : value;
                 coefficient = parent.Koe.GetValueOrDefault(1);
                 parentId = parent.ParentId;
@@ -163,7 +164,7 @@ public static class CalculationEngine
     {
         foreach (var node in nodes.Where(node => node.DocId == DocumentType.SppTemplate))
         {
-            var value = node.Type == ObjectType.Point ? node.Ap : node.ApP;
+            var value = node.Type == ObjectType.Point ? node.Ap ?? node.ApP : node.ApP;
             node.SppDetailValue = ((node.Level == 1 && node.Type != ObjectType.Point) || node.Level > 1)
                 ? value
                 : null;

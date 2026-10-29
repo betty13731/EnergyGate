@@ -4,7 +4,7 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 
 namespace EnergyGate.Clients.Common.ViewModels.Dialogs;
 
-public abstract partial class DialogViewModelBase : ObservableObject, IDialogViewModel
+public abstract partial class DialogViewModelBase : ViewModelBase, IDialogViewModel
 {
     [ObservableProperty] private string title = string.Empty;
     [ObservableProperty] private string okButtonText = "OK";

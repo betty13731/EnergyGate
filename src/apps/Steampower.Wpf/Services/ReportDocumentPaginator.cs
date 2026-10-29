@@ -15,8 +15,6 @@ public class ReportDocumentPaginator : DocumentPaginator
     private readonly string _title;
     private readonly string _dateString;
     private readonly Typeface _typeface;
-    private readonly double _headerHeight;
-    private readonly double _footerHeight;
     private readonly double _marginHorizontal;
 
     public ReportDocumentPaginator(DocumentPaginator inner, string title, double headerHeight = 24, double footerHeight = 20, double marginHorizontal = 24)
@@ -25,8 +23,6 @@ public class ReportDocumentPaginator : DocumentPaginator
         _title = title;
         _dateString = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
         _typeface = new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        _headerHeight = headerHeight;
-        _footerHeight = footerHeight;
         _marginHorizontal = marginHorizontal;
     }
 

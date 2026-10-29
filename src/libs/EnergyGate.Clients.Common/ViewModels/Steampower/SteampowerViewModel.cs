@@ -6,30 +6,34 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Services;
 using EnergyGate.Clients.Common.Messages.Steampower;
+using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
-using System.Windows.Input;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
-public partial class SteampowerViewModel : ObservableObject,
-    IRecipient<SteampowerNodeSelectedMessage>,
+public partial class SteampowerViewModel : ViewModelBase,    IRecipient<SteampowerNodeSelectedMessage>,
     IRecipient<SteampowerWorkflowProgressMessage>
 {
     private readonly IMessenger messenger;
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
+    private readonly IDialogService dialogService;
     private bool hasAttemptedInitialLoad;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(SaveCommand))] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool isBusy;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool isBusy;
     [ObservableProperty] private string status = "Готово";
     [ObservableProperty] private string message = "Готово";
     [ObservableProperty] private DateTime selectedDate;
+    
+    public bool IsCalculationTabSelected => SelectedTabIndex == 0;
+    public event EventHandler? CalculationResultApplied;
     [ObservableProperty] private ArchivePeriod selectedChoice = ArchivePeriod.Monthly;
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ToggleActiveTreeCommand))]
     [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))]
     private int selectedTabIndex;
     [ObservableProperty] private ReportPeriod? selectedPeriod;
@@ -49,7 +53,7 @@ public partial class SteampowerViewModel : ObservableObject,
     public PointsViewModel Points { get; }
     public TemplatesViewModel Templates { get; }
     public SummaryViewModel Summary { get; }
-    public ICommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
+    public IRelayCommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
 
     [RelayCommand(CanExecute = nameof(CanPrintSelectedTab))]
     private void PrintSelectedTab()
@@ -79,10 +83,53 @@ public partial class SteampowerViewModel : ObservableObject,
         }
     }
 
-    private bool CanPrintSelectedTab() => SelectedTabIndex is >= 0 and <= 4
-        || SelectedTabIndex == 5 && Templates.PreviewSelectedTemplateCommand.CanExecute(null);
-    private bool CanExportSelectedTab() => SelectedTabIndex is >= 0 and <= 4
-        || SelectedTabIndex == 5 && Templates.ExportSelectedTemplateCommand.CanExecute(null);
+    private bool CanPrintSelectedTab() => SelectedTabIndex switch
+    {
+        0 => Calculation.PreviewReportCommand.CanExecute(null),
+        1 => SppReport.PreviewReportCommand.CanExecute(null),
+        2 => Summary.PreviewTotalsCommand.CanExecute(null),
+        3 => Points.PreviewPointsCommand.CanExecute(null),
+        4 => Summary.PreviewInputCommand.CanExecute(null),
+        5 => Templates.PreviewSelectedTemplateCommand.CanExecute(null),
+        _ => false
+    };
+
+    private bool CanExportSelectedTab() => SelectedTabIndex switch
+    {
+        0 => Calculation.ExportExcelCommand.CanExecute(null),
+        1 => SppReport.ExportExcelCommand.CanExecute(null),
+        2 => Summary.ExportTotalsCommand.CanExecute(null),
+        3 => Points.ExportExcelCommand.CanExecute(null),
+        4 => Summary.ExportInputCommand.CanExecute(null),
+        5 => Templates.ExportSelectedTemplateCommand.CanExecute(null),
+        _ => false
+    };
+
+    /* Email sending is temporarily disabled.
+    [RelayCommand(CanExecute = nameof(CanSendEmailForSelectedTab))]
+    private async Task SendEmailForSelectedTabAsync()
+    {
+        var dialog = new EmailRecipientDialogViewModel();
+        if (await dialogService.ShowDialogAsync(dialog) != true) return;
+
+        IsBusy = true;
+        try
+        {
+            if (SelectedTabIndex == 0)
+                await Calculation.SendEmailAsync(dialog.RecipientEmail);
+            else if (SelectedTabIndex == 1)
+                await SppReport.SendEmailAsync(dialog.RecipientEmail);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanSendEmailForSelectedTab() => !IsBusy
+        && (SelectedTabIndex == 0 && Calculation.ReportRows.Count > 0
+            || SelectedTabIndex == 1 && SppReport.ReportRows.Count > 0);
+    */
 
     [RelayCommand(CanExecute = nameof(CanToggleActiveTree))]
     private void ToggleActiveTree()
@@ -101,17 +148,27 @@ public partial class SteampowerViewModel : ObservableObject,
     [RelayCommand(CanExecute = nameof(CanDeleteArchiveTreeFromToolbar))]
     private void DeleteArchiveTreeToolbar() => Calculation.DeleteArchiveTreeCommand.Execute(null);
 
+    [RelayCommand(CanExecute = nameof(CanSaveArchiveTreeFromToolbar))]
+    private void SaveArchiveTreeToolbar() => Calculation.SaveArchiveTreeCommand.Execute(null);
+
+    private bool CanSaveArchiveTreeFromToolbar() =>
+        Calculation.SaveArchiveTreeCommand.CanExecute(null);
+
     private bool CanDeleteArchiveTreeFromToolbar() =>
         SelectedTabIndex == 0 && Calculation.DeleteArchiveTreeCommand.CanExecute(null);
 
-    internal void RefreshArchiveToolbarCommandState() =>
-        DeleteArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
-
-    public SteampowerViewModel(ISteampowerUiServices uiServices, IMessenger? messenger = null)
+    internal void RefreshArchiveToolbarCommandState()
     {
-        this.messenger = messenger ?? WeakReferenceMessenger.Default;
+        SaveArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
+        DeleteArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
+    }
+
+    public SteampowerViewModel(ISteampowerUiServices uiServices)
+    {
+        this.messenger = WeakReferenceMessenger.Default;
         pointStateAuditDialogService = uiServices;
         calculationWorkflowDialogService = uiServices;
+        dialogService = uiServices;
         this.messenger.RegisterAll(this);
         var period = ReportPeriod.Current(DateTime.Today);
         selectedDate = period.Date;
@@ -124,12 +181,13 @@ public partial class SteampowerViewModel : ObservableObject,
         Summary = new(this, uiServices, uiServices, uiServices);
     }
 
-    internal async Task<TResponse> SendRequestAsync<TResponse>(AsyncRequestMessage<TResponse> request)
+    internal async Task<TResponse> SendRequestAsync<TRequest, TResponse>(TRequest request)
+        where TRequest : AsyncRequestMessage<TResponse>
     {
-        CommunityToolkit.Mvvm.Messaging.IMessengerExtensions.Send(messenger, (dynamic)request);
+        messenger.Send(request);
         if (!request.HasReceivedResponse)
             throw new InvalidOperationException($"Обработчик {request.GetType().Name} не зарегистрирован в шине сообщений.");
-        return await request.Response;
+        return await request;
     }
 
     public void Receive(SteampowerNodeSelectedMessage message) => SelectedNode = message.Node;
@@ -154,10 +212,15 @@ public partial class SteampowerViewModel : ObservableObject,
     }
     partial void OnSelectedNodeChanged(NodeViewModel? value)
     {
-        SelectedDailyMeasurements = value is WorkspaceNodeViewModel workspace ? DailyMeasurements.Where(item => item.DeviceId == workspace.Id).ToList() : [];
+        UpdateSelectedDailyMeasurements();
         PrintSelectedTabCommand.NotifyCanExecuteChanged();
         ExportSelectedTabCommand.NotifyCanExecuteChanged();
     }
+
+    private void UpdateSelectedDailyMeasurements() =>
+        SelectedDailyMeasurements = SelectedNode is WorkspaceNodeViewModel workspace
+            ? DailyMeasurements.Where(item => item.DeviceId == workspace.Id).ToList()
+            : [];
     [RelayCommand]
     private Task LoadAsync()
     {
@@ -179,9 +242,9 @@ public partial class SteampowerViewModel : ObservableObject,
         try
         {
             var period = Period();
-            var report = await SendRequestAsync(new SteampowerAuditPointStateRequest(period));
+            var report = await SendRequestAsync<SteampowerAuditPointStateRequest, PointStateAuditReport>(new SteampowerAuditPointStateRequest(period));
             SetArchiveAvailability(report.ArchiveFound);
-            pointStateAuditDialogService.Show(report);
+            await pointStateAuditDialogService.ShowAsync(report);
             var differences = report.Rows.Count(row => row.IsDifference);
             var warnings = report.Rows.Count - differences;
             Message = report.ArchiveFound
@@ -198,67 +261,68 @@ public partial class SteampowerViewModel : ObservableObject,
     private async Task RefreshCoreAsync(bool forceReload)
     {
         IsBusy = true;
+        SteampowerLoadPeriodResult? loadResult = null;
         try
         {
             Message = "Проверка доступности серверов и подключений к базам данных...";
-            if (!await UpdateDatabaseAvailabilityAsync())
+            var available = await UpdateDatabaseAvailabilityAsync();
+            if (!available)
                 return;
 
             var period = ReportPeriod.Resolve(SelectedDate, SelectedChoice, DateTime.Today);
             SelectedChoice = period.Choice;
 
-            var result = await SendRequestAsync(new SteampowerLoadPeriodRequest(period, forceReload));
-            if (result is null)
+            var precheck = await SendRequestAsync<SteampowerPeriodPrecheckRequest, SteampowerPeriodPrecheckResult>(new SteampowerPeriodPrecheckRequest(period));
+            loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, forceReload, precheck));
+            if (loadResult is null)
                 return;
 
-            ApplyCalculationResult(result);
+            ApplyCalculationResult(loadResult);
         }
         catch (Exception exception)
         {
-            Message = $"Ошибка проверки подключения или запуска формирования расчёта: {exception.Message}";
+            Message = loadResult is null
+                ? $"Ошибка проверки подключения или запуска формирования расчёта: {exception.Message}"
+                : loadResult.DeletedArchiveRows.HasValue && !loadResult.PeriodCacheCleared
+                    ? $"Архив удалён из базы ({loadResult.DeletedArchiveRows} строк), но кеш не очищен: {exception.Message}"
+                    : $"Ошибка формирования расчёта: {exception.Message}";
         }
         finally { IsBusy = false; }
     }
 
     private void ApplyCalculationResult(SteampowerLoadPeriodResult result)
     {
-        try
-        {
-            SetArchiveAvailability(result.HasArchive);
-            var dailyMeasurements = result.DailyMeasurements.Select(model => new DailyMeasurementViewModel(model)).ToList();
-            Message = "Формирование узлов рабочего пространства...";
-            var tree = WorkspaceTreeBuilder.Build(result.RawWorkspace);
-            Message = "Подготовка наборов данных для представлений...";
-            AllNodes = tree.AllNodes;
-            Calculation.RefreshGridRows();
-            PointNodes = tree.PointNodes;
-            ReportNodes = tree.ReportNodes;
-            TotalNodes = tree.TotalNodes;
-            InputNodes = tree.InputNodes;
-            PointOptions = tree.PointOptions;
-            DailyMeasurements = dailyMeasurements;
-            SelectedDailyMeasurements = SelectedNode is WorkspaceNodeViewModel selected
-                ? dailyMeasurements.Where(item => item.DeviceId == selected.Id).ToList()
-                : [];
-            Message = "Загрузка и формирование шаблонов...";
-            Templates.Load(result.Templates);
-            SelectedPeriod = result.Period;
-            Status = $"{result.Period.Label}: {result.Period.Date:yyyy-MM-dd} | строк: {tree.AllNodes.Count} | итоги: {tree.TotalNodes.Count} | ввод: {tree.InputNodes.Count}";
-            SelectedTabIndex = 0;
-            Message = result.SummaryMessage;
-            if (result.HasDifferences || result.Warnings > 0)
-                Status += $" | сверка: {result.Differences} расхождений (Accounting точек: {result.PointChanges}), {result.Warnings} предупреждений";
-        }
-        catch (Exception exception)
-        {
-            Message = result.DeletedArchiveRows.HasValue && !result.PeriodCacheCleared
-                ? $"Архив удалён из базы ({result.DeletedArchiveRows} строк), но кеш не очищен: {exception.Message}"
-                : $"Ошибка формирования расчёта: {exception.Message}";
-        }
+        var dailyMeasurements = result.DailyMeasurements.Select(model => new DailyMeasurementViewModel(model)).ToList();
+        Message = "Формирование узлов рабочего пространства...";
+        var tree = WorkspaceTreeBuilder.Build(result.RawWorkspace);
+        var status = $"{result.Period.Label}: {result.Period.Date:yyyy-MM-dd} | строк: {tree.AllNodes.Count} | итоги: {tree.TotalNodes.Count} | ввод: {tree.InputNodes.Count}";
+        if (result.HasDifferences || result.Warnings > 0)
+            status += $" | сверка: {result.Differences} расхождений (Accounting точек: {result.PointChanges}), {result.Warnings} предупреждений";
+
+        SetArchiveAvailability(result.HasArchive);
+        Message = "Подготовка наборов данных для представлений...";
+        AllNodes = tree.AllNodes;
+        PointNodes = tree.PointNodes;
+        ReportNodes = tree.ReportNodes;
+        TotalNodes = tree.TotalNodes;
+        InputNodes = tree.InputNodes;
+        PointOptions = tree.PointOptions;
+        DailyMeasurements = dailyMeasurements;
+        UpdateSelectedDailyMeasurements();
+        Message = "Загрузка и формирование шаблонов...";
+        Templates.Load(result.Templates);
+        SelectedPeriod = result.Period;
+        Status = status;
+        SelectedTabIndex = 0;
+        Message = result.SummaryMessage;
+        CalculationResultApplied?.Invoke(this, EventArgs.Empty);
     }
     private bool CanRefresh() => !IsBusy;
 
-    partial void OnSelectedDateChanged(DateTime value) => SetArchiveAvailability(false);
+    partial void OnSelectedDateChanged(DateTime value)
+    {         SetArchiveAvailability(false);
+    }
+    partial void OnSelectedTabIndexChanged(int value) => OnPropertyChanged(nameof(IsCalculationTabSelected));
     partial void OnSelectedChoiceChanged(ArchivePeriod value) => SetArchiveAvailability(false);
 
     private void SetArchiveAvailability(bool available)
@@ -286,7 +350,7 @@ public partial class SteampowerViewModel : ObservableObject,
 
     private async Task<bool> UpdateDatabaseAvailabilityAsync()
     {
-        DatabaseAvailability = await SendRequestAsync(new CheckDatabaseAvailabilityRequest());
+        DatabaseAvailability = await SendRequestAsync<CheckDatabaseAvailabilityRequest, IReadOnlyList<DatabaseAvailabilityDto>>(new CheckDatabaseAvailabilityRequest());
         var unavailableDatabases = DatabaseAvailability
             .Where(database => !database.IsConnectionAvailable)
             .Select(database => $"{database.Name} ({database.Endpoint}): {database.ConnectionStatusText}")
@@ -301,20 +365,11 @@ public partial class SteampowerViewModel : ObservableObject,
         return false;
     }
 
-    [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAsync()
-    {
-        if (SelectedNode is not null)
-            await RunBusy(() => SendRequestAsync(new SteampowerSaveNodeRequest(SelectedNode.Model, Period())), $"Сохранено: {SelectedNode.Name}");
-    }
-
-    private bool CanSave() => !IsBusy;
-
     [RelayCommand(CanExecute = nameof(CanSaveInput))]
     private async Task SaveInputAsync()
     {
         if (SelectedNode is not WorkspaceNodeViewModel node || node.Accounting is null) return;
-        await RunBusy(() => SendRequestAsync(new SteampowerSaveInputRequest(node.Id, ResolveInputDate(), node.Accounting.Value, node.Data)), $"Показание сохранено: {node.Name}");
+        await RunBusy(() => SendRequestAsync<SteampowerSaveInputRequest, bool>(new SteampowerSaveInputRequest(node.Id, ResolveInputDate(), node.Accounting.Value, node.Data)), $"Показание сохранено: {node.Name}");
     }
 
     private bool CanSaveInput() => SelectedNode is WorkspaceNodeViewModel { Type: ObjectType.Point } && !IsBusy;

@@ -1,0 +1,132 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="using:Steampower.Avalonia.Converters">
+    <Styles.Resources>
+        <converters:TreeLevelIndentConverter x:Key="TreeLevelIndentConverter" />
+        <converters:NumberFormatConverter x:Key="NumberFormatConverter" />
+        <converters:ReportRowFontWeightConverter x:Key="ReportRowFontWeightConverter" />
+        <converters:PointRowForegroundConverter x:Key="PointRowForegroundConverter" />
+        <converters:PointsViewRowFontWeightConverter x:Key="PointsViewRowFontWeightConverter" />
+        <converters:PointsViewFieldFontWeightConverter x:Key="PointsViewFieldFontWeightConverter" />
+        <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
+        <converters:DailyChartSeriesConverter x:Key="DailyChartSeriesConverter" />
+        <converters:DailyChartAxesConverter x:Key="DailyChartAxesConverter" />
+        <converters:DailyChartYAxesConverter x:Key="DailyChartYAxesConverter" />
+    </Styles.Resources>
+
+    <Style Selector="Window">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="#5E5E5E" />
+        <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="TabItem">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="DataGridColumnHeader">
+        <Setter Property="Background" Value="#F3F7FA" />
+        <Setter Property="Foreground" Value="#4F4F4F" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="3,3,0,3" />
+    </Style>
+    <Style Selector="DataGridColumnHeader TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="DataGridColumnHeader.center">
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="DataGrid">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="RowHeight" Value="26" />
+        <Setter Property="ColumnHeaderHeight" Value="36" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+    </Style>
+    <Style Selector="DataGridRow">
+        <Setter Property="FontWeight" Value="{Binding Converter={StaticResource ReportRowFontWeightConverter}}" />
+        <Setter Property="Foreground" Value="{Binding Converter={StaticResource PointRowForegroundConverter}}" />
+    </Style>
+    <Style Selector="DataGrid.points-view-grid DataGridRow">
+        <Setter Property="FontWeight" Value="{Binding Converter={StaticResource PointsViewRowFontWeightConverter}}" />
+    </Style>
+    <Style Selector="DataGridRow:nth-child(even) DataGridCell">
+        <Setter Property="Background" Value="#F3F7FA" />
+    </Style>
+    <Style Selector="DataGridCell.numeric TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="Margin" Value="6,0" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="DataGridCell.calculation TextBlock">
+        <Setter Property="Foreground" Value="Black" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="DataGridCell.point-field TextBlock">
+        <Setter Property="FontWeight" Value="{Binding Converter={StaticResource PointsViewFieldFontWeightConverter}}" />
+    </Style>
+    <Style Selector="DataGridCell.numeric TextBox">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="DataGridCell.center TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="Margin" Value="6,0" />
+    </Style>
+    <Style Selector="DataGridCell.point-name TextBlock">
+        <Setter Property="FontSize" Value="16" />
+    </Style>
+    <Style Selector="Border.card">
+        <Setter Property="Margin" Value="0,12,0,0" />
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="#DDD8CD" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Button.tree-toggle">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.tree-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tree-toggle.leaf">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Path.tree-arrow.expanded">
+        <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+    <Style Selector="Ellipse">
+        <Setter Property="Fill" Value="#F04438" />
+    </Style>
+    <Style Selector="Ellipse.available">
+        <Setter Property="Fill" Value="#12B76A" />
+    </Style>
+    <Style Selector="Button">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="#DEDEDE" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#4A4A4A" />
+        <Setter Property="Padding" Value="10,5" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="#0574AF" />
+        <Setter Property="TextElement.Foreground" Value="#0574AF" />
+    </Style>
+    <Style Selector="CalendarDatePicker">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="#5E5E5E" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+</Styles>

@@ -25,9 +25,14 @@ public record CalculationAuditRow(
 
     public bool IsPoint => DocumentType is "Points" or "None";
 
+    public bool IsPointPeriodMeasurement => IsPoint && IsPointPeriodMeasurementField(Field);
+
+    public static bool IsPointPeriodMeasurementField(string field) =>
+        field is "PowerProfile" or "PowerStart" or "PowerEnd" or "EnergyStart" or "EnergyEnd";
+
     public bool IsPointAccounting => IsPoint && Field == "Accounting";
 
-    public bool IsWarning => HasChanged && IsPoint && !IsPointAccounting;
+    public bool IsWarning => HasChanged && IsPoint && !IsPointAccounting && !IsPointPeriodMeasurement;
 
     public bool IsDifference => HasChanged && !IsWarning;
 

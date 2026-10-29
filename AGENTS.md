@@ -181,6 +181,15 @@ Prefer single-file or single-test runs during iteration. Full suites are for the
 ### Forbidden
 - `TODO`: things that look reasonable but will break this project.
 
+### Avalonia development rules
+- Before Avalonia changes, consult the official [Avalonia Build MCP](https://docs.avaloniaui.net/tools/ai-tools/build-mcp) for current framework guidance and version-specific APIs.
+- Avalonia is not WPF: use `.axaml`, Avalonia properties and selectors; do not assume WPF dependency properties, `Style.Triggers`, or control behavior carry over.
+- Prefer compiled bindings and declare an accurate `x:DataType` on view roots; keep bindings aligned with the actual ViewModel types.
+- Keep business logic in platform-independent ViewModels/services. Code-behind should be limited to view-specific interaction that cannot be expressed through bindings or commands.
+- Use Avalonia's UI-thread APIs (`Dispatcher.UIThread.InvokeAsync` / `Post`) for dispatcher work; avoid WPF dispatcher APIs in Avalonia code.
+- Use `avares://` for Avalonia assets and check package/project requirements before using controls that are not part of the core framework.
+- In this dual-client repository, keep platform-specific views and UI services in their client projects; put reusable behavior in `EnergyGate.Clients.Common` only when it has no WPF/Avalonia dependency.
+
 ---
 
 ## 11. Project Learnings
