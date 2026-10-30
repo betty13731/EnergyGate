@@ -6,6 +6,7 @@ using System.Text.Json;
 
 namespace EnergyGate.DeviceFactory.Implementation.Helper;
 
+/// <summary>Настраивает параметры последовательного интерфейса устройства Wiren Board.</summary>
 public class WbHelper : BaseConnectHelper
 {
     private const string AuthPath = "auth";

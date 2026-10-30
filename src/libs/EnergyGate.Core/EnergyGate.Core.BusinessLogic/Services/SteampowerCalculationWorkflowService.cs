@@ -5,6 +5,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+/// <summary>Выполняет сценарий расчёта периода и сообщает о ходе его этапов.</summary>
 public class SteampowerCalculationWorkflowService(
     ISteampowerBusinessService businessService) : ISteampowerCalculationWorkflowService
 {

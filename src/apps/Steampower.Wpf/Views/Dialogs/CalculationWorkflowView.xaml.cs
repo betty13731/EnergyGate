@@ -9,20 +9,20 @@ public partial class CalculationWorkflowView : UserControl
     public CalculationWorkflowView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is CalculationWorkflowViewModel viewModel)
-            {
-                viewModel.LogEntries.CollectionChanged += (_, _) =>
-                {
-                    Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-                    {
-                        if (LogList.Items.Count > 0)
-                            LogList.ScrollIntoView(LogList.Items[^1]);
-                    });
-                };
-            }
-        };
+        //DataContextChanged += (_, _) =>
+        //{
+        //    if (DataContext is CalculationWorkflowViewModel viewModel)
+        //    {
+        //        viewModel.LogEntries.CollectionChanged += (_, _) =>
+        //        {
+        //            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        //            {
+        //                if (LogList.Items.Count > 0)
+        //                    LogList.ScrollIntoView(LogList.Items[^1]);
+        //            });
+        //        };
+        //    }
+        //};
     }
 }
 

@@ -34,6 +34,7 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
              v => v.Equals('n') ? false : true);
     }
 }
+/// <summary>Настраивает связи и преобразования полей точки учёта.</summary>
 public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
 {
     public void Configure(EntityTypeBuilder<AccPoint> modelBuilder)
@@ -85,6 +86,7 @@ public class AccPointConfiguration : IEntityTypeConfiguration<AccPoint>
         modelBuilder.HasQueryFilter(b => b.Active.Equals(true));
     }
 }
+/// <summary>Настраивает сущность типа прибора.</summary>
 public class DevTypeConfiguration : IEntityTypeConfiguration<DevType>
 {
     public void Configure(EntityTypeBuilder<DevType> modelBuilder) { }

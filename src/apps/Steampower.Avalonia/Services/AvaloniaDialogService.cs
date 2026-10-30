@@ -12,6 +12,7 @@ using Steampower.Avalonia.Views.Dialogs;
 
 namespace Steampower.Avalonia.Services;
 
+/// <summary>Реализует диалоги, выбор файлов, предпросмотр и печать для Avalonia.</summary>
 public class AvaloniaDialogService(IClipboardService clipboardService) : IReportExportDialogService
 {
     private static Window Owner => App.MainWindow ?? throw new InvalidOperationException("Главное окно ещё не создано.");
@@ -58,6 +59,7 @@ public class AvaloniaDialogService(IClipboardService clipboardService) : IReport
         return new ReportDestination(path, provider);
     }
 
+    /// <summary>Показывает табличный или PDF-предпросмотр созданного отчета.</summary>
     public async Task ShowExportPreviewAsync(ReportLayout layout, ReportDocument document, ReportProvider provider, string outputPath)
     {
         var viewModel = new ReportPreviewViewModel(layout, document, provider, outputPath);

@@ -4,6 +4,7 @@ using System.Collections;
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Implementation.Command;
+/// <summary>Задаёт команды и разбор ответов прибора СЭТ-ПСЧ.</summary>
 public class SetPschCommands:ModelCommands
 {
     public SetPschCommands() : 

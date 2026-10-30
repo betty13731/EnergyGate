@@ -3,6 +3,7 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+/// <summary>Общая реализация сериализации и доступа к кэшу расчётов.</summary>
 public abstract class SteampowerCalculationCacheBase : ISteampowerCalculationCache
 {
     public Task<T?> TryGetAsync<T>(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>

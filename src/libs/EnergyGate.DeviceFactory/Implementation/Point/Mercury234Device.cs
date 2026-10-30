@@ -9,6 +9,7 @@ using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
+/// <summary>Получает показания и архивные данные точки учёта Mercury 234.</summary>
 public class Mercury234 : AccPointDevice
 {
     private (byte[], DateTime)? lastPointer;

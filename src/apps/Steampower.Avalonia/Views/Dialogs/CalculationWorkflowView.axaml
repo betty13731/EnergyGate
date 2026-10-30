@@ -3,32 +3,33 @@
               x:Class="Steampower.Avalonia.Views.Dialogs.CalculationWorkflowView">
     <UserControl.Styles>
         <Style Selector="ListBox.compact-items ListBoxItem">
-            <Setter Property="Padding" Value="2,4" />
+            <Setter Property="Padding" Value="2,2" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" RowSpacing="10">
+    <Grid RowDefinitions="Auto,Auto,200,50,Auto,Auto,Auto" RowSpacing="0">
         <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" />
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
                 IsVisible="{Binding IsSettingsVisible}">
             <StackPanel Spacing="6">
                 <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
-                <ComboBox ItemsSource="{Binding StructureOptions}"
+                <ComboBox ItemsSource="{Binding StructureOptions}" HorizontalAlignment="Left"
                           DisplayMemberBinding="{Binding Label}"
                           SelectedValueBinding="{Binding Choice}"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
+              <CheckBox Grid.Row="2" Content="Сначала удалить архив из базы и кеша"
+                 IsChecked="{Binding DeleteArchiveAndCache, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
+                 IsVisible="{Binding IsDeleteOptionVisible}" />
             </StackPanel>
         </Border>
-        <CheckBox Grid.Row="2" Content="Перед формированием удалить архив из базы и кеш выбранного периода"
-                  IsChecked="{Binding DeleteArchiveAndCache, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
-                  IsVisible="{Binding IsDeleteOptionVisible}" />
-        <ListBox Grid.Row="3" Classes="compact-items" ItemsSource="{Binding Stages}" IsHitTestVisible="False"
+       
+        <ListBox Grid.Row="2" Classes="compact-items" ItemsSource="{Binding Stages}" IsHitTestVisible="False"
                  BorderBrush="#DDDDDD" BorderThickness="1" Padding="6"
                  ScrollViewer.VerticalScrollBarVisibility="Disabled" />
-        <ListBox Grid.Row="4" Classes="compact-items" ItemsSource="{Binding LogEntries}" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6"
-                 MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-        <Grid Grid.Row="5">
+        <!--<ListBox Grid.Row="3" Classes="compact-items" ItemsSource="{Binding LogEntries}" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6"
+                 MaxHeight="160" ScrollViewer.VerticalScrollBarVisibility="Auto" />-->
+        <Grid Grid.Row="4">
             <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
                     IsVisible="{Binding IsBooleanConfirmation}">
                 <Grid ColumnDefinitions="*,Auto">
@@ -37,21 +38,21 @@
                         <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Content="Да" MinWidth="70" Command="{Binding ConfirmYesCommand}" />
-                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" />
+                        <Button Content="Да" MinWidth="70" Command="{Binding ConfirmYesCommand}" HorizontalContentAlignment="Center"/>
+                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" HorizontalContentAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </Border>
             <TextBlock Text="{Binding FooterMessage}" TextWrapping="Wrap" VerticalAlignment="Center"
                        IsVisible="{Binding IsFinished}" />
         </Grid>
-        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Начать" IsDefault="True" MinWidth="100" Command="{Binding StartCommand}"
-                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}" />
+                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}" HorizontalContentAlignment="Center"/>
             <Button Content="Отмена" IsCancel="True" MinWidth="100" Command="{Binding CancelWorkflowCommand}"
-                    IsVisible="{Binding CanCancel}" />
+                    IsVisible="{Binding CanCancel}" HorizontalContentAlignment="Center"/>
             <Button Content="Закрыть" IsDefault="True" MinWidth="100" Command="{Binding CloseDialogCommand}"
-                    IsVisible="{Binding IsFinished}" />
+                    IsVisible="{Binding IsFinished}" HorizontalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </UserControl>

@@ -1,4 +1,6 @@
-<UserControl x:Class="Steampower.Wpf.Views.CalculationView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<UserControl x:Class="Steampower.Wpf.Views.CalculationView" 
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" 
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <DataTemplate x:Key="CalculationContentCellTemplate">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding TreeLevel, Converter={StaticResource TreeLevelIndentConverter}}">

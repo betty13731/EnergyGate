@@ -2,6 +2,7 @@
 
 namespace EnergyGate.Apps.Avalonia.Client.Models;
 
+/// <summary>Метаданные страницы, отображаемой в каталоге навигации.</summary>
 public class PageModel
 {
     public string Name { get; set; }

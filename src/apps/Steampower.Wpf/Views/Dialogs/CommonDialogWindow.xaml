@@ -21,11 +21,6 @@
         <DataTemplate DataType="{x:Type vm:CalculationWorkflowViewModel}">
             <views:CalculationWorkflowView />
         </DataTemplate>
-        <!-- Email sending is temporarily disabled.
-        <DataTemplate DataType="{x:Type vm:EmailRecipientDialogViewModel}">
-            <views:EmailRecipientView />
-        </DataTemplate>
-        -->
         <DataTemplate DataType="{x:Type vm:MessageDialogViewModel}">
             <views:MessageDialogView />
         </DataTemplate>
@@ -39,30 +34,44 @@
 
     <Grid Margin="18">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <TextBlock Grid.Row="0" Text="{Binding Title}" FontSize="18" FontWeight="Bold"
+                   Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+
         <!-- Динамически подменяемый контент диалога -->
-        <ContentControl Grid.Row="0" Content="{Binding}" Focusable="False" />
+        <ContentControl Grid.Row="1" Content="{Binding}" Focusable="False" />
 
         <!-- Стандартная панель действий диалогового окна -->
-        <StackPanel Grid.Row="1"
+        <StackPanel Grid.Row="2"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,14,0,0"
                     Visibility="{Binding HasStandardButtons, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Button Content="{Binding OkButtonText}"
-                    Command="{Binding AcceptCommand}"
+            <Button Command="{Binding AcceptCommand}"
                     IsDefault="True"
                     MinWidth="90"
                     Margin="0,0,8,0"
-                    Visibility="{Binding ShowOkButton, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <Button Content="{Binding CancelButtonText}"
-                    Command="{Binding CancelCommand}"
+                    Visibility="{Binding ShowOkButton, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{DynamicResource AcceptIcon}" Stroke="{StaticResource AccentBrush}"
+                          StrokeThickness="2" Width="16" Height="16" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding OkButtonText}" />
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding CancelCommand}"
                     IsDefault="{Binding ShowOkButton, Converter={StaticResource InverseBooleanConverter}}"
                     MinWidth="90"
-                    Visibility="{Binding ShowCancelButton, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    Visibility="{Binding ShowCancelButton, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{DynamicResource CancelIcon}" Stroke="{StaticResource InkBrush}"
+                          StrokeThickness="2" Width="16" Height="16" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding CancelButtonText}" />
+                </StackPanel>
+            </Button>
         </StackPanel>
     </Grid>
 </Window>

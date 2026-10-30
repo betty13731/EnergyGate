@@ -25,6 +25,7 @@ public static class TreeReportPrintService
         await ShowDocumentPreviewAsync(title, columns, rows.Select(values => new PreviewRow(values)), false, dialogs, showWarning);
     }
 
+    /// <summary>Строит постраничный документ из модели отчета и открывает его предпросмотр.</summary>
     public static async Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning)
     {
         try

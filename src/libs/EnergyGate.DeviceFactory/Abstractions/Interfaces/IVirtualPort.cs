@@ -1,6 +1,7 @@
 ﻿using EnergyGate.Common.Enums;
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
+/// <summary>Описывает виртуальный порт, соединение и подключённые приборы.</summary>
 public interface IVirtualPort : IBaseDevice
 {
     PortsFamily Family { get; }

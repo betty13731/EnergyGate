@@ -6,6 +6,7 @@ using EnergyGate.Exceptions;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
+/// <summary>Общая логика чтения данных через последовательное или сетевое соединение.</summary>
 public abstract class VirtualPortConnect : IVirtualPortConnect
 {
     public ObjectStatus UnitStatus { get; protected set; } = new();
@@ -75,6 +76,7 @@ public abstract class VirtualPortConnect : IVirtualPortConnect
     protected virtual string[] GetPorts() => Array.Empty<string>();
     protected abstract Task PerformReadWrite(byte[]? writeBuffer, int bytesToRead, CancellationToken? token);
 }
+/// <summary>Вычисляет и проверяет контрольную сумму CRC-16 кадров.</summary>
 public class Crc16 : ICrc
 {
     private static readonly ushort[] CrcTable =

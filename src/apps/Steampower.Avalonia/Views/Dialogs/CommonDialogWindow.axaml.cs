@@ -13,27 +13,19 @@ public partial class CommonDialogWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
-        var hasWidth = !double.IsNaN(viewModel.WindowWidth);
-        var hasHeight = !double.IsNaN(viewModel.WindowHeight);
-        Width = hasWidth ? viewModel.WindowWidth : 480;
-        Height = hasHeight ? viewModel.WindowHeight : 300;
-        if (viewModel.MinWindowWidth > 0) MinWidth = viewModel.MinWindowWidth;
-        if (viewModel.MinWindowHeight > 0) MinHeight = viewModel.MinWindowHeight;
         if (viewModel.CanResize)
         {
             CanResize = true;
+            if (!double.IsNaN(viewModel.WindowWidth)) Width = viewModel.WindowWidth;
+            if (!double.IsNaN(viewModel.WindowHeight)) Height = viewModel.WindowHeight;
+            if (viewModel.MinWindowWidth > 0) MinWidth = viewModel.MinWindowWidth;
+            if (viewModel.MinWindowHeight > 0) MinHeight = viewModel.MinWindowHeight;
         }
         else
         {
             CanResize = false;
-            SizeToContent = (hasWidth, hasHeight) switch
-            {
-                (false, false) => SizeToContent.WidthAndHeight,
-                (true, false) => SizeToContent.Height,
-                (false, true) => SizeToContent.Width,
-                _ => SizeToContent.Manual
-            };
         }
+        SizeToContent = viewModel.CanResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
 
         viewModel.CloseRequested += OnCloseRequested;
         Closed += (_, _) => viewModel.CloseRequested -= OnCloseRequested;

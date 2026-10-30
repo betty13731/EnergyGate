@@ -5,6 +5,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Implementation.Helper;
 
+/// <summary>Настраивает параметры последовательного интерфейса преобразователя USR.</summary>
 public class UsrHelper : BaseConnectHelper
 {
     private const string ConfigPath = "config.cgi";

@@ -6,6 +6,7 @@ using EnergyGate.Apps.Avalonia.Client.Models;
 using EnergyGate.Clients.Common.ViewModels;
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
 
+/// <summary>Предоставляет каталог демонстрационных страниц Avalonia-клиента.</summary>
 public class HomePageViewModel : ViewModelBase
 {
     public ObservableCollection<PageModel> Pages { get; set; }

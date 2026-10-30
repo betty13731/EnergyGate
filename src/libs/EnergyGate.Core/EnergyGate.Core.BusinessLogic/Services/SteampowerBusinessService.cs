@@ -11,6 +11,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Options;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using MeasurementNode = EnergyGate.Core.BusinessLogic.Contracts.MeasurementNodeDto;
 using DailyMeasurement = EnergyGate.Core.BusinessLogic.Contracts.DailyMeasurementDto;
 
@@ -149,6 +150,10 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         catch (OperationCanceledException)
         {
             return new ObjectStatus { ObjStatus = Status.Failed, Message = "Истекло время ожидания подключения (5 секунд)" };
+        }
+        catch (MySqlException exception)
+        {
+            return new ObjectStatus { ObjStatus = Status.Failed, Message = $"Не удалось подключиться к MySQL: {exception.Message}" };
         }
         catch (Exception exception)
         {

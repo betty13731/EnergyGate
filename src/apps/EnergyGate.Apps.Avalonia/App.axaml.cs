@@ -19,6 +19,7 @@ using Ursa.Controls;
 using static CommunityToolkit.Mvvm.DependencyInjection.Ioc;
 namespace EnergyGate.Apps.Avalonia.Client;
 
+/// <summary>Настраивает сервисы и жизненный цикл Avalonia-клиента опроса устройств.</summary>
 public partial class App : Application
 {
     private readonly CancellationToken tokenSource = new();

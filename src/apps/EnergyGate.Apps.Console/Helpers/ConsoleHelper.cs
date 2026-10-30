@@ -2,6 +2,7 @@
 
 namespace EnergyGate.Apps.Console.Client.Helpers;
 
+/// <summary>Выводит консольные сообщения с поддержкой цветовых вставок.</summary>
 public static class ConsoleHelper
 {
     static object _locker = new object();

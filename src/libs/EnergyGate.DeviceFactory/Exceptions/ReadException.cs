@@ -1,5 +1,6 @@
 ﻿namespace EnergyGate.Exceptions;
 
+/// <summary>Представляет ошибку при чтении данных с устройства.</summary>
 public class ReadException : Exception
 {
     public string ReadError { get; set; } = "Ошибка обмена";

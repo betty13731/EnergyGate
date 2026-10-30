@@ -1,6 +1,7 @@
 using EnergyGate.Common.Options;
 namespace EnergyGate.DeviceFactory.Implementation.Connect;
 
+/// <summary>Подключается к последовательному порту Linux и перечисляет устройства в /dev.</summary>
 public class LinuxSerial : SerialConnect
 {
     public LinuxSerial(ConnectOptions? options) : base(options)

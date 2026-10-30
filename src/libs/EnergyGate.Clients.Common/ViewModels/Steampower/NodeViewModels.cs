@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
+/// <summary>Базовое представление узла дерева шаблона или рабочего расчета.</summary>
 public abstract partial class NodeViewModel : ViewModelBase
 {
     protected NodeViewModel(NodeModel model)
@@ -91,6 +92,7 @@ public abstract partial class NodeViewModel : ViewModelBase
         return true;
     }
 
+    /// <summary>Добавляет дочерний узел в модель дерева и обновляет состояние представления.</summary>
     public void AddChild(NodeViewModel child)
     {
         if (Children.Contains(child)) return;
@@ -99,6 +101,7 @@ public abstract partial class NodeViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasChildren));
     }
 
+    /// <summary>Удаляет дочерний узел из модели дерева и обновляет состояние представления.</summary>
     public void RemoveChild(NodeViewModel child)
     {
         Model.Children.Remove(child.Model);
@@ -114,6 +117,7 @@ public abstract partial class NodeViewModel : ViewModelBase
     };
 }
 
+/// <summary>Представляет узел редактируемого шаблона и связанную с ним точку учета.</summary>
 public class TemplateNodeViewModel(TemplateNodeModel model) : NodeViewModel(model)
 {
     private TemplateNodeModel Template => (TemplateNodeModel)Model;
@@ -144,6 +148,7 @@ public class TemplateNodeViewModel(TemplateNodeModel model) : NodeViewModel(mode
     protected override NodeViewModel Create(NodeModel child) => new TemplateNodeViewModel((TemplateNodeModel)child);
 }
 
+/// <summary>Представляет расчетный узел с показаниями и производными значениями.</summary>
 public class WorkspaceNodeViewModel(WorkspaceNodeModel model) : NodeViewModel(model)
 {
     private WorkspaceNodeModel Workspace => (WorkspaceNodeModel)Model;
@@ -201,4 +206,5 @@ public class WorkspaceNodeViewModel(WorkspaceNodeModel model) : NodeViewModel(mo
 
 }
 
+/// <summary>Сообщает о выбранном пользователем узле Steampower.</summary>
 public record SteampowerNodeSelectedMessage(NodeViewModel? Node);

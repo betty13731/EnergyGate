@@ -2,6 +2,7 @@
 using EnergyGate.Common.Enums;
 namespace EnergyGate.Common.Options;
 
+/// <summary>Параметры подключения и повторов обмена с устройством.</summary>
 public class ConnectOptions
 {
     public SerialOptions Serial { get; set; } = new SerialOptions();
@@ -15,6 +16,7 @@ public class ConnectOptions
     public ConnectFamily Family { get; set; } = ConnectFamily.Serial;
 }
 
+/// <summary>Параметры последовательного соединения.</summary>
 public class SerialOptions
 {
     public string PortName { get; set; } = "COM1";
@@ -24,6 +26,7 @@ public class SerialOptions
     public int DataBits { get; set; } = 8;
 }
 
+/// <summary>Параметры TCP-соединения с портом устройства.</summary>
 public class TcpOptions
 {
     public string Host { get; set; } = "127.0.0.1";

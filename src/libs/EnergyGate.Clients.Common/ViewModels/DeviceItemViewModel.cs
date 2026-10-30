@@ -5,6 +5,8 @@ using EnergyGate.Common.Enums;
 using System.Collections.ObjectModel;
 
 namespace EnergyGate.Clients.Common.ViewModels;
+
+/// <summary>Представляет устройство опроса и его состояние в клиентском дереве.</summary>
 public partial class DeviceItemViewModel(DeviceItem item) : ObservableObject
 {
     public ObservableCollection<DeviceItemViewModel> Children { get; } = [];

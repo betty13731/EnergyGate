@@ -18,6 +18,7 @@ using Steampower.Avalonia.Services;
 
 namespace Steampower.Avalonia;
 
+/// <summary>Создает контейнер сервисов Avalonia-клиента и запускает главное окно.</summary>
 public partial class App : Application
 {
     private ServiceProvider? services;
@@ -25,6 +26,7 @@ public partial class App : Application
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>Настраивает DI, очищает кэш и завершает запуск desktop UI.</summary>
     public override async void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

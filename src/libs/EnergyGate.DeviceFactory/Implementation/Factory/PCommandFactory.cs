@@ -3,6 +3,7 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Factory;
 
+/// <summary>Находит набор команд, соответствующий семейству прибора.</summary>
 public class PCommandFactory
 {
     private readonly IEnumerable<IPCommands> _pCommandModels;

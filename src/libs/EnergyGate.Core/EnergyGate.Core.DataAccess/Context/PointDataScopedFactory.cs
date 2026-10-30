@@ -4,6 +4,7 @@ using EnergyGate.Common.Interfaces;
 
 namespace EnergyGate.Core.DataAccess.Context;
 
+/// <summary>Создаёт контекст показаний с параметрами текущей точки учёта.</summary>
 public class PointDataScopedFactory : IDbContextFactory<PointDataContext>
 {
     private const int DefaultAccPointId = -1;

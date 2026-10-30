@@ -1,12 +1,17 @@
+using Avalonia;
 using AvaloniaPdfiumViewer;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
 using DotPdfium.Abstractions;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using Steampower.Avalonia.Converters;
 using Steampower.Avalonia.Services;
 
 namespace Steampower.Avalonia.ViewModels.Dialogs;
 
+/// <summary>Формирует модель табличного предпросмотра и команды печати PDF.</summary>
 public partial class ReportPreviewViewModel : DialogViewModelBase
 {
     private IPdfDocument? pdfDocument;
@@ -101,23 +106,63 @@ public partial class ReportPreviewViewModel : DialogViewModelBase
         MinWindowHeight = 420;
     }
 
+    /// <summary>Создает страницы табличного предпросмотра с форматированием и иконками дерева.</summary>
     private static IReadOnlyList<ReportPreviewPage> CreatePages(ReportLayout layout, ReportDocument document)
     {
         var pages = new List<ReportPreviewPage>();
         for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
         {
             var sheet = layout.Sheets[sheetIndex];
-            var items = CreateItems(document.Sheets[sheetIndex], sheet);
-            pages.Add(new ReportPreviewPage(sheet.Name, sheet.Columns, items));
+            var headers = sheet.Columns.Select(column => new ReportPreviewCell(
+                column.Header,
+                Math.Max(55, column.Width),
+                GetTextAlignment(ReportColumnAlignment.GetAlignment(column)),
+                null,
+                new Thickness(0))).ToArray();
+            var items = CreateItems(document.Sheets[sheetIndex], sheet, headers);
+            pages.Add(new ReportPreviewPage(sheet.Name, headers, items));
         }
         return pages;
     }
 
-    private static IReadOnlyList<ReportPreviewItem> CreateItems(ReportSheetData data, ReportSheetDefinition sheet) =>
-        data.Rows.Select(row => new ReportPreviewItem(row.Select((value, index) =>
-            ReportCellFormatter.Format(value, sheet.Columns[index].Format)).ToArray())).ToArray();
+    private static IReadOnlyList<ReportPreviewItem> CreateItems(
+        ReportSheetData data,
+        ReportSheetDefinition sheet,
+        IReadOnlyList<ReportPreviewCell> headers) =>
+        data.Rows.Select((row, rowIndex) =>
+        {
+            var preview = data.PreviewRows?[rowIndex];
+            var values = preview?.Values ?? row.Select((value, index) =>
+                ReportCellFormatter.Format(value, sheet.Columns[index].Format)).ToArray();
+            var cells = values.Select((value, columnIndex) =>
+            {
+                var hasIcon = preview?.IconColumnIndex == columnIndex;
+                return new ReportPreviewCell(
+                    value,
+                    headers[columnIndex].Width,
+                    headers[columnIndex].TextAlignment,
+                    hasIcon ? TemplateNodeIconConverter.GetNodeIcon(preview!.IconSign, preview.IsExpanded) : null,
+                    new Thickness(hasIcon ? Math.Max(0, preview!.TreeLevel) * 14 : 0, 0, 0, 0));
+            }).ToArray();
+            return new ReportPreviewItem(cells);
+        }).ToArray();
+
+    private static TextAlignment GetTextAlignment(ReportCellAlignment alignment) => alignment switch
+    {
+        ReportCellAlignment.Center => TextAlignment.Center,
+        ReportCellAlignment.Right => TextAlignment.Right,
+        _ => TextAlignment.Left
+    };
 }
 
-public record ReportPreviewPage(string Header, IReadOnlyList<ReportColumnDefinition> Columns, IReadOnlyList<ReportPreviewItem> Rows);
+/// <summary>Страница табличного предпросмотра с заголовком, колонками и строками.</summary>
+public record ReportPreviewPage(string Header, IReadOnlyList<ReportPreviewCell> Headers, IReadOnlyList<ReportPreviewItem> Rows);
 
-public record ReportPreviewItem(IReadOnlyList<string> Values);
+/// <summary>Строка, составленная из ячеек предпросмотра.</summary>
+public record ReportPreviewItem(IReadOnlyList<ReportPreviewCell> Cells);
+
+/// <summary>Текстовая ячейка предпросмотра с выравниванием, иконкой и отступом.</summary>
+public record ReportPreviewCell(string Text, double Width, TextAlignment TextAlignment, Bitmap? Icon, Thickness Indent)
+{
+    public bool HasIcon => Icon is not null;
+}

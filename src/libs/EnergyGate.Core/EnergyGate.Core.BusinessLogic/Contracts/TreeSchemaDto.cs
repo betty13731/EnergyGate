@@ -2,6 +2,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
+/// <summary>Передаёт узел текущей структуры шаблона.</summary>
 public class TreeSchemaDto
 {
     public int Id { get; set; }

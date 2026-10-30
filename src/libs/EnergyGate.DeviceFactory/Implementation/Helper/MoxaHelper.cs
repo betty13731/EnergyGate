@@ -8,6 +8,7 @@ using System.Text;
 
 namespace EnergyGate.DeviceFactory.Implementation.Helper;
 
+/// <summary>Настраивает последовательный интерфейс преобразователя Moxa через его веб-интерфейс.</summary>
 public class MoxaHelper : BaseConnectHelper
 {
     private const string AuthPath = "favicon.ico";

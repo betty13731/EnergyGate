@@ -2,6 +2,7 @@ namespace EnergyGate.Core.BusinessLogic.Contracts;
 
 using EnergyGate.Common.Enums;
 
+/// <summary>Передаёт снимок узла расчётного дерева за архивный период.</summary>
 public class ArchTreeSchemaDto
 {
     public int Id { get; set; }

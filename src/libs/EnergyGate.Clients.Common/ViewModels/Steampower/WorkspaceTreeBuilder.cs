@@ -3,8 +3,10 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
+/// <summary>Строит связанные узлы представления из плоского списка рабочего пространства.</summary>
 internal class WorkspaceTreeBuilder
 {
+    /// <summary>Создает дерево и отдельные коллекции узлов для вкладок Steampower.</summary>
     public static WorkspaceTreeBuildResult Build(IReadOnlyList<WorkspaceNodeModel> workspace)
     {
         var allNodes = workspace.Select(model => new WorkspaceNodeViewModel(model)).ToList();
@@ -54,6 +56,7 @@ internal class WorkspaceTreeBuilder
     }
 }
 
+/// <summary>Содержит дерево и подготовленные для вкладок выборки узлов.</summary>
 internal record WorkspaceTreeBuildResult(
     IReadOnlyList<WorkspaceNodeViewModel> AllNodes,
     IReadOnlyList<WorkspaceNodeViewModel> PointNodes,

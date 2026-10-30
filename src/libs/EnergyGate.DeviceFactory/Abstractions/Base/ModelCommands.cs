@@ -4,6 +4,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
+/// <summary>Базовый набор команд и механизм их выполнения для семейства приборов.</summary>
 public abstract class ModelCommands : IPCommands
 {
     protected ICrc Crc { get; } = new Crc16();

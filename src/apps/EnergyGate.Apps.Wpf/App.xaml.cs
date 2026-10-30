@@ -18,6 +18,7 @@ using Microsoft.Extensions.Logging;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 namespace EnergyGate.Apps.Wpf.Client;
 
+/// <summary>Настраивает сервисы, главное окно и жизненный цикл WPF-клиента опроса.</summary>
 public partial class App : Application
 {
     private TaskbarIcon? notifyIcon;

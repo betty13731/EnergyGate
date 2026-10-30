@@ -2,9 +2,7 @@
 using MaterialDesignExtensions.Controls;
 namespace EnergyGate.Apps.Wpf.Client;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
+/// <summary>Главное окно WPF-клиента опроса устройств.</summary>
 public partial class MainWindow: MaterialWindow
 { 
     public MainWindow()

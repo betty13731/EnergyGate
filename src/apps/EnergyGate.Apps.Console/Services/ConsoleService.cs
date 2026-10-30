@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Drawing;
 namespace EnergyGate.Apps.Console.Client.Services;
 
+/// <summary>Запускает опрос устройств и предоставляет управление через консоль и значок области уведомлений.</summary>
 public class ConsoleService : IConsoleService
 {
     private readonly IServiceScopeFactory _factory;
@@ -36,6 +37,7 @@ public class ConsoleService : IConsoleService
         }
 
     }
+    /// <summary>Поднимает меню управления, получает устройства и обрабатывает команды запуска.</summary>
     public async void Run()
     {
         using var iconStream = H.Resources.Red_ico.AsStream();

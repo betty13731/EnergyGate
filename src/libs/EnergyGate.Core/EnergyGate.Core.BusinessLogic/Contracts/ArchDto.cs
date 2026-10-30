@@ -2,6 +2,7 @@ namespace EnergyGate.Core.BusinessLogic.Contracts;
 
 using EnergyGate.Common.Enums;
 
+/// <summary>Передаёт заголовок архивного периода и его узлы.</summary>
 public class ArchDto
 {
     public ArchivePeriod Choice { get; set; } = ArchivePeriod.Monthly;

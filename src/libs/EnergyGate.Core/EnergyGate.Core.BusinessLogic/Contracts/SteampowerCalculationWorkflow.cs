@@ -3,6 +3,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
+/// <summary>Описывает наличие архива и кэшированных данных до расчёта периода.</summary>
 public record SteampowerPeriodPrecheckResult(
     bool HasArchiveInDatabase,
     bool HasArchivedWorkspaceInCache,

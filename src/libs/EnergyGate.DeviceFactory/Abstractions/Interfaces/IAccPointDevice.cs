@@ -4,6 +4,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
+/// <summary>Описывает прибор точки учёта и получение его данных через виртуальный порт.</summary>
 public interface IAccPointDevice:IBaseDevice
 {
     //event EventHandler PointStatusChanged;

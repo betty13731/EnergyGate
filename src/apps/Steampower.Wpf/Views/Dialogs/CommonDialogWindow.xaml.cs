@@ -29,8 +29,8 @@ public partial class CommonDialogWindow : Window
         else
         {
             ResizeMode = ResizeMode.NoResize;
-            SizeToContent = SizeToContent.WidthAndHeight;
         }
+        SizeToContent = viewModel.CanResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
 
         viewModel.CloseRequested += OnCloseRequested;
         Closed += (_, _) => viewModel.CloseRequested -= OnCloseRequested;

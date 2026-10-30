@@ -3,6 +3,7 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.Domen.Entities;
 namespace EnergyGate.Core.BusinessLogic.Mappings;
 
+/// <summary>Настраивает преобразования сущностей и DTO точек учёта.</summary>
 public class AccPointMappingsProfile: Profile
 {
     public AccPointMappingsProfile()

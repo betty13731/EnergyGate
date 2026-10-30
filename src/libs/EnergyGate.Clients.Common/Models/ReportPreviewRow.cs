@@ -1,5 +1,6 @@
 namespace EnergyGate.Clients.Common.Models;
 
+/// <summary>Строка и метаданные дерева для предпросмотра и экспорта отчета.</summary>
 public sealed record ReportPreviewRow(
     IReadOnlyList<string> Values,
     string IconSign,

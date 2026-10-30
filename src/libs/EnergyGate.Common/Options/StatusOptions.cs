@@ -2,6 +2,8 @@
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Common.Options;
+
+/// <summary>Состояние объекта опроса с уведомлением об изменениях.</summary>
 public class StatusOptions
 {
     public event EventHandler? StatusChanged;

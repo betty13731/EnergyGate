@@ -3,8 +3,10 @@ using EnergyGate.Clients.Common.Models;
 
 namespace EnergyGate.Clients.Common.ViewModels.Dialogs;
 
+/// <summary>Подпись и формат одного варианта экспорта отчета.</summary>
 public record ReportProviderOption(ReportProvider Provider, string DisplayName);
 
+/// <summary>Хранит выбранный пользователем формат экспорта отчета.</summary>
 public partial class ReportExportOptionsViewModel : DialogViewModelBase
 {
     public static IReadOnlyList<ReportProviderOption> Providers { get; } =

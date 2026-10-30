@@ -1,4 +1,4 @@
-# Пояснительная записка: Steampower.Wpf
+# Пояснительная записка: клиенты Steampower (WPF и Avalonia)
 
 ## 1. Назначение
 
@@ -23,8 +23,8 @@ WPF- и Avalonia-проекты отвечают за интерфейс и пл
 
 | Вкладка/команда | Функциональность |
 |---|---|
-| **Расчет (Баланс, Подстанции)** | Иерархический расчет по шаблону баланса; просмотр и печать, экспорт в Excel; замена или удаление строк расчетного снимка `arch_tree_schema` за период. Отправка по email временно отключена. |
-| **Отчет СПП** | Иерархический отчет по шаблону СПП; разворачивание дерева, печать и экспорт в Excel. Отправка по email временно отключена. |
+| **Расчет (Баланс, Подстанции)** | Иерархический расчет по шаблону баланса; предпросмотр и печать, экспорт в PDF и Excel; замена или удаление строк расчетного снимка `arch_tree_schema` за период. |
+| **Отчет СПП** | Иерархический отчет по шаблону СПП; разворачивание дерева, предпросмотр, печать и экспорт в PDF и Excel. |
 | **Точки (Приборы)** | Список приборов с поиском по ID, CA/адресу, названию и порту; сортировка по порядку, ID, CA, названию или типу данных; дневная детализация выбранной точки, график, печать и экспорт в Excel. |
 | **Итоги баланса** | Просмотр рассчитанных итоговых значений в виде дерева. |
 | **Ввод данных** | Ручное сохранение значения выбранной точки с режимом `Auto = w` и типом `Power`/`Energy`; дата записи — 1-е число для первой декады, 11-е для второй или 21-е для месячного периода. |
@@ -151,9 +151,11 @@ BalP = ApPPlus − ApPMinus
    - Бизнес-логика, расчетные движки и кэширование расчетов в SQLite (`SqliteSteampowerCalculationCache`) инкапсулированы в `EnergyGate.Core.BusinessLogic`.
    - `SteampowerCalculationWorkflowService` в `EnergyGate.Core.BusinessLogic` оркестрирует аудит, подтверждаемые действия, удаление архива, очистку кэша и параллельную загрузку рабочего пространства и дневных данных. Он не зависит от WPF: выбор подтверждений и получение прогресса предоставляет вызывающая сторона.
     - `SteampowerWorkflowCoordinator` в `EnergyGate.Clients.Common` связывает сценарий с Messenger и UI-окном; адаптирует события прогресса к сообщениям клиента и преобразует бизнес DTO в модели представлений. WPF и Avalonia остаются платформенными слоями отображения и ввода подтверждений.
-    - Предпросмотр WPF формирует постраничный `FixedDocument` из `DataGrid`, использует стили ячеек приложения и включает все строки отчёта независимо от экранного раскрытия дерева. Страницы показываются через `DocumentViewer`; PDF можно получить через системный принтер `Microsoft Print to PDF`.
-    - Предпросмотр Avalonia формирует постраничный PDF и позволяет сохранить его или отправить на печать: в Windows используется диалог принтера, в Linux/macOS — команда CUPS `lp` и принтер по умолчанию.
-    - Отправка отчетов по email в обоих клиентах временно отключена: кнопки и обработчики закомментированы, сервис отправки не регистрируется в DI.
+    - Предпросмотр WPF формирует постраничный `FixedDocument` и показывает его через `DocumentViewer`. Для PDF страницы загружаются через Pdfium; печать выбранных страниц выполняется через системный диалог принтера. Экспорт PDF выполняет общий `PdfReportExportService`, а не виртуальный принтер.
+    - Предпросмотр Avalonia показывает PDF в `PdfViewer`; табличный предпросмотр Excel строится из модели отчета в ViewModel и XAML, а не читает сохраненный XLSX. Для таблицы доступны вертикальная и горизонтальная прокрутка. Code-behind контрола оставлен для загрузки/освобождения `PdfViewer` и подключения сервиса печати.
+    - Окна предпросмотра ограничены размерами диалога; для изменяемых диалогов используется заданный размер окна, а область просмотра занимает доступное пространство.
+    - Общие PDF- и Excel-экспортеры используют метаданные строк дерева для отображения иконок и уровней вложенности. Иконки также передаются в табличный предпросмотр Avalonia; ICO-ресурсы для Excel преобразуются в PNG при добавлении в книгу.
+    - Отправка отчетов по email не поддерживается: отключенный сценарий, диалог получателя и сервис отправки удалены из клиентов.
    - Классы и типы Steampower спроектированы открытыми для расширения (без модификатора `sealed`).
 
 ## 8. Основные файлы реализации
@@ -166,9 +168,13 @@ BalP = ApPPlus − ApPMinus
 - `src/libs/EnergyGate.Clients.Common/ViewModels/Steampower/WorkspaceViewModels.cs` — команды и представления расчетов, СПП, точек и шаблонов; preview и Excel-экспорт шаблона используют порядок дерева и подписи `TemplatesView`.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Services/SteampowerCalculationWorkflowService.cs` — последовательность действий бизнес-сценария расчёта и события прогресса.
 - `src/apps/Steampower.Wpf/Services/TreeReportPrintService.cs` — асинхронная фиксация постраничного preview и формирование документа печати.
-- `src/apps/Steampower.Avalonia/MainWindow.axaml` — интерфейс клиента Avalonia; кнопка email временно отключена.
+- `src/apps/Steampower.Avalonia/MainWindow.axaml` — интерфейс клиента Avalonia.
 - `src/apps/Steampower.Avalonia/Services/AvaloniaDialogService.cs` — предпросмотр, сохранение PDF и платформенная печать Avalonia.
-- `src/libs/EnergyGate.Clients.Common/Services/PdfReportExportService.cs` — общий PDF-рендерер, используемый предпросмотром Avalonia.
+- `src/apps/Steampower.Avalonia/ViewModels/Dialogs/ReportPreviewViewModel.cs` — модели табличного предпросмотра и команды печати PDF.
+- `src/apps/Steampower.Avalonia/Views/Dialogs/ReportPreviewControl.axaml` — разметка предпросмотра PDF/Excel; `ReportPreviewControl.axaml.cs` — жизненный цикл PdfViewer.
+- `src/apps/Steampower.Wpf/Services/WpfPdfPrintService.cs` — отображение страниц PDF в WPF и печать выбранного диапазона страниц.
+- `src/libs/EnergyGate.Clients.Common/Services/PdfReportExportService.cs` — общий PDF-рендерер с поддержкой иконок строк дерева.
+- `src/libs/EnergyGate.Clients.Common/Services/ExcelExportService.cs` — экспорт отчетов, приборов и шаблонов в Excel с встраиванием иконок.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Services/SteampowerBusinessService.cs` — загрузка показаний, архивирование, аудит и дневная детализация.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/CalculationEngine.cs` — производные расчеты баланса, СПП и итогов.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/ReportPeriod.cs` — нормализация отчетного периода.

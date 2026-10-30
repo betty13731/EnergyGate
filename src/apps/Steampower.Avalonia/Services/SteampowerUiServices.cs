@@ -7,6 +7,7 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace Steampower.Avalonia.Services;
 
+/// <summary>Связывает общие экспортные и диалоговые контракты с реализациями Avalonia.</summary>
 public class SteampowerUiServices(
     ISteampowerReportExportService exportService,
     IReportPdfExportService pdfExportService,
@@ -14,6 +15,9 @@ public class SteampowerUiServices(
 {
     public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows) =>
         exportService.ExportReport(filePath, sheetName, headers, rows);
+
+    public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, IEnumerable<ReportPreviewRow> previewRows) =>
+        exportService.ExportReport(filePath, sheetName, headers, rows, previewRows);
 
     public void ExportPoints(string filePath, IEnumerable<WorkspaceNodeViewModel> points, IEnumerable<DailyMeasurementViewModel> dailyRows) =>
         exportService.ExportPoints(filePath, points, dailyRows);

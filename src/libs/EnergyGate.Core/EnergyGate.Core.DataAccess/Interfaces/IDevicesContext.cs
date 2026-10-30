@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnergyGate.Core.DataAccess.Interfaces;
 
+/// <summary>Контракт доступа к виртуальным портам, точкам учёта и типам приборов.</summary>
 public interface IDevicesContext : IAsyncDisposable
 {
     DbSet<VirtualPort> VirtualPorts { get; set; }

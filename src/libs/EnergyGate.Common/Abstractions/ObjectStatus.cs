@@ -1,6 +1,7 @@
 ﻿namespace EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
 
+/// <summary>Сочетает код состояния объекта и поясняющее сообщение.</summary>
 public record ObjectStatus
 {
     public Status ObjStatus { get; set; } = Status.Unknown;

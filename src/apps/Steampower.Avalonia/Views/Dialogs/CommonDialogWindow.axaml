@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:icons="using:EnergyGate.Clients.Common.Assets"
         xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Dialogs"
         xmlns:views="using:Steampower.Avalonia.Views.Dialogs"
         xmlns:reportVm="using:Steampower.Avalonia.ViewModels.Dialogs"
@@ -18,11 +19,6 @@
         <DataTemplate DataType="{x:Type vm:CalculationWorkflowViewModel}">
             <views:CalculationWorkflowView />
         </DataTemplate>
-        <!-- Email sending is temporarily disabled.
-        <DataTemplate DataType="{x:Type vm:EmailRecipientDialogViewModel}">
-            <views:EmailRecipientView />
-        </DataTemplate>
-        -->
         <DataTemplate DataType="{x:Type vm:MessageDialogViewModel}">
             <views:MessageDialogView />
         </DataTemplate>
@@ -32,18 +28,29 @@
         <DataTemplate DataType="{x:Type reportVm:ReportPreviewViewModel}">
             <views:ReportPreviewControl />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:DialogViewModelBase}">
-            <TextBlock Margin="18" Text="{Binding Title}" TextWrapping="Wrap" />
-        </DataTemplate>
     </Window.DataTemplates>
-    <Grid Margin="18" RowDefinitions="*,Auto">
-        <ContentControl Grid.Row="0" Content="{Binding}" Focusable="False" />
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0"
+    <Grid Margin="18" RowDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Row="0" Text="{Binding Title}" FontSize="18" FontWeight="Bold"
+                   Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+        <ContentControl Grid.Row="1" Content="{Binding}" Focusable="False" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0"
                     IsVisible="{Binding HasStandardButtons}">
-            <Button Content="{Binding OkButtonText}" Command="{Binding AcceptCommand}" IsDefault="True" MinWidth="90"
-                    IsVisible="{Binding ShowOkButton}" />
-            <Button Content="{Binding CancelButtonText}" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="90"
-                    IsVisible="{Binding ShowCancelButton}" />
+            <Button Command="{Binding AcceptCommand}" IsDefault="True" MinWidth="90"
+                    IsVisible="{Binding ShowOkButton}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{x:Static icons:AppIcons.Accept}" Stroke="{StaticResource AccentBrush}"
+                          StrokeThickness="2" Width="16" Height="16" />
+                    <TextBlock Text="{Binding OkButtonText}" />
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding CancelCommand}" IsCancel="True" MinWidth="90"
+                    IsVisible="{Binding ShowCancelButton}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{x:Static icons:AppIcons.Cancel}" Stroke="{StaticResource InkBrush}"
+                          StrokeThickness="2" Width="16" Height="16" />
+                    <TextBlock Text="{Binding CancelButtonText}" />
+                </StackPanel>
+            </Button>
         </StackPanel>
     </Grid>
 </Window>

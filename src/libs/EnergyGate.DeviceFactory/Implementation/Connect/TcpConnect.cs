@@ -7,6 +7,7 @@ using System.Net.Sockets;
 
 namespace EnergyGate.DeviceFactory.Implementation.Connect;
 
+/// <summary>Реализует обмен с прибором через TCP-соединение.</summary>
 public class TcpConnect : VirtualPortConnect
 {
     private TcpClient? tcpClient;

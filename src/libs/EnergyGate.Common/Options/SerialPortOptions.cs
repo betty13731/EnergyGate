@@ -1,6 +1,7 @@
 ﻿using System.IO.Ports;
 namespace EnergyGate.Common.Options;
 
+/// <summary>Параметры последовательного порта и тайминги обмена.</summary>
 public class SerialPortOptions
 {
     public int BaudRate { get; set; } = 9600;

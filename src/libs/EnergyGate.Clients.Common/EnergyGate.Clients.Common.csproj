@@ -36,6 +36,11 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\ReportLayouts.json" LogicalName="EnergyGate.Clients.Common.Assets.ReportLayouts.json" />
+    <EmbeddedResource Include="Assets\add.png" LogicalName="EnergyGate.Clients.Common.Assets.add.png" />
+    <EmbeddedResource Include="Assets\delete.png" LogicalName="EnergyGate.Clients.Common.Assets.delete.png" />
+    <EmbeddedResource Include="Assets\info.png" LogicalName="EnergyGate.Clients.Common.Assets.info.png" />
+    <EmbeddedResource Include="Assets\folder.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder.ico" />
+    <EmbeddedResource Include="Assets\folder_open.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder_open.ico" />
   </ItemGroup>
 
 </Project>

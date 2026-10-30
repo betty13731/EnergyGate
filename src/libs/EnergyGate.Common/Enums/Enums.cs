@@ -29,8 +29,10 @@ public enum DocumentType
     BalanceTotal = 400000
 }
 
+/// <summary>Преобразует значения перечислений в локализованные подписи.</summary>
 public static class EnumExtensions
 {
+    /// <summary>Возвращает DescriptionAttribute или имя значения перечисления.</summary>
     public static string GetDescription(this Enum value) =>
         value.GetType().GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description
         ?? value.ToString();
@@ -70,6 +72,7 @@ public enum CalculationStructureChoice
     StoredArchive
 }
 
+/// <summary>Режим опроса устройств.</summary>
 public enum PollMode
 {
     None,
@@ -78,11 +81,13 @@ public enum PollMode
     All
 }
 
+/// <summary>Тип интервала запуска опроса.</summary>
 public enum Intervals
 {
     Cycled = -1,
     Timered = 15
 }
+/// <summary>Смещение расписания опроса архивных данных.</summary>
 public enum TimerPolling
 {
     PowerFirst = 11,
@@ -90,6 +95,7 @@ public enum TimerPolling
     PowerThird = 41,
     Energy = 56
 }
+/// <summary>Состояние устройства, сервиса или операции.</summary>
 public enum Status
 {
     Unknown,
@@ -104,6 +110,7 @@ public enum Status
     Stopped,
     Waited
 }
+/// <summary>Тип элемента устройства в иерархии опроса.</summary>
 public enum Unit
 {
     None,
@@ -111,12 +118,14 @@ public enum Unit
     Point
 }
 
+/// <summary>Тип канала соединения с устройством.</summary>
 public enum ConnectFamily
 {
     Tcp,
     Serial,
     None
 }
+/// <summary>Семейство виртуального порта.</summary>
 public enum PortsFamily
 {
     UNKNOWN,
@@ -125,6 +134,7 @@ public enum PortsFamily
     WB,
     COM
 }
+/// <summary>Семейство прибора учета.</summary>
 public enum PointsFamily
 {
     None,
@@ -133,6 +143,7 @@ public enum PointsFamily
     Mercury234,
     SetPsh
 }
+/// <summary>Команды чтения и управления прибором учета.</summary>
 public enum PointCommandType
 {
     GetStatus,
@@ -150,6 +161,7 @@ public enum PointCommandType
     CurrentPointer,
     ReadFromMemory
 }
+/// <summary>Тип операции доступа к данным прибора.</summary>
 public enum DbCommandType
 {
     None = 0,

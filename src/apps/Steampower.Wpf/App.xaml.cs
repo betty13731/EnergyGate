@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Steampower.Wpf;
 
+/// <summary>Конфигурирует WPF-клиент Steampower и поднимает главное окно.</summary>
 public partial class App : Application
 {
 	private SteampowerWorkflowCoordinator? workflowCoordinator;
@@ -51,6 +52,7 @@ public partial class App : Application
 		return services.BuildServiceProvider();
 	}
 
+	/// <summary>Очищает расчетный кэш и запускает UI после успешной проверки сервисов.</summary>
 	protected override async void OnStartup(StartupEventArgs e)
 	{
 		InitializeIcons();
@@ -85,14 +87,13 @@ public partial class App : Application
 	private void InitializeIcons()
 	{
 		var resources = Resources.MergedDictionaries[0];
+		resources["AcceptIcon"] = Geometry.Parse(AppIcons.Accept);
+		resources["CancelIcon"] = Geometry.Parse(AppIcons.Cancel);
 		resources["AuditIcon"] = Geometry.Parse(AppIcons.Audit);
 		resources["AddIcon"] = Geometry.Parse(AppIcons.Add);
 		resources["EditIcon"] = Geometry.Parse(AppIcons.Edit);
 		resources["DeleteIcon"] = Geometry.Parse(AppIcons.Delete);
-		resources["PrintIcon"] = Geometry.Parse(AppIcons.Print);
-		resources["PreviewIcon"] = Geometry.Parse(AppIcons.Preview);
 		resources["ExcelIcon"] = Geometry.Parse(AppIcons.Excel);
-		resources["MailIcon"] = Geometry.Parse(AppIcons.Mail);
 		resources["LoadIcon"] = Geometry.Parse(AppIcons.Load);
 		resources["SaveIcon"] = Geometry.Parse(AppIcons.Save);
 		resources["DeleteArchiveIcon"] = Geometry.Parse(AppIcons.DeleteArchive);

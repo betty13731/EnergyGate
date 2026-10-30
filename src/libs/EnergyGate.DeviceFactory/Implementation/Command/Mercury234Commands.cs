@@ -3,6 +3,7 @@ using System.Collections;
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Implementation.Command;
+/// <summary>Задаёт команды и разбор ответов счётчика Mercury 234.</summary>
 public class Mercury234Commands : ModelCommands
 {
     public Mercury234Commands() : 

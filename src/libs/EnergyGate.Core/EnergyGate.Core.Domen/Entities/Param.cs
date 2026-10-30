@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using EnergyGate.Core.Domen.Entities.Abstractions;
 
 namespace EnergyGate.Core.Domen.Entities;
+/// <summary>Параметр прибора, обозначенный тегом.</summary>
 [Table("params")]
 public class Param : IEntity<int>
 {

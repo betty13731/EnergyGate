@@ -2,6 +2,7 @@
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 namespace EnergyGate.DeviceFactory.Abstractions.Base;
 
+/// <summary>Предоставляет базовое состояние и строковое представление устройства.</summary>
 public abstract class BaseDevice : IBaseDevice
 {
   //  public event Action<string>? DisplayMessage;

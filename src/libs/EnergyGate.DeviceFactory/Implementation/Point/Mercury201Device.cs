@@ -7,6 +7,7 @@ using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
+/// <summary>Получает показания точки учёта со счётчика Mercury 201.</summary>
 public class Mercury201 : AccPointDevice
 {
     public Mercury201(AccPointDto accPointDto) :

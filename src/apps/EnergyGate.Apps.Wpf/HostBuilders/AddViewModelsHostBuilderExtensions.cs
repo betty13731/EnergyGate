@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using EnergyGate.Clients.Common.ViewModels;
 namespace EnergyGate.Apps.Wpf.HostBuilderExtensions;
 
+/// <summary>Регистрирует ViewModel WPF-клиента в контейнере приложения.</summary>
 public static class AddViewModelsHostBuilderExtensions
 {
     public static IHostBuilder AddViewModels(this IHostBuilder host)

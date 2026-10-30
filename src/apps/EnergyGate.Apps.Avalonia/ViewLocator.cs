@@ -5,9 +5,11 @@ using System;
 
 namespace EnergyGate.Apps.Avalonia.Client
 {
+    /// <summary>Находит представление по имени ViewModel и связывает его с контекстом данных.</summary>
     public class ViewLocator : IDataTemplate
     {
 
+        /// <summary>Создает представление для переданной ViewModel.</summary>
         public Control? Build(object? data)
         {
             if (data is null)

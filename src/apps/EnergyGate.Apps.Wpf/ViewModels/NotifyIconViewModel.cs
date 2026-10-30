@@ -6,6 +6,7 @@ using H.NotifyIcon;
 namespace EnergyGate.Apps.Wpf.Client.ViewModels;
 
 
+/// <summary>Управляет показом главного окна и завершением WPF-клиента из значка трея.</summary>
 public partial class NotifyIconViewModel : ObservableObject
 {
     [ObservableProperty]

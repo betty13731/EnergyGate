@@ -2,6 +2,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
+/// <summary>Содержит данные для изменения узла структуры шаблона.</summary>
 public class UpdateTreeSchemaDto
 {
     public DocumentType DocId { get; init; }

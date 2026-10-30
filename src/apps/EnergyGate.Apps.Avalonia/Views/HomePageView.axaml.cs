@@ -4,6 +4,7 @@ using EnergyGate.Apps.Avalonia.Client.Models;
 
 namespace EnergyGate.Apps.Avalonia.Client.Views;
 
+/// <summary>Отображает каталог страниц и обрабатывает выбор страницы.</summary>
 public partial class HomePageView : UserControl
 {
   //  private HomePageViewModel _viewModel = new();

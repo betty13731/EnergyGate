@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 
 namespace EnergyGate.Clients.Common.Services;
+/// <summary>Инициализирует устройства и координирует их опрос по выбранному режиму.</summary>
 public class 
     DevicesProcessingService : IScopedProcessingService
 {
@@ -121,6 +122,7 @@ public class
 
         m?.Reply(items.OrderBy(p => p.ParentId).ToList());
     }
+    /// <summary>Загружает виртуальные порты и подписывается на изменение их статусов.</summary>
     public async Task<Status> InitializePortsAsync(CancellationToken token = default)
     {
         await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
@@ -221,6 +223,7 @@ public class
 
         await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
     }
+    /// <summary>Выполняет цикл инициализации и опроса до отмены или остановки сервиса.</summary>
     public async Task DoWorkAsync(CancellationToken token = default)
     {
         // создаём связанный CTS, чтобы передать его в OnTimeTriggered вызовы

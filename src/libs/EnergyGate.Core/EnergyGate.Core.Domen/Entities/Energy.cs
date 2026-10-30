@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 namespace EnergyGate.Core.Domen.Entities;
 //[Table("energy_copy")]
+/// <summary>Запись показаний энергии прибора за момент опроса.</summary>
 [Table("energy")]
 //[Keyless]
 [Index(nameof(AccPointId), nameof(Date),IsUnique =true, Name = "device_id")]

@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Steampower.Avalonia;
 
+/// <summary>Главное окно Avalonia-клиента и обработчик выбора рабочей вкладки.</summary>
 public partial class MainWindow : Window
 {
     public MainWindow() : this(Ioc.Default.GetRequiredService<SteampowerViewModel>())

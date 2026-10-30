@@ -6,6 +6,7 @@ using Steampower.Wpf.Services;
 
 namespace Steampower.Wpf.ViewModels.Dialogs;
 
+/// <summary>Предоставляет документ предпросмотра и команды печати для WPF-диалога.</summary>
 public partial class ReportPreviewViewModel : DialogViewModelBase
 {
     private readonly Func<Task>? printReportAsync;

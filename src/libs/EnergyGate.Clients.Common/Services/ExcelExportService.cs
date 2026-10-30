@@ -1,13 +1,16 @@
+using System.Collections.Concurrent;
 using ClosedXML.Excel;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
-
+using SkiaSharp;
 
 namespace EnergyGate.Clients.Common.Services;
 
 public class ExcelExportService : ISteampowerReportExportService, IReportExporter
 {
+    private static readonly ConcurrentDictionary<string, byte[]> IconImages = new();
+
     public ReportProvider Provider => ReportProvider.Excel;
 
     public void Export(string filePath, ReportLayout layout, ReportDocument document)
@@ -17,19 +20,27 @@ public class ExcelExportService : ISteampowerReportExportService, IReportExporte
         for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
         {
             var sheetDefinition = layout.Sheets[sheetIndex];
+            var sheetData = document.Sheets[sheetIndex];
             var sheet = workbook.Worksheets.Add(sheetDefinition.Name);
             var columns = sheetDefinition.Columns;
             WriteHeader(sheet, columns.Select(column => column.Header).ToArray());
 
             var rowNumber = 2;
-            foreach (var values in document.Sheets[sheetIndex].Rows)
+            for (var rowIndex = 0; rowIndex < sheetData.Rows.Count; rowIndex++)
             {
+                var values = sheetData.Rows[rowIndex];
                 for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
                 {
                     var cell = sheet.Cell(rowNumber, columnIndex + 1);
                     SetValue(cell, values[columnIndex]);
                     if (!string.IsNullOrEmpty(columns[columnIndex].Format))
                         cell.Style.NumberFormat.Format = columns[columnIndex].Format;
+                }
+                if (sheetData.PreviewRows is { } previewRows)
+                {
+                    var preview = previewRows[rowIndex];
+                    SetPreviewLabel(sheet, rowNumber, sheetData.Rows[rowIndex], preview);
+                    AddPreviewIcon(sheet, rowNumber, previewRows[rowIndex]);
                 }
                 rowNumber++;
             }
@@ -40,16 +51,85 @@ public class ExcelExportService : ISteampowerReportExportService, IReportExporte
         workbook.SaveAs(filePath);
     }
 
+    private static void AddPreviewIcon(IXLWorksheet sheet, int rowNumber, ReportPreviewRow preview)
+    {
+        if (preview.IconColumnIndex < 0 || preview.IconColumnIndex >= preview.Values.Count)
+            return;
+
+        var cell = sheet.Cell(rowNumber, preview.IconColumnIndex + 1);
+        var treeLevel = Math.Max(0, preview.TreeLevel);
+        cell.Style.Alignment.Indent = Math.Min(250, treeLevel * 2 + 3);
+
+        var fileName = preview.IconSign switch
+        {
+            "+" => "add.png",
+            "-" => "delete.png",
+            "__" => "info.png",
+            "" when preview.IsExpanded => "folder_open.ico",
+            _ => "folder.ico"
+        };
+        using var pngStream = new MemoryStream(IconImages.GetOrAdd(fileName, LoadPngIcon), writable: false);
+        sheet.AddPicture(pngStream)
+            .MoveTo(cell, treeLevel * 14 + 2, 1)
+            .WithSize(16, 16);
+    }
+
+    private static byte[] LoadPngIcon(string fileName)
+    {
+        using var stream = typeof(ExcelExportService).Assembly.GetManifestResourceStream($"EnergyGate.Clients.Common.Assets.{fileName}")
+            ?? throw new InvalidOperationException($"Не найден ресурс иконки Excel: {fileName}.");
+        using var bitmap = SKBitmap.Decode(stream)
+            ?? throw new InvalidDataException($"Не удалось загрузить иконку Excel: {fileName}.");
+        using var image = SKImage.FromBitmap(bitmap);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidDataException($"Не удалось подготовить иконку Excel: {fileName}.");
+        return png.ToArray();
+    }
+
+    private static void SetPreviewLabel(IXLWorksheet sheet, int rowNumber, IReadOnlyList<object?> values, ReportPreviewRow preview)
+    {
+        if (preview.IconColumnIndex >= 0
+            && preview.IconColumnIndex < preview.Values.Count
+            && values[preview.IconColumnIndex] is string)
+            sheet.Cell(rowNumber, preview.IconColumnIndex + 1).Value = preview.Values[preview.IconColumnIndex];
+    }
+
+    private static void SetPreviewLabel(IXLWorksheet sheet, int rowNumber, IReadOnlyList<string> values, ReportPreviewRow preview)
+    {
+        if (preview.IconColumnIndex >= 0 && preview.IconColumnIndex < preview.Values.Count)
+            sheet.Cell(rowNumber, preview.IconColumnIndex + 1).Value = preview.Values[preview.IconColumnIndex];
+    }
+
     public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows)
+    {
+        ExportReportCore(filePath, sheetName, headers, rows, null);
+    }
+
+    public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, IEnumerable<ReportPreviewRow> previewRows)
+    {
+        ExportReportCore(filePath, sheetName, headers, rows, previewRows);
+    }
+
+    private static void ExportReportCore(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, IEnumerable<ReportPreviewRow>? previewRows)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add(sheetName);
         WriteHeader(sheet, headers.ToArray());
+        var reportRows = rows.ToArray();
+        var reportPreviewRows = previewRows?.ToArray();
+        if (reportPreviewRows is not null && reportPreviewRows.Length != reportRows.Length)
+            throw new InvalidDataException("Число строк предпросмотра не совпадает с числом строк отчёта Excel.");
         var rowNumber = 2;
-        foreach (var values in rows)
+        for (var rowIndex = 0; rowIndex < reportRows.Length; rowIndex++)
         {
+            var values = reportRows[rowIndex];
             for (var column = 0; column < headers.Count; column++)
                 sheet.Cell(rowNumber, column + 1).Value = column < values.Count ? values[column] : string.Empty;
+            if (reportPreviewRows is not null)
+            {
+                SetPreviewLabel(sheet, rowNumber, values, reportPreviewRows[rowIndex]);
+                AddPreviewIcon(sheet, rowNumber, reportPreviewRows[rowIndex]);
+            }
             rowNumber++;
         }
         FormatSheet(sheet);
@@ -113,7 +193,9 @@ public class ExcelExportService : ISteampowerReportExportService, IReportExporte
         var row = 2;
         foreach (var (node, level) in FlattenTemplateTree(nodes))
         {
-            sheet.Cell(row, 1).Value = $"{new string(' ', level * 4)}{(node is TemplateNodeViewModel template ? template.TemplateViewText : node.Name)}";
+            var content = node is TemplateNodeViewModel template ? template.TemplateViewText : node.Name;
+            sheet.Cell(row, 1).Value = content;
+            AddPreviewIcon(sheet, row, new ReportPreviewRow([content], node.Sign, node.HasChildren, level));
             row++;
         }
         FormatSheet(sheet);

@@ -3,6 +3,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Common.Abstractions;
+/// <summary>Базовая реализация прибора точки учёта и получения его данных.</summary>
 public abstract class AccPointDevice : IAccPointDevice
 {
     public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;

@@ -6,6 +6,7 @@ using EnergyGate.Core.Domen.Entities.Abstractions;
 
 namespace EnergyGate.Core.Domen.Entities;
 
+/// <summary>Конфигурация виртуального порта и подключённых к нему точек учёта.</summary>
 [Table("coms")]
 [Index(nameof(Name), Name = "ComPort")]
 public class VirtualPort : IEntity<int>

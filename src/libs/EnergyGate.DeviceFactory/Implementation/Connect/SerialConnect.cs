@@ -6,6 +6,7 @@ using System.IO.Ports;
 
 namespace EnergyGate.DeviceFactory.Implementation.Connect;
 //win connect
+/// <summary>Реализует обмен с прибором через последовательный порт.</summary>
 public class SerialConnect : VirtualPortConnect
 {
     private SerialPort? serialPort;

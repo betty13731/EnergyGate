@@ -1,5 +1,6 @@
 ﻿namespace EnergyGate.Apps.Avalonia.Client.Models;
 
+/// <summary>Идентификаторы страниц Avalonia-клиента.</summary>
     public enum PagesEnum
     {
         HomePage = 1,

@@ -80,6 +80,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
 
 public record CalculationStructureOption(CalculationStructureChoice Choice, string Label);
 
+    /// <summary>Запускает выбранный сценарий расчета и фиксирует его завершение или ошибку.</summary>
     [RelayCommand]
     private async Task StartAsync()
     {

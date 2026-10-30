@@ -5,6 +5,7 @@ using EnergyGate.Core.Domen.Entities.Abstractions;
 using EnergyGate.Common.Enums;
 namespace EnergyGate.Core.Domen.Entities;
 
+/// <summary>Точка учёта с настройками прибора и связью с виртуальным портом.</summary>
 [Table("devices")]
 public class AccPoint : IEntity<int>
 {

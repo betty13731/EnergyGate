@@ -1,4 +1,5 @@
 ﻿namespace EnergyGate.Core.BusinessLogic.Contracts;
+/// <summary>Передаёт тег параметра и связанную точку учёта.</summary>
 public class ParamDto
 {
     public int Id { get; set; }

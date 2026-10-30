@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
@@ -12,14 +11,17 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
+/// <summary>Описывает перенос узла шаблона к новому родителю.</summary>
 public record NodeMoveRequest(NodeViewModel Node, NodeViewModel NewParent);
 
+/// <summary>Общая логика представлений вкладок, связанных с деревом рабочего пространства.</summary>
 public abstract class WorkspaceViewModel : ViewModelBase
 {
     protected WorkspaceViewModel(SteampowerViewModel owner) { Owner = owner; owner.PropertyChanged += OwnerChanged; }
     public SteampowerViewModel Owner { get; }
     public NodeViewModel? SelectedNode { get => Owner.SelectedNode; set { if (Owner.SelectedNode == value) return; Owner.SelectedNode = value; OnPropertyChanged(); } }
 
+    /// <summary>Передает отчет в общий workflow сохранения и предпросмотра.</summary>
     protected async Task<bool> SaveAndPreviewAsync(ReportDocument document)
     {
         if (Owner.ReportExportWorkflow is not { } workflow) return false;
@@ -111,22 +113,21 @@ public abstract class WorkspaceViewModel : ViewModelBase
         if (e.PropertyName == nameof(SteampowerViewModel.IsBusy) && this is TemplatesViewModel busyTemplates) busyTemplates.RefreshCommandStates();
     }
 }
+/// <summary>Формирует и отображает расчет баланса подстанции.</summary>
 public partial class CalculationViewModel : WorkspaceViewModel
 {
     private readonly HashSet<NodeViewModel> observedNodes = [];
     private bool updatingExpansion;
     private readonly ISteampowerReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly IReportPdfExportService pdfExportService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
     private readonly ISteampowerReportPreviewService reportPreviewService;
     private IReadOnlyList<WorkspaceNodeViewModel> gridRows = [];
 
-    public CalculationViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPdfExportService pdfExportService, ICalculationWorkflowDialogService calculationWorkflowDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
+    public CalculationViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, ICalculationWorkflowDialogService calculationWorkflowDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.pdfExportService = pdfExportService;
         this.calculationWorkflowDialogService = calculationWorkflowDialogService;
         this.reportPreviewService = reportPreviewService;
     }
@@ -179,7 +180,7 @@ public partial class CalculationViewModel : WorkspaceViewModel
         if (await SaveAndPreviewAsync(new ReportDocument("balance-calculation", [CreateReportSheet(ReportRows, PrintRows)]))) return;
         var path = await saveDialogService.SelectFileAsync("Расчёт баланса подстанции");
         if (path is not null)
-            await Task.Run(() => excelExportService.ExportReport(path, "Расчёт подстанции", ReportColumns.Select(column => column.Header).ToArray(), ReportRows));
+            await Task.Run(() => excelExportService.ExportReport(path, "Расчёт подстанции", ReportColumns.Select(column => column.Header).ToArray(), ReportRows, PrintRows));
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveArchiveTree))]
@@ -261,45 +262,6 @@ public partial class CalculationViewModel : WorkspaceViewModel
     private static int ParseDecimals(string format) =>
         format.Length > 1 && int.TryParse(format.AsSpan(1), out var decimals) ? decimals : 0;
 
-    /* Email sending is temporarily disabled.
-    internal async Task SendEmailAsync(string recipientEmail)
-    {
-        var tempDirectory = Path.Combine(Path.GetTempPath(), $"steampower-balance-{Guid.NewGuid():N}");
-        var path = Path.Combine(tempDirectory, "Расчёт баланса подстанции.pdf");
-        string? errorMessage = null;
-        try
-        {
-            Directory.CreateDirectory(tempDirectory);
-            await Task.Run(() => pdfExportService.ExportReport(path, "Расчёт баланса подстанции", ReportColumns, PrintRows.Select(row => (IReadOnlyList<string>)row.ToPdfValues())));
-            await emailReportService.SendAsync(recipientEmail, "Расчёт баланса подстанции", path);
-            Owner.Status = "Отчёт расчёта подстанции отправлен по email.";
-        }
-        catch (Exception exception)
-        {
-            errorMessage = exception.Message;
-        }
-        finally
-        {
-            try
-            {
-                if (Directory.Exists(tempDirectory))
-                {
-                    File.Delete(path);
-                    Directory.Delete(tempDirectory);
-                }
-            }
-            catch (Exception exception)
-            {
-                errorMessage = errorMessage is null
-                    ? $"Не удалось удалить временный файл отчёта: {exception.Message}"
-                    : $"{errorMessage}{Environment.NewLine}Не удалось удалить временный файл отчёта: {exception.Message}";
-            }
-        }
-
-        if (errorMessage is not null) Owner.Message = errorMessage;
-    }
-    */
-
     internal void ToggleTreeExpansion()
     {
         var nodes = Owner.AllNodes.Where(node => node.DocId == DocumentType.BalanceTemplate).ToList();
@@ -366,21 +328,20 @@ public partial class CalculationViewModel : WorkspaceViewModel
     }
 }
 
+/// <summary>Формирует отчет СПП по иерархии шаблона и расчетным данным.</summary>
 public partial class SppReportViewModel : WorkspaceViewModel
 {
     private readonly HashSet<NodeViewModel> observedNodes = [];
     private bool updatingExpansion;
     private readonly ISteampowerReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly IReportPdfExportService pdfExportService;
     private readonly ISteampowerReportPreviewService reportPreviewService;
     private IReadOnlyList<WorkspaceNodeViewModel> rows = [];
 
-    public SppReportViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPdfExportService pdfExportService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
+    public SppReportViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.pdfExportService = pdfExportService;
         this.reportPreviewService = reportPreviewService;
     }
 
@@ -429,50 +390,11 @@ public partial class SppReportViewModel : WorkspaceViewModel
         if (await SaveAndPreviewAsync(new ReportDocument("spp-report", [CreateReportSheet(ReportRows, PrintRows)]))) return;
         var path = await saveDialogService.SelectFileAsync("Отчёт СПП");
         if (path is not null)
-            await Task.Run(() => excelExportService.ExportReport(path, "Отчёт СПП", ReportColumns.Select(column => column.Header).ToArray(), ReportRows));
+            await Task.Run(() => excelExportService.ExportReport(path, "Отчёт СПП", ReportColumns.Select(column => column.Header).ToArray(), ReportRows, PrintRows));
     }
 
     private static string Format(double? value) =>
         SteampowerNumberFormat.Format(value, 0);
-
-    /* Email sending is temporarily disabled.
-    internal async Task SendEmailAsync(string recipientEmail)
-    {
-        var tempDirectory = Path.Combine(Path.GetTempPath(), $"steampower-spp-{Guid.NewGuid():N}");
-        var path = Path.Combine(tempDirectory, "Отчёт СПП.pdf");
-        string? errorMessage = null;
-        try
-        {
-            Directory.CreateDirectory(tempDirectory);
-            await Task.Run(() => pdfExportService.ExportReport(path, "Отчёт СПП", ReportColumns, PrintRows.Select(row => (IReadOnlyList<string>)row.ToPdfValues())));
-            await emailReportService.SendAsync(recipientEmail, "Отчёт СПП", path);
-            Owner.Status = "Отчёт СПП отправлен по email.";
-        }
-        catch (Exception exception)
-        {
-            errorMessage = exception.Message;
-        }
-        finally
-        {
-            try
-            {
-                if (Directory.Exists(tempDirectory))
-                {
-                    File.Delete(path);
-                    Directory.Delete(tempDirectory);
-                }
-            }
-            catch (Exception exception)
-            {
-                errorMessage = errorMessage is null
-                    ? $"Не удалось удалить временный файл отчёта: {exception.Message}"
-                    : $"{errorMessage}{Environment.NewLine}Не удалось удалить временный файл отчёта: {exception.Message}";
-            }
-        }
-
-        if (errorMessage is not null) Owner.Message = errorMessage;
-    }
-    */
 
     internal void ToggleTreeExpansion()
     {
@@ -534,6 +456,7 @@ public partial class SppReportViewModel : WorkspaceViewModel
     }
 }
 
+/// <summary>Предоставляет список приборов, дневную расшифровку и график точки.</summary>
 public partial class PointsViewModel : WorkspaceViewModel
 {
     private readonly ISteampowerReportExportService excelExportService;
@@ -705,9 +628,12 @@ public partial class PointsViewModel : WorkspaceViewModel
     private static int ParseAddress(string address) => int.TryParse(address, out var value) ? value : int.MaxValue;
 }
 
+/// <summary>Значения графика одной точки учета за календарный день.</summary>
 public record DailyChartPoint(DateTime Date, double? ArchiveProfile, double? MeterConsumption, double? CalculatedConsumption);
+/// <summary>Заголовок и точки графика дневной расшифровки.</summary>
 public record DailyChartData(string Title, IReadOnlyList<DailyChartPoint> Points);
 
+/// <summary>Управляет просмотром и редактированием шаблонов баланса и СПП.</summary>
 public partial class TemplatesViewModel : WorkspaceViewModel
 {
     private readonly ISteampowerReportExportService excelExportService;
@@ -769,7 +695,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         try
         {
             var layoutId = IsSppSelected ? "spp-template" : "balance-template";
-            if (await SaveAndPreviewAsync(new ReportDocument(layoutId, [CreateReportSheet(ReportRows)]))) return;
+            if (await SaveAndPreviewAsync(new ReportDocument(layoutId, [CreateReportSheet(ReportRows, TemplateReportPreviewRows)]))) return;
             var filePath = await saveDialogService.SelectFileAsync(ExportName);
             if (filePath is null) return;
             var name = ExportName;
@@ -809,6 +735,22 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             var content = item.Node is TemplateNodeViewModel template ? template.TemplateViewText : item.Node.Name;
             return new ReportPreviewRow([content], item.Node.Sign, item.Node.HasChildren, item.Level);
         });
+
+    private IEnumerable<ReportPreviewRow> TemplateReportPreviewRows => SelectedTemplateNodes
+        .SelectMany(node => FlattenTemplateReport(node, 0))
+        .Select(item => new ReportPreviewRow(
+        [
+            item.Node.Id.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            item.Node.ParentId.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            $"{item.Node.Name}{(item.Node is TemplateNodeViewModel template && !string.IsNullOrEmpty(template.PointInfo) ? $" {template.PointInfo}" : string.Empty)}{(item.Node is TemplateNodeViewModel templateNode ? templateNode.SppTemplateSuffix : string.Empty)}",
+            item.Node.TypeLabel,
+            item.Node.CalculationIconSign switch { "+" => "+", "-" => "−", "__" => "!", _ => string.Empty },
+            item.Node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            item.Node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            item.Node.Code1C,
+            SteampowerNumberFormat.Format(item.Node.Koe, 2)
+        ], item.Node.Sign, item.Node.HasChildren, item.Level, IconColumnIndex: 2,
+            IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.HasChildren || item.Node.IsPoint));
 
     private bool CanExport() => !Owner.IsBusy && GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None) is not null;
 
@@ -1113,6 +1055,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     });
 
 }
+/// <summary>Предоставляет итоговые значения баланса и команды ввода показаний.</summary>
 public partial class SummaryViewModel : WorkspaceViewModel
 {
     private readonly HashSet<NodeViewModel> observedTotalNodes = [];
@@ -1258,10 +1201,10 @@ public partial class SummaryViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportTotalsAsync()
     {
-        if (await SaveAndPreviewAsync(new ReportDocument("balance-totals", [CreateReportSheet(TotalRows)]))) return;
+        if (await SaveAndPreviewAsync(new ReportDocument("balance-totals", [CreateReportSheet(TotalRows, TotalPrintRows)]))) return;
         var filePath = await saveDialogService.SelectFileAsync("Итоги баланса");
         if (filePath is not null)
-            await Task.Run(() => excelExportService.ExportReport(filePath, "Итоги баланса", TotalColumns.Select(column => column.Header).ToArray(), TotalRows));
+            await Task.Run(() => excelExportService.ExportReport(filePath, "Итоги баланса", TotalColumns.Select(column => column.Header).ToArray(), TotalRows, TotalPrintRows));
     }
 
     [RelayCommand]

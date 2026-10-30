@@ -41,34 +41,29 @@
                     <TextBlock Text="Дата отчета" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <DatePicker SelectedDate="{Binding SelectedDate}" Width="140" Margin="0,0,16,0" />
                     <TextBlock Text="Период" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValuePath="Tag" Width="130" Margin="0,0,16,0">
-                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
+                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValuePath="Tag" Width="130" Margin="0,0,16,0">                      
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.FirstDecade}">Первая декада</ComboBoxItem>
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
-                    </ComboBox>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Раскрыть или свернуть дерево активной вкладки" Command="{Binding ToggleActiveTreeCommand}">
+                            <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
+                        </ComboBox>
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Раскрыть/Свернуть" Command="{Binding ToggleActiveTreeCommand}">
                         <Viewbox><Path Data="{DynamicResource ExpandTreeIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Повторно проверить подключения и сформировать или переформировать расчёт" Command="{Binding RefreshCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Повторно проверить подключения и сформировать расчёт" Command="{Binding RefreshCommand}">
                         <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сверить точки архива с текущими данными" Command="{Binding AuditPointStateCommand}">
                         <Viewbox><Path Data="{DynamicResource AuditIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Заменить строки архива за выбранный период текущим расчётом (только arch_tree_schema)" Command="{Binding SaveArchiveTreeToolbarCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сохранить архив за выбранный период" Command="{Binding SaveArchiveTreeToolbarCommand}">
                         <Viewbox><Path Data="{DynamicResource SaveIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить строки архива за выбранный период (только arch_tree_schema)" Command="{Binding DeleteArchiveTreeToolbarCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить архив за выбранный период" Command="{Binding DeleteArchiveTreeToolbarCommand}">
                         <Viewbox><Path Data="{DynamicResource DeleteArchiveIcon}" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт выбранной вкладки в PDF или Excel" Command="{Binding ExportSelectedTabCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт/Печать PDF/Excel" Command="{Binding ExportSelectedTabCommand}">
                         <Viewbox><Path Data="{DynamicResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <!--
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Отправить отчёт активной вкладки по email" Command="{Binding SendEmailForSelectedTabCommand}">
-                        <Viewbox><Path Data="{DynamicResource MailIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.4" /></Viewbox>
-                    </Button>
-                    -->
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Проверить доступность серверов и подключение к обеим базам" Command="{Binding CheckDatabaseAvailabilityCommand}">
                         <Viewbox><Path Data="{DynamicResource DatabaseIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
@@ -79,7 +74,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,8,0" Background="#F9FAFB">
+                            <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,8,0" Background="#F9FAFB" ToolTip="{Binding ConnectionStatusText}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -102,7 +97,6 @@
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" DockPanel.Dock="Left" />
                                             <TextBlock Text="{Binding Endpoint}" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0" FontSize="12" DockPanel.Dock="Right" />
                                         </DockPanel>
-                                        <TextBlock Text="{Binding ConnectionStatusText}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
                                     </StackPanel>
                                 </Grid>
                             </Border>

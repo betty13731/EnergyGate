@@ -3,6 +3,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
+/// <summary>Содержит результат проверки доступности сети и подключения к базе.</summary>
 public class DatabaseAvailabilityDto
 {
     public string Name { get; init; } = string.Empty;

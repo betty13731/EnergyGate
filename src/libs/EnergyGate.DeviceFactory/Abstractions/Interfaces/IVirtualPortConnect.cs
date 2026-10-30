@@ -3,6 +3,7 @@ using EnergyGate.Common.Options;
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
+/// <summary>Определяет подключение к виртуальному порту и чтение данных.</summary>
 public interface IVirtualPortConnect
 {
     ObjectStatus UnitStatus { get; }
@@ -16,10 +17,12 @@ public interface IVirtualPortConnect
 
 }
 
+/// <summary>Настраивает параметры соединения перед обменом с устройством.</summary>
 public interface IConnectHelper
 {
     Task<bool> ModifyConnect(ConnectOptions options);
 }
+/// <summary>Определяет вычисление и проверку контрольной суммы кадра.</summary>
 public interface ICrc
 {
     byte[] GetCrc(byte[] frame);

@@ -7,6 +7,7 @@ using EnergyGate.Apps.Avalonia.Client.ViewModels;
 
 namespace EnergyGate.Apps.Avalonia.Client.Views;
 
+/// <summary>Главное представление Avalonia-клиента и связка тем оформления.</summary>
 public partial class MainView : UserControl
 {
     public MainView()

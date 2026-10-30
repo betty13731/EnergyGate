@@ -15,8 +15,6 @@ public static class SteampowerReportServiceRegistrationExtensions
         services.AddSingleton<IReportPdfExportService>(provider => provider.GetRequiredService<PdfReportExportService>());
         services.AddSingleton<IReportExporter>(provider => provider.GetRequiredService<PdfReportExportService>());
         services.AddSingleton<IReportLayoutProvider, ReportLayoutProvider>();
-        // Email отправка временно отключена.
-        // services.AddSingleton<IReportEmailService, EmailReportService>();
         return services;
     }
 }

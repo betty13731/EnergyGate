@@ -4,6 +4,7 @@ using EnergyGate.Core.Domen.Entities;
 
 namespace EnergyGate.Core.BusinessLogic.Mappings;
 
+/// <summary>Настраивает преобразования сущностей и DTO типов приборов.</summary>
 public class DevTypeMappingsProfile: Profile
 {
     public DevTypeMappingsProfile()

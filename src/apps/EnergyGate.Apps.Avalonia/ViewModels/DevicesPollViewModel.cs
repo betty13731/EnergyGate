@@ -5,6 +5,7 @@ using Avalonia.Data;
 using EnergyGate.Clients.Common.ViewModels;
 
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
+/// <summary>Подготавливает иерархический источник данных для страницы устройств.</summary>
 public partial class DevicesPageViewModel : ViewModelBase
 {
     public AMRViewModel AMRContext { get; } = new();

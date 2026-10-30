@@ -15,10 +15,16 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
         for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
         {
             var sheet = layout.Sheets[sheetIndex];
+            var sheetData = document.Sheets[sheetIndex];
             var title = layout.Sheets.Count == 1 ? layout.Title : $"{layout.Title} — {sheet.Name}";
-            var rows = document.Sheets[sheetIndex].Rows.Select(row => (IReadOnlyList<string>)row
-                .Select((value, columnIndex) => ReportCellFormatter.Format(value, sheet.Columns[columnIndex].Format))
-                .ToArray());
+            var rows = sheetData.Rows.Select((row, rowIndex) =>
+            {
+                var preview = sheetData.PreviewRows?[rowIndex];
+                var values = preview?.Values ?? row
+                    .Select((value, columnIndex) => ReportCellFormatter.Format(value, sheet.Columns[columnIndex].Format))
+                    .ToArray();
+                return new PdfReportRow(values, preview);
+            });
             WriteReport(pdf, title, sheet.Columns, rows);
         }
         pdf.Close();
@@ -28,11 +34,11 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
     {
         using var document = SKDocument.CreatePdf(filePath);
         var reportColumns = columns.Select(column => new ReportColumnDefinition(column.Header, column.Width)).ToArray();
-        WriteReport(document, title, reportColumns, rows);
+        WriteReport(document, title, reportColumns, rows.Select(row => new PdfReportRow(row, null)));
         document.Close();
     }
 
-    private static void WriteReport(SKDocument document, string title, IReadOnlyList<ReportColumnDefinition> columns, IEnumerable<IReadOnlyList<string>> rows)
+    private static void WriteReport(SKDocument document, string title, IReadOnlyList<ReportColumnDefinition> columns, IEnumerable<PdfReportRow> rows)
     {
         const float pageWidth = 842;
         const float pageHeight = 595;
@@ -40,7 +46,7 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
         const float titleHeight = 34;
         const float headerHeight = 24;
         const float rowHeight = 20;
-        var reportRows = rows.Select(row => row.ToArray()).ToArray();
+        var reportRows = rows.ToArray();
         var rowsPerPage = Math.Max(1, (int)((pageHeight - margin * 2 - titleHeight - headerHeight) / rowHeight));
         var pageCount = Math.Max(1, (int)Math.Ceiling(reportRows.Length / (double)rowsPerPage));
         var widthTotal = columns.Sum(column => Math.Max(1, column.Width));
@@ -55,27 +61,29 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
         using var headerFill = new SKPaint { Color = new SKColor(5, 116, 175), Style = SKPaintStyle.Fill };
         using var stripeFill = new SKPaint { Color = new SKColor(243, 247, 250), Style = SKPaintStyle.Fill };
         using var whiteFill = new SKPaint { Color = SKColors.White, Style = SKPaintStyle.Fill };
+        using var icons = reportRows.Any(row => row.Preview is not null) ? new ReportIcons() : null;
 
         for (var pageIndex = 0; pageIndex < pageCount; pageIndex++)
         {
             var canvas = document.BeginPage(pageWidth, pageHeight);
             canvas.DrawText(title, margin, margin + 12, SKTextAlign.Left, titleFont, titlePaint);
             var y = margin + titleHeight;
-            DrawRow(canvas, columns.Select(column => column.Header).ToArray(), columns, columnWidths, margin, y, headerHeight, headerFill, headerFont, headerPaint, borderPaint, false);
+            DrawRow(canvas, columns.Select(column => column.Header).ToArray(), columns, columnWidths, margin, y, headerHeight, headerFill, headerFont, headerPaint, borderPaint, false, null, null);
             y += headerHeight;
             var firstRow = pageIndex * rowsPerPage;
             var endRow = Math.Min(reportRows.Length, firstRow + rowsPerPage);
             for (var rowIndex = firstRow; rowIndex < endRow; rowIndex++)
             {
                 var fill = rowIndex % 2 == 0 ? whiteFill : stripeFill;
-                DrawRow(canvas, reportRows[rowIndex], columns, columnWidths, margin, y, rowHeight, fill, rowFont, rowPaint, borderPaint, true);
+                DrawRow(canvas, reportRows[rowIndex].Values, columns, columnWidths, margin, y, rowHeight, fill, rowFont, rowPaint, borderPaint, true, reportRows[rowIndex].Preview, icons);
                 y += rowHeight;
             }
             document.EndPage();
         }
     }
 
-    private static void DrawRow(SKCanvas canvas, IReadOnlyList<string> values, IReadOnlyList<ReportColumnDefinition> columns, IReadOnlyList<float> widths, float left, float top, float height, SKPaint fill, SKFont font, SKPaint text, SKPaint border, bool alignValues)
+
+    private static void DrawRow(SKCanvas canvas, IReadOnlyList<string> values, IReadOnlyList<ReportColumnDefinition> columns, IReadOnlyList<float> widths, float left, float top, float height, SKPaint fill, SKFont font, SKPaint text, SKPaint border, bool alignValues, ReportPreviewRow? preview, ReportIcons? icons)
     {
         for (var index = 0; index < widths.Count; index++)
         {
@@ -87,10 +95,20 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
                 canvas.Save();
                 canvas.ClipRect(new SKRect(rect.Left + 4, rect.Top, rect.Right - 4, rect.Bottom));
                 var value = values[index] ?? string.Empty;
-                var maximumWidth = Math.Max(0, widths[index] - 8);
+                var textLeft = rect.Left + 4;
+                var hasIcon = alignValues && icons is not null && preview?.IconColumnIndex == index;
+                if (hasIcon)
+                {
+                    var iconSize = Math.Min(16, height - 4);
+                    var iconLeft = textLeft + Math.Max(0, preview!.TreeLevel) * 14 + 16;
+                    var iconTop = rect.MidY - iconSize / 2;
+                    canvas.DrawBitmap(icons!.GetBitmap(preview), new SKRect(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize), SKSamplingOptions.Default);
+                    textLeft = iconLeft + iconSize + 4;
+                }
+                var alignment = hasIcon ? ReportCellAlignment.Left : alignValues ? ReportColumnAlignment.GetAlignment(columns[index]) : ReportCellAlignment.Left;
+                var maximumWidth = Math.Max(0, rect.Right - 4 - textLeft);
                 while (value.Length > 0 && font.MeasureText(value) > maximumWidth)
                     value = value[..^1];
-                var alignment = alignValues ? ReportColumnAlignment.GetAlignment(columns[index]) : ReportCellAlignment.Left;
                 var textAlignment = alignment switch
                 {
                     ReportCellAlignment.Center => SKTextAlign.Center,
@@ -101,12 +119,49 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
                 {
                     ReportCellAlignment.Center => rect.MidX,
                     ReportCellAlignment.Right => rect.Right - 4,
-                    _ => rect.Left + 4
+                    _ => textLeft
                 };
                 canvas.DrawText(value, textX, rect.Top + height - 6, textAlignment, font, text);
                 canvas.Restore();
             }
             left += widths[index];
+        }
+    }
+
+    private sealed record PdfReportRow(IReadOnlyList<string> Values, ReportPreviewRow? Preview);
+
+    private sealed class ReportIcons : IDisposable
+    {
+        private readonly SKBitmap add = LoadBitmap("add.png");
+        private readonly SKBitmap delete = LoadBitmap("delete.png");
+        private readonly SKBitmap info = LoadBitmap("info.png");
+        private readonly SKBitmap folder = LoadBitmap("folder.ico");
+        private readonly SKBitmap openFolder = LoadBitmap("folder_open.ico");
+
+        public SKBitmap GetBitmap(ReportPreviewRow row) => row.IconSign switch
+        {
+            "+" => add,
+            "-" => delete,
+            "__" => info,
+            "" when row.IsExpanded => openFolder,
+            _ => folder
+        };
+
+        public void Dispose()
+        {
+            add.Dispose();
+            delete.Dispose();
+            info.Dispose();
+            folder.Dispose();
+            openFolder.Dispose();
+        }
+
+        private static SKBitmap LoadBitmap(string fileName)
+        {
+            using var stream = typeof(PdfReportExportService).Assembly.GetManifestResourceStream($"EnergyGate.Clients.Common.Assets.{fileName}")
+                ?? throw new InvalidOperationException($"Не найден ресурс иконки PDF: {fileName}.");
+            return SKBitmap.Decode(stream)
+                ?? throw new InvalidDataException($"Не удалось загрузить иконку PDF: {fileName}.");
         }
     }
 }

@@ -3,8 +3,10 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 namespace EnergyGate.Common.Abstractions
 {
+    /// <summary>Проверяет доступность узла сети с помощью ICMP-запросов.</summary>
     public static class NetExtensions
     {
+        /// <summary>Выполняет одиночную проверку доступности IP-адреса.</summary>
         public static async Task<ObjectStatus> GetIPStatus(string ip)
         {
             var replyStatus = new ObjectStatus();
@@ -28,6 +30,7 @@ namespace EnergyGate.Common.Abstractions
             }
             return replyStatus;
         }
+        /// <summary>Повторяет проверку IP-адреса до успеха или истечения тайм-аута.</summary>
         public static async Task<ObjectStatus> GetIPStatusSuccess(string ip)
         {
             var replyStatus = new ObjectStatus();

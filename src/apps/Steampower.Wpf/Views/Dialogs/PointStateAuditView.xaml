@@ -17,7 +17,6 @@
         <!-- Заголовок и карточки статистики -->
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel DockPanel.Dock="Left">
-                <TextBlock Text="Результаты сверки параметров точек" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding PeriodInfo}" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}" FontSize="13" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

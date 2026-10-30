@@ -6,7 +6,7 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace Steampower.Wpf.Services;
 
-/// <summary>Адаптирует клиентские операции экспорта, почты и диалогов к WPF-сервисам.</summary>
+/// <summary>Связывает общие экспортные и диалоговые контракты с реализациями WPF.</summary>
 public class SteampowerUiServices(
     ISteampowerReportExportService exportService,
     IReportPdfExportService pdfExportService,
@@ -14,6 +14,9 @@ public class SteampowerUiServices(
 {
     public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows) =>
         exportService.ExportReport(filePath, sheetName, headers, rows);
+
+    public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, IEnumerable<ReportPreviewRow> previewRows) =>
+        exportService.ExportReport(filePath, sheetName, headers, rows, previewRows);
 
     public void ExportPoints(string filePath, IEnumerable<WorkspaceNodeViewModel> points, IEnumerable<DailyMeasurementViewModel> dailyRows) =>
         exportService.ExportPoints(filePath, points, dailyRows);

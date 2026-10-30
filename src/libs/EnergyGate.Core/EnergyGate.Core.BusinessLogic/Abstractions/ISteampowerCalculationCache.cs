@@ -1,5 +1,6 @@
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 
+/// <summary>Контракт временного и постоянного кэша расчётов Steampower.</summary>
 public interface ISteampowerCalculationCache
 {
     Task<T?> TryGetAsync<T>(string key, TimeSpan lifetime, CancellationToken cancellationToken);

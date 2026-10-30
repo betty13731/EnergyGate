@@ -11,8 +11,10 @@ namespace EnergyGate.Clients.Common.ViewModels;
 //    for (int i = 0; i < sorted.Count(); i++)
 //        collection.Move(collection.IndexOf(sorted[i]), i);
 //}
+/// <summary>Базовый класс ViewModel с поддержкой уведомлений об изменении свойств.</summary>
 public class ViewModelBase : ObservableObject { }
 
+/// <summary>Управляет списком устройств опроса и обновляет их состояние по сообщениям.</summary>
 public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemMessage>,IRecipient<ServiceStatusItemMessage>
 {
 
@@ -97,9 +99,7 @@ public partial class MainWindowViewModel : ViewModelBase, IRecipient<DeviceItemM
     [ObservableProperty]
     public partial string Message{ get; set; }
 
-    /// <summary>
-    /// Gets the current value of the counter.
-    /// </summary>
+    /// <summary>Обновляет отображаемые статус и сообщение выбранного устройства.</summary>
     private void RefreshDeviceItem(DeviceItem? item)
     {
         try

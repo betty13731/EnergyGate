@@ -9,6 +9,7 @@ using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
+/// <summary>Получает показания и архивные данные точки учёта СЭТ-ПСЧ.</summary>
 public class SetPsch : AccPointDevice
 {
     private (byte[], DateTime)? lastPointer;

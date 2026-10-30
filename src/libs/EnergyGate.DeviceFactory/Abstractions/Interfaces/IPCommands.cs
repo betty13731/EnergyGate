@@ -3,6 +3,7 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
+/// <summary>Хранит код команды прибора и ожидаемый размер ответа.</summary>
 public class PointCommandContext(PointCommandType type, byte[] command, int bytesRead)
 {
     private byte[]? _command = command;
@@ -14,6 +15,7 @@ public class PointCommandContext(PointCommandType type, byte[] command, int byte
     public int BytesRead => _bytesRead;
 }
 
+/// <summary>Определяет набор команд и выполнение команды прибора.</summary>
 public interface IPCommands
 {
     PointsFamily Family { get; }

@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 namespace EnergyGate.Core.Domen.Entities;
+/// <summary>Измерение напряжения прибора.</summary>
 [Table("u1")]
 [Index(nameof(AccPointId), nameof(Date),IsUnique =true, Name = "device_id")]
 public class Voltage 

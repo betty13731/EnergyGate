@@ -5,16 +5,20 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.ViewModels.Dialogs;
 
+/// <summary>Вариант прибора, доступный для привязки к узлу шаблона.</summary>
 public record TemplatePointOption(int Id, string Name, string Address, string Caption, bool IsMissing = false)
 {
     public string DisplayName => Id == 0 ? "(не выбрано)" : IsMissing ? $"ID {Id} (прибор не найден)" : $"{Name} [ID/CA:{Id}/{Address}]";
 }
 
+/// <summary>Подписанный тип узла, доступный в редакторе шаблона.</summary>
 public record TemplateNodeTypeOption(ObjectType Value, string Name);
 
+/// <summary>Изменения узла шаблона, подтвержденные пользователем.</summary>
 public record TemplateNodeEdit(string Name, ObjectType Type, string Sign, double? Koe, int? PointId, int? PointIdT,
     string? PointName, string? PointAddress, string? PointCaption, string Code1C);
 
+/// <summary>Состояние и проверка пользовательского ввода для узла шаблона.</summary>
 public partial class TemplateNodeEditorViewModel : DialogViewModelBase
 {
     private readonly DocumentType documentType;
@@ -74,6 +78,7 @@ public partial class TemplateNodeEditorViewModel : DialogViewModelBase
         selectedPointIdT = typeIdT == 0 ? null : typeIdT;
     }
 
+    /// <summary>Проверяет поля редактора и возвращает подготовленные изменения узла.</summary>
     protected override void Accept()
     {
         double? koe = null;

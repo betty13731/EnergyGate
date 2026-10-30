@@ -14,6 +14,7 @@ using static CommunityToolkit.Mvvm.DependencyInjection.Ioc;
 
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
 
+/// <summary>Управляет навигацией главного окна и общим статусом клиента.</summary>
 public partial class MainViewModel : ViewModelBase, IRecipient<ServiceStatusItemMessage>
 {
     public StatusBarManager StatusBarManager { get; } = new();
@@ -71,6 +72,7 @@ public partial class MainViewModel : ViewModelBase, IRecipient<ServiceStatusItem
     
     [ObservableProperty] 
     public partial Control CurrentPage { get; set; }
+    /// <summary>Выбирает представление, соответствующее активному пункту навигации.</summary>
     private void SetCurrentPage()
     {
         if (SelectedCategory is Category cat && cat.Name is "Devices")
@@ -116,16 +118,21 @@ public partial class MainViewModel : ViewModelBase, IRecipient<ServiceStatusItem
         }
     }
 }
+/// <summary>Базовый тип элементов навигации главного окна.</summary>
 public abstract class CategoryBase { }
+
+/// <summary>Пункт навигации с названием, значком и подсказкой.</summary>
 public class Category : CategoryBase
 {
     public string Name { get; set; }
     public string ToolTip { get; set; }
     public Symbol Icon { get; set; }
 }
+/// <summary>Разделитель между группами пунктов навигации.</summary>
 public class Separator : CategoryBase
 { }
 
+/// <summary>Выбирает шаблон представления для пункта навигации или разделителя.</summary>
 public class MenuItemTemplateSelector : DataTemplateSelector
 {
     [Content]
@@ -133,6 +140,7 @@ public class MenuItemTemplateSelector : DataTemplateSelector
 
     public IDataTemplate SeparatorTemplate { get; set; }
 
+    /// <summary>Возвращает шаблон элемента или шаблон-разделитель.</summary>
     protected override IDataTemplate SelectTemplateCore(object item)
     {
         return item is Separator ? SeparatorTemplate : ItemTemplate;

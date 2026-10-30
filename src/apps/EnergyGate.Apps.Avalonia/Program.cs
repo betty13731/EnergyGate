@@ -3,6 +3,7 @@ using System;
 
 namespace EnergyGate.Apps.Avalonia.Client
 {
+    /// <summary>Точка входа и конфигурация desktop-приложения Avalonia.</summary>
     internal sealed class Program
     {
         // Initialization code. Don't use any Avalonia, third-party APIs or any

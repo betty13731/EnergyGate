@@ -2,6 +2,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
+/// <summary>Содержит данные для добавления узла в структуру шаблона.</summary>
 public class CreateTreeSchemaDto
 {
     public DocumentType DocId { get; init; }

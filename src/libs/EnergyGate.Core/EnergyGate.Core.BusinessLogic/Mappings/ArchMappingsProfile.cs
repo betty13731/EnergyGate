@@ -5,6 +5,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Mappings;
 
+/// <summary>Настраивает преобразования сущностей и DTO архивных данных.</summary>
 public class ArchMappingsProfile : Profile
 {
     public ArchMappingsProfile()

@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 namespace EnergyGate.Core.Domen.Entities;
 
+/// <summary>Сообщение об ошибке, полученное при опросе прибора.</summary>
 [Table("errors")]
 [Keyless]
 [Index(nameof(Date), nameof(AccPointId), Name = "device_id")]

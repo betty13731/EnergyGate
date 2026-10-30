@@ -8,6 +8,7 @@ using EnergyGate.Common.Enums;
 using Avalonia.Media;
 namespace EnergyGate.Apps.Avalonia.Client.Converters;
 
+/// <summary>Преобразует состояние опроса устройства в цвет кисти Avalonia.</summary>
 public class StatusColorConverter : IValueConverter
 {
     public static readonly StatusColorConverter Instance = new();

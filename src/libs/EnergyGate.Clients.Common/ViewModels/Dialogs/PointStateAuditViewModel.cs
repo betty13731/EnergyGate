@@ -6,6 +6,7 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.Clients.Common.ViewModels.Dialogs;
 
+/// <summary>Представляет результаты сверки состояния приборов с архивом.</summary>
 public partial class PointStateAuditViewModel : DialogViewModelBase
 {
     private readonly PointStateAuditReport _report;
@@ -61,6 +62,7 @@ public partial class PointStateAuditViewModel : DialogViewModelBase
         FilterText = string.Empty;
     }
 
+    /// <summary>Копирует текущий отфильтрованный отчет сверки в буфер обмена.</summary>
     [RelayCommand]
     private async Task CopyToClipboardAsync()
     {

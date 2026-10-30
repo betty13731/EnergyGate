@@ -10,66 +10,65 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
             <RowDefinition Height="150" />
+            <RowDefinition Height="50" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+        <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,0" />
 
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
-                Padding="10" Margin="0,0,0,12"
+                Padding="10" Margin="0,0,0,6"
                 Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,12,8" />
-                <ComboBox Width="680" Margin="4" Padding="8,5"
+                <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap"/>
+                <ComboBox HorizontalAlignment="Left"
                           ItemsSource="{Binding StructureOptions}"
                           DisplayMemberPath="Label"
                           SelectedValuePath="Choice"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
-            </StackPanel>
-        </Border>
-
-        <CheckBox Grid.Row="2" Margin="0,0,0,12"
-                  Content="Перед формированием удалить архив из базы и кеш выбранного периода"
+                <CheckBox Grid.Row="2" Margin="0,0,0,5"
+                  Content="Сначала удалить архив из базы и кеша"
                   IsChecked="{Binding DeleteArchiveAndCache}"
                   IsEnabled="{Binding CanStart}"
                   Visibility="{Binding IsDeleteOptionVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+        </Border>
+        <ListBox Grid.Row="2" ItemsSource="{Binding Stages}" IsHitTestVisible="False"
+                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" ScrollViewer.VerticalScrollBarVisibility="Disabled"/>
 
-        <ListBox Grid.Row="3" ItemsSource="{Binding Stages}" IsHitTestVisible="False"
-                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" />
-
-        <ListBox x:Name="LogList" Grid.Row="4" ItemsSource="{Binding LogEntries}"
-                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" Margin="0,12,0,0"
-                 MaxHeight="220" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <!--<ListBox x:Name="LogList" Grid.Row="3" ItemsSource="{Binding LogEntries}"
+                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" Margin="0,0,0,0"
+                 MaxHeight="220" ScrollViewer.VerticalScrollBarVisibility="Auto" />-->
 
         <!-- Панель запроса подтверждения -->
-        <Border Grid.Row="5" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
-                Padding="10" Margin="0,12,0,0"
+        <Grid Grid.Row="4">
+            <Border Grid.Row="4" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
+                Padding="10" Margin="0,0,0,0"
                 Visibility="{Binding IsBooleanConfirmation, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Grid>
-                <StackPanel>
-                    <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,12,0" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                    <Button Content="Да" MinWidth="70" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
-                    <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" />
-                </StackPanel>
-            </Grid>
-        </Border>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,12,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="Да" MinWidth="70" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
+                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" />
+                    </StackPanel>
+                </Grid>
 
-        <!-- Итоговое сообщение -->
-        <TextBlock Grid.Row="5" VerticalAlignment="Center" Margin="0,12,0,0" TextWrapping="Wrap"
-                   Text="{Binding FooterMessage}"
-                   Visibility="{Binding IsFinished, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
+            </Border>
+            <!-- Итоговое сообщение -->
+            <TextBlock VerticalAlignment="Center" Margin="0,0,0,0" TextWrapping="Wrap"
+    Text="{Binding FooterMessage}"
+    Visibility="{Binding IsFinished, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </Grid>
         <!-- Панель действий формирования -->
-        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
             <Button Content="Начать" IsDefault="True" MinWidth="100" Margin="0,0,8,0"
                     Command="{Binding StartCommand}"
                     IsEnabled="{Binding CanBegin}"

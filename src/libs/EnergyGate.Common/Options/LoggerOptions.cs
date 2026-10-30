@@ -2,6 +2,8 @@
 using Microsoft.Extensions.Logging;
 
 namespace EnergyGate.Common.Options;
+
+/// <summary>Параметры уровней, форматов и назначений журналирования.</summary>
 public class LoggerOptions 
 {
     /// <summary>Путь к файлу логов с шаблоном для ротации (например: "logs/log-.txt").</summary>

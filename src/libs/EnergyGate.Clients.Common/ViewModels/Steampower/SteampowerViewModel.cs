@@ -6,20 +6,19 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Services;
 using EnergyGate.Clients.Common.Messages.Steampower;
-using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
+/// <summary>Общее состояние Steampower и маршрутизация команд между рабочими вкладками.</summary>
 public partial class SteampowerViewModel : ViewModelBase,    IRecipient<SteampowerNodeSelectedMessage>,
     IRecipient<SteampowerWorkflowProgressMessage>
 {
     private readonly IMessenger messenger;
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
-    private readonly IDialogService dialogService;
     internal IReportExportWorkflow? ReportExportWorkflow { get; }
     private bool hasAttemptedInitialLoad;
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool isBusy;
@@ -56,6 +55,7 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     public SummaryViewModel Summary { get; }
     public IRelayCommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
 
+    /// <summary>Запускает предпросмотр отчета активной вкладки.</summary>
     [RelayCommand(CanExecute = nameof(CanPrintSelectedTab))]
     private void PrintSelectedTab()
     {
@@ -70,6 +70,7 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         }
     }
 
+    /// <summary>Запускает экспорт данных активной вкладки.</summary>
     [RelayCommand(CanExecute = nameof(CanExportSelectedTab))]
     private void ExportSelectedTab()
     {
@@ -105,32 +106,6 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         5 => Templates.ExportSelectedTemplateCommand.CanExecute(null),
         _ => false
     };
-
-    /* Email sending is temporarily disabled.
-    [RelayCommand(CanExecute = nameof(CanSendEmailForSelectedTab))]
-    private async Task SendEmailForSelectedTabAsync()
-    {
-        var dialog = new EmailRecipientDialogViewModel();
-        if (await dialogService.ShowDialogAsync(dialog) != true) return;
-
-        IsBusy = true;
-        try
-        {
-            if (SelectedTabIndex == 0)
-                await Calculation.SendEmailAsync(dialog.RecipientEmail);
-            else if (SelectedTabIndex == 1)
-                await SppReport.SendEmailAsync(dialog.RecipientEmail);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private bool CanSendEmailForSelectedTab() => !IsBusy
-        && (SelectedTabIndex == 0 && Calculation.ReportRows.Count > 0
-            || SelectedTabIndex == 1 && SppReport.ReportRows.Count > 0);
-    */
 
     [RelayCommand(CanExecute = nameof(CanToggleActiveTree))]
     private void ToggleActiveTree()
@@ -170,14 +145,13 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         this.messenger = WeakReferenceMessenger.Default;
         pointStateAuditDialogService = uiServices;
         calculationWorkflowDialogService = uiServices;
-        dialogService = uiServices;
         this.messenger.RegisterAll(this);
         var period = ReportPeriod.Current(DateTime.Today);
         selectedDate = period.Date;
         selectedChoice = period.Choice;
         selectedPeriod = period;
-        Calculation = new(this, uiServices, uiServices, uiServices, uiServices, uiServices);
-        SppReport = new(this, uiServices, uiServices, uiServices, uiServices);
+        Calculation = new(this, uiServices, uiServices, uiServices, uiServices);
+        SppReport = new(this, uiServices, uiServices, uiServices);
         Points = new(this, uiServices, uiServices, uiServices);
         Templates = new(this, uiServices, uiServices, uiServices, uiServices);
         Summary = new(this, uiServices, uiServices, uiServices);

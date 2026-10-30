@@ -7,7 +7,7 @@ using MQTTnet.Diagnostics.Logger;
 using MQTTnet.Protocol;
 namespace EnergyGate.Apps.Wpf.Client.Services;
 
-
+/// <summary>Перенаправляет диагностические сообщения MQTT в цветной вывод консоли.</summary>
 public static class MqttNetConsoleLogger
 {
     static readonly object _lock = new object();
@@ -60,11 +60,13 @@ public static class MqttNetConsoleLogger
         PrintToConsole(output.ToString(), color);
     }
 }
+/// <summary>Контракт запуска и остановки вспомогательного сервиса.</summary>
 public interface IService
 {
     void Start();
     void Stop();
 }
+/// <summary>Запускает MQTT-брокер и публикует тестовые сообщения.</summary>
 public class MqttService : IService
 {
     private CancellationTokenSource? wtoken;

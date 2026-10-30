@@ -4,6 +4,7 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
+/// <summary>Предоставляет данные суточной расшифровки для привязок UI.</summary>
 public class DailyMeasurementViewModel(DailyMeasurementModel model) : ViewModelBase
 {
     public DailyMeasurementModel Model { get; } = model;
