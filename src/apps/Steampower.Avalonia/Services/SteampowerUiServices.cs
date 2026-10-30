@@ -26,9 +26,9 @@ public class SteampowerUiServices(
 
     public Task<string?> SelectFileAsync(string fileName) => dialogs.SelectFileAsync(fileName);
     public Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows) =>
-        dialogs.ShowPreviewAsync(title, columns, rows);
+        throw new NotSupportedException("Табличный предпросмотр и печать отключены в Avalonia.");
     public Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows) =>
-        dialogs.ShowPreviewWithIconsAsync(title, columns, rows);
+        throw new NotSupportedException("Табличный предпросмотр и печать отключены в Avalonia.");
 
     public Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false) =>
         dialogs.ShowAsync(node, documentType, points, clearName);

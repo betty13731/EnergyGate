@@ -44,6 +44,8 @@ public partial class App : Application
 		services.AddSingleton<DialogMessageHandler>();
 		services.AddSingleton<CalculationWorkflowDialogService>();
 		services.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
+		services.AddSingleton<IReportExportDialogService, WpfReportExportDialogService>();
+		services.AddSingleton<IReportExportWorkflow, ReportExportWorkflow>();
 		services.AddSingleton<SteampowerViewModel>();
 		services.AddSingleton(sp => new MainWindow { DataContext = sp.GetRequiredService<SteampowerViewModel>() });
 		return services.BuildServiceProvider();

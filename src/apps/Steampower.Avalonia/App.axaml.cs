@@ -46,6 +46,8 @@ public partial class App : Application
                 serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
                 serviceCollection.AddClientDialogServices();
                 serviceCollection.AddSingleton<AvaloniaDialogService>();
+                serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
+                serviceCollection.AddSingleton<IReportExportWorkflow, ReportExportWorkflow>();
                 serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
                 serviceCollection.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
                 serviceCollection.AddSingleton<SteampowerViewModel>();

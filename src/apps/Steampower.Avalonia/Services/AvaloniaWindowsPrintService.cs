@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Runtime.InteropServices;
+using DotPdfium.Abstractions;
+using DotPdfium.Models;
 
 namespace Steampower.Avalonia.Services;
 
@@ -12,13 +14,19 @@ internal static class AvaloniaWindowsPrintService
     private const int NoPageNumbers = 0x00000008;
     private const int UseDeviceModeCopiesAndCollate = 0x00040000;
 
-    internal static async Task<bool> PrintAsync(
+    internal static async Task PrintPdfAsync(
         string title,
-        IReadOnlyList<(string Header, double Width)> columns,
-        IReadOnlyList<string[]> rows)
+        IPdfDocument pdfDocument,
+        int fromPage,
+        int toPage,
+        CancellationToken cancellationToken)
     {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Печать PDF через системный диалог поддерживается только в Windows.");
+
+        using var firstPage = pdfDocument.GetPage(fromPage - 1);
         using var document = new PrintDocument { DocumentName = title };
-        document.DefaultPageSettings.Landscape = true;
+        document.DefaultPageSettings.Landscape = firstPage.WidthF > firstPage.HeightF;
         document.DefaultPageSettings.Margins = new Margins(25, 25, 25, 25);
 
         var a4 = document.PrinterSettings.PaperSizes
@@ -43,16 +51,47 @@ internal static class AvaloniaWindowsPrintService
                 var error = GetPrintDialogError();
                 if (error != 0)
                     throw new Win32Exception((int)error);
-                return false;
+                throw new OperationCanceledException("Пользователь отменил печать.");
             }
 
             document.PrinterSettings.SetHdevnames(dialog.DeviceNames);
             document.PrinterSettings.SetHdevmode(dialog.DeviceMode);
             document.DefaultPageSettings.SetHdevmode(dialog.DeviceMode);
-            var pagination = new PrintPagination();
-            document.PrintPage += (_, args) => DrawPage(args, title, columns, rows, pagination);
-            await Task.Run(document.Print);
-            return true;
+
+            var pageNumber = fromPage;
+            document.PrintPage += (_, args) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var graphics = args.Graphics ?? throw new InvalidOperationException("Печатный контекст недоступен.");
+                using var page = pdfDocument.GetPage(pageNumber - 1);
+                var dpi = Math.Min(Math.Min(graphics.DpiX, graphics.DpiY), 300f);
+                var width = Math.Max(1, (int)Math.Ceiling(page.WidthF * dpi / 72));
+                var height = Math.Max(1, (int)Math.Ceiling(page.HeightF * dpi / 72));
+                using var stream = page.RenderStream(
+                    width,
+                    height,
+                    1,
+                    1,
+                    default,
+                    PdfRenderFlags.ForPrinting | PdfRenderFlags.Annotations);
+                using var image = Image.FromStream(stream);
+
+                var bounds = args.MarginBounds;
+                var scale = Math.Min(bounds.Width / (float)image.Width, bounds.Height / (float)image.Height);
+                var destinationWidth = image.Width * scale;
+                var destinationHeight = image.Height * scale;
+                var destination = new RectangleF(
+                    bounds.Left + (bounds.Width - destinationWidth) / 2,
+                    bounds.Top + (bounds.Height - destinationHeight) / 2,
+                    destinationWidth,
+                    destinationHeight);
+                graphics.DrawImage(image, destination);
+
+                pageNumber++;
+                args.HasMorePages = pageNumber <= toPage;
+            };
+
+            await Task.Run(document.Print, cancellationToken);
         }
         finally
         {
@@ -63,97 +102,6 @@ internal static class AvaloniaWindowsPrintService
             if (dialog.DeviceNames != IntPtr.Zero)
                 GlobalFree(dialog.DeviceNames);
         }
-    }
-
-    private static void DrawPage(
-        PrintPageEventArgs args,
-        string title,
-        IReadOnlyList<(string Header, double Width)> columns,
-        IReadOnlyList<string[]> rows,
-        PrintPagination pagination)
-    {
-        const float titleHeight = 34;
-        const float headerHeight = 30;
-        const float rowHeight = 27;
-
-        var bounds = args.MarginBounds;
-        var graphics = args.Graphics;
-        var totalColumnWidth = columns.Sum(column => Math.Max(1, column.Width));
-        var columnWidths = columns
-            .Select(column => bounds.Width * (float)(Math.Max(1, column.Width) / totalColumnWidth))
-            .ToArray();
-
-        using var titleFont = new Font("Arial", 16, FontStyle.Bold, GraphicsUnit.Point);
-        using var headerFont = new Font("Arial", 8, FontStyle.Bold, GraphicsUnit.Point);
-        using var rowFont = new Font("Arial", 8, FontStyle.Regular, GraphicsUnit.Point);
-        using var titleBrush = new SolidBrush(Color.FromArgb(79, 79, 79));
-        using var headerBrush = new SolidBrush(Color.White);
-        using var rowBrush = new SolidBrush(Color.FromArgb(79, 79, 79));
-        using var headerFill = new SolidBrush(Color.FromArgb(5, 116, 175));
-        using var alternateFill = new SolidBrush(Color.FromArgb(243, 247, 250));
-        using var borderPen = new Pen(Color.FromArgb(221, 216, 205), 0.5f);
-        using var headerFormat = new StringFormat
-        {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap
-        };
-        using var rowFormat = new StringFormat
-        {
-            Alignment = StringAlignment.Near,
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces
-        };
-
-        var x = (float)bounds.Left;
-        var y = (float)bounds.Top;
-        graphics.DrawString(title, titleFont, titleBrush, x, y);
-        y += titleHeight;
-        DrawRow(graphics, columns.Select(column => column.Header).ToArray(), columnWidths, x, y, headerHeight, headerFill, headerBrush, borderPen, headerFont, headerFormat);
-        y += headerHeight;
-
-        while (pagination.CurrentRow < rows.Count && y + rowHeight <= bounds.Bottom)
-        {
-            var fill = pagination.CurrentRow % 2 == 0 ? Brushes.White : alternateFill;
-            DrawRow(graphics, rows[pagination.CurrentRow], columnWidths, x, y, rowHeight, fill, rowBrush, borderPen, rowFont, rowFormat);
-            y += rowHeight;
-            pagination.CurrentRow++;
-        }
-
-        args.HasMorePages = pagination.CurrentRow < rows.Count;
-        if (!args.HasMorePages)
-            pagination.CurrentRow = 0;
-    }
-
-    private static void DrawRow(
-        Graphics graphics,
-        IReadOnlyList<string> values,
-        IReadOnlyList<float> widths,
-        float left,
-        float top,
-        float height,
-        Brush fill,
-        Brush textBrush,
-        Pen borderPen,
-        Font font,
-        StringFormat format)
-    {
-        for (var index = 0; index < widths.Count; index++)
-        {
-            var cell = new RectangleF(left, top, widths[index], height);
-            graphics.FillRectangle(fill, cell);
-            graphics.DrawRectangle(borderPen, cell.X, cell.Y, cell.Width, cell.Height);
-            if (index < values.Count)
-                graphics.DrawString(values[index] ?? string.Empty, font, textBrush, RectangleF.Inflate(cell, -4, 0), format);
-            left += widths[index];
-        }
-    }
-
-    private sealed class PrintPagination
-    {
-        public int CurrentRow { get; set; }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

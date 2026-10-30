@@ -1,20 +1,23 @@
-using Avalonia;
-using CommunityToolkit.Mvvm.ComponentModel;
+using AvaloniaPdfiumViewer;
 using CommunityToolkit.Mvvm.Input;
+using DotPdfium.Abstractions;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using Steampower.Avalonia.Services;
 
 namespace Steampower.Avalonia.ViewModels.Dialogs;
 
-public sealed class ReportPreviewViewModel : ObservableObject
+public partial class ReportPreviewViewModel : DialogViewModelBase
 {
-    private string status = string.Empty;
+    private IPdfDocument? pdfDocument;
 
-    public string Title { get; }
-    public IReadOnlyList<(string Header, double Width)> Columns { get; }
-    public IReadOnlyList<ReportPreviewItem> Rows { get; }
+    private string status = string.Empty;
+    public string PreviewFormat { get; }
+    public string PdfPath { get; }
     public IReadOnlyList<ReportPreviewPage> Pages { get; }
-    public IAsyncRelayCommand SavePdfCommand { get; }
-    public IAsyncRelayCommand PrintCommand { get; }
+    public bool ShowPdfViewer { get; }
+    public bool ShowTabularPreview => !ShowPdfViewer;
+    public IPdfPrintService? PdfPrintService { get; }
 
     public string Status
     {
@@ -22,54 +25,99 @@ public sealed class ReportPreviewViewModel : ObservableObject
         set => SetProperty(ref status, value);
     }
 
-    public ReportPreviewViewModel(
-        string title,
-        IReadOnlyList<(string Header, double Width)> columns,
-        IReadOnlyList<ReportPreviewItem> rows,
-        Func<ReportPreviewViewModel, Task> savePdf,
-        Func<ReportPreviewViewModel, Task> print)
+    public ReportPreviewViewModel(ReportLayout layout, ReportDocument document, ReportProvider provider, string outputPath)
     {
-        Title = title;
-        Columns = columns;
-        Rows = rows;
-        SavePdfCommand = new AsyncRelayCommand(() => savePdf(this));
-        PrintCommand = new AsyncRelayCommand(() => print(this));
-
-        var pageRows = rows.Chunk(24).ToArray();
-        if (pageRows.Length == 0) pageRows = [[]];
-        Pages = pageRows.Select((page, index) =>
-            new ReportPreviewPage($"Страница {index + 1} из {pageRows.Length}", page)).ToArray();
+        Title = layout.Title;
+        PreviewFormat = provider == ReportProvider.Pdf ? "Предпросмотр PDF" : "Предпросмотр Excel";
+        PdfPath = outputPath;
+        ShowPdfViewer = provider == ReportProvider.Pdf;
+        Pages = ShowPdfViewer ? [] : CreatePages(layout, document);
+        PdfPrintService = ShowPdfViewer ? new AvaloniaPdfPrintService(outputPath, layout.Title) : null;
+        status = $"Сохранено: {outputPath}";
+        ConfigureWindow();
     }
-}
 
-public sealed record ReportPreviewPage(string Header, IReadOnlyList<ReportPreviewItem> Rows);
+    public void SetPdfDocument(IPdfDocument? document) => pdfDocument = document;
 
-public sealed class ReportPreviewItem
-{
-    public IReadOnlyList<string> Values { get; }
-    public IReadOnlyList<ReportPreviewCell> Cells { get; }
-    private readonly ReportPreviewRow? icon;
+    public void SetPdfLoadError(Exception exception) => Status = $"Ошибка открытия PDF: {exception.Message}";
 
-    public ReportPreviewItem(IReadOnlyList<string> values, ReportPreviewRow? icon = null)
+    [RelayCommand]
+    private async Task PrintCurrentPdfPageAsync(int pageIndex)
     {
-        Values = values;
-        this.icon = icon;
-        Cells = values.Select((value, index) =>
+        if (pdfDocument is null)
         {
-            var cellIcon = icon is { } previewIcon && previewIcon.IconColumnIndex == index ? previewIcon : null;
-            return new ReportPreviewCell(
-                value,
-                cellIcon is not null,
-                cellIcon?.IconSign ?? string.Empty,
-                cellIcon?.IsExpanded == true,
-                cellIcon is null ? default : new Thickness(Math.Max(0, cellIcon.TreeLevel) * 18, 0, 0, 0));
-        }).ToArray();
+            Status = "PDF ещё не загружен.";
+            return;
+        }
+
+        await PrintPdfPagesAsync(pageIndex + 1, pageIndex + 1);
     }
 
-    public string[] ToPdfValues()
+    [RelayCommand]
+    private async Task PrintAllPdfPagesAsync()
     {
-        return icon?.ToPdfValues() ?? Values.ToArray();
+        if (pdfDocument is null)
+        {
+            Status = "PDF ещё не загружен.";
+            return;
+        }
+
+        await PrintPdfPagesAsync(1, pdfDocument.PageCount);
     }
+
+    private async Task PrintPdfPagesAsync(int firstPage, int lastPage)
+    {
+        if (pdfDocument is null || PdfPrintService is not AvaloniaPdfPrintService printService)
+        {
+            Status = "PDF ещё не загружен.";
+            return;
+        }
+
+        try
+        {
+            await printService.PrintPagesAsync(pdfDocument, firstPage, lastPage, CancellationToken.None);
+            Status = firstPage == lastPage
+                ? $"Страница {firstPage} отправлена на печать."
+                : $"Страницы {firstPage}–{lastPage} отправлены на печать.";
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Печать отменена.";
+        }
+        catch (Exception exception)
+        {
+            Status = $"Ошибка печати: {exception.Message}";
+        }
+    }
+
+    private void ConfigureWindow()
+    {
+        ShowOkButton = false;
+        ShowCancelButton = false;
+        CanResize = true;
+        WindowWidth = 1200;
+        WindowHeight = 740;
+        MinWindowWidth = 720;
+        MinWindowHeight = 420;
+    }
+
+    private static IReadOnlyList<ReportPreviewPage> CreatePages(ReportLayout layout, ReportDocument document)
+    {
+        var pages = new List<ReportPreviewPage>();
+        for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
+        {
+            var sheet = layout.Sheets[sheetIndex];
+            var items = CreateItems(document.Sheets[sheetIndex], sheet);
+            pages.Add(new ReportPreviewPage(sheet.Name, sheet.Columns, items));
+        }
+        return pages;
+    }
+
+    private static IReadOnlyList<ReportPreviewItem> CreateItems(ReportSheetData data, ReportSheetDefinition sheet) =>
+        data.Rows.Select(row => new ReportPreviewItem(row.Select((value, index) =>
+            ReportCellFormatter.Format(value, sheet.Columns[index].Format)).ToArray())).ToArray();
 }
 
-public sealed record ReportPreviewCell(string Value, bool HasIcon, string IconSign, bool IsExpanded, Thickness Indent);
+public record ReportPreviewPage(string Header, IReadOnlyList<ReportColumnDefinition> Columns, IReadOnlyList<ReportPreviewItem> Rows);
+
+public record ReportPreviewItem(IReadOnlyList<string> Values);

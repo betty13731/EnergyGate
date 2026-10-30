@@ -1,12 +1,45 @@
 using ClosedXML.Excel;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 
 
 namespace EnergyGate.Clients.Common.Services;
 
-public class ExcelExportService : ISteampowerReportExportService
+public class ExcelExportService : ISteampowerReportExportService, IReportExporter
 {
+    public ReportProvider Provider => ReportProvider.Excel;
+
+    public void Export(string filePath, ReportLayout layout, ReportDocument document)
+    {
+        ReportDocumentValidator.Validate(layout, document);
+        using var workbook = new XLWorkbook();
+        for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
+        {
+            var sheetDefinition = layout.Sheets[sheetIndex];
+            var sheet = workbook.Worksheets.Add(sheetDefinition.Name);
+            var columns = sheetDefinition.Columns;
+            WriteHeader(sheet, columns.Select(column => column.Header).ToArray());
+
+            var rowNumber = 2;
+            foreach (var values in document.Sheets[sheetIndex].Rows)
+            {
+                for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
+                {
+                    var cell = sheet.Cell(rowNumber, columnIndex + 1);
+                    SetValue(cell, values[columnIndex]);
+                    if (!string.IsNullOrEmpty(columns[columnIndex].Format))
+                        cell.Style.NumberFormat.Format = columns[columnIndex].Format;
+                }
+                rowNumber++;
+            }
+            FormatSheet(sheet);
+            for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
+                sheet.Column(columnIndex + 1).Width = Math.Clamp(columns[columnIndex].Width / 7, 8, 60);
+        }
+        workbook.SaveAs(filePath);
+    }
+
     public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows)
     {
         using var workbook = new XLWorkbook();
@@ -118,6 +151,43 @@ public class ExcelExportService : ISteampowerReportExportService
     private static void SetNumber(IXLCell cell, double? value)
     {
         if (value.HasValue) cell.Value = value.Value;
+    }
+
+    private static void SetValue(IXLCell cell, object? value)
+    {
+        switch (value)
+        {
+            case null:
+                cell.Value = string.Empty;
+                break;
+            case DateTime date:
+                cell.Value = date;
+                break;
+            case DateOnly date:
+                cell.Value = date.ToDateTime(TimeOnly.MinValue);
+                break;
+            case double number:
+                cell.Value = number;
+                break;
+            case float number:
+                cell.Value = number;
+                break;
+            case decimal number:
+                cell.Value = (double)number;
+                break;
+            case int number:
+                cell.Value = number;
+                break;
+            case long number:
+                cell.Value = number;
+                break;
+            case bool boolean:
+                cell.Value = boolean;
+                break;
+            default:
+                cell.Value = Convert.ToString(value, System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty;
+                break;
+        }
     }
 
     private static void FormatSheet(IXLWorksheet sheet)

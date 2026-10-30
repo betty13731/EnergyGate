@@ -11,9 +11,6 @@ public class AvaloniaDialogMessageHandler
         messenger.Register<SelectReportFileRequest>(this, (_, request) =>
             request.Reply(InvokeOnUiAsync(() => dialogService.SelectFileAsync(request.FileName))));
 
-        messenger.Register<ShowReportPreviewRequest>(this, (_, request) =>
-            request.Reply(InvokeOnUiAsync(() => ShowPreviewAsync(dialogService, request))));
-
         messenger.Register<RunCalculationWorkflowRequest>(this, (_, request) =>
             request.Reply(InvokeOnUiAsync(() => RunAsync(dialogService, request))));
 
@@ -28,23 +25,6 @@ public class AvaloniaDialogMessageHandler
 
         messenger.Register<ShowCustomDialogRequest>(this, (_, request) =>
             request.Reply(InvokeOnUiAsync(() => dialogService.ShowDialogAsync(request.ViewModel))));
-    }
-
-    private static async Task<bool> ShowPreviewAsync(AvaloniaDialogService dialogService, ShowReportPreviewRequest request)
-    {
-        if (request.IconRows is not null)
-        {
-            await dialogService.ShowPreviewWithIconsAsync(request.Title, request.Columns, request.IconRows);
-            return true;
-        }
-
-        if (request.Rows is not null)
-        {
-            await dialogService.ShowPreviewAsync(request.Title, request.Columns, request.Rows);
-            return true;
-        }
-
-        return false;
     }
 
     private static async Task<bool> RunAsync(AvaloniaDialogService dialogService, RunCalculationWorkflowRequest request)

@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Steampower.Avalonia.ViewModels.Dialogs"
+             xmlns:pdf="using:AvaloniaPdfiumViewer"
+             x:Class="Steampower.Avalonia.Views.Dialogs.ReportPreviewControl"
+             x:DataType="vm:ReportPreviewViewModel"
+             x:CompileBindings="True">
+    <Grid Margin="14" RowDefinitions="*,Auto">
+        <DockPanel Grid.Row="0" Margin="12">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+                <TextBlock Text="{Binding PreviewFormat}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <Button Content="Печать текущей страницы"
+                        Command="{Binding PrintCurrentPdfPageCommand}"
+                        CommandParameter="{Binding #PdfDocumentViewer.Page}"
+                        IsVisible="{Binding ShowPdfViewer}" />
+                <Button Content="Печать всего PDF"
+                        Command="{Binding PrintAllPdfPagesCommand}"
+                        IsVisible="{Binding ShowPdfViewer}" />
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+            <Grid>
+                <TabControl x:Name="PageTabs" IsVisible="{Binding ShowTabularPreview}" />
+                <pdf:PdfViewer x:Name="PdfDocumentViewer" IsVisible="{Binding ShowPdfViewer}" ShowToolbar="True" />
+            </Grid>
+        </DockPanel>
+    </Grid>
+</UserControl>

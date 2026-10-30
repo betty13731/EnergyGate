@@ -12,11 +12,15 @@
         <converters:DailyChartSeriesConverter x:Key="DailyChartSeriesConverter" />
         <converters:DailyChartAxesConverter x:Key="DailyChartAxesConverter" />
         <converters:DailyChartYAxesConverter x:Key="DailyChartYAxesConverter" />
+        <SolidColorBrush x:Key="InkBrush" Color="#5E5E5E" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#4F4F4F" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#0574AF" />
     </Styles.Resources>
 
     <Style Selector="Window">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="Foreground" Value="#5E5E5E" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
         <Setter Property="Background" Value="White" />
     </Style>
     <Style Selector="TabItem">
@@ -121,12 +125,22 @@
     </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="#0574AF" />
-        <Setter Property="TextElement.Foreground" Value="#0574AF" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="CalendarDatePicker">
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="Foreground" Value="#5E5E5E" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 </Styles>

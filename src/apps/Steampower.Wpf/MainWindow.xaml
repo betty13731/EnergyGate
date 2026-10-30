@@ -61,10 +61,7 @@
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить строки архива за выбранный период (только arch_tree_schema)" Command="{Binding DeleteArchiveTreeToolbarCommand}">
                         <Viewbox><Path Data="{DynamicResource DeleteArchiveIcon}" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Печать выбранной вкладки (A4, альбомная ориентация)" Command="{Binding PrintSelectedTabCommand}">
-                        <Viewbox><Path Data="{DynamicResource PrintIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
-                    </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт выбранной вкладки в Excel" Command="{Binding ExportSelectedTabCommand}">
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт выбранной вкладки в PDF или Excel" Command="{Binding ExportSelectedTabCommand}">
                         <Viewbox><Path Data="{DynamicResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <!--

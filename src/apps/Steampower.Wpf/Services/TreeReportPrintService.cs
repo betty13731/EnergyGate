@@ -7,7 +7,8 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using EnergyGate.Clients.Common.Models;
 using Steampower.Wpf.Converters;
-using Steampower.Wpf.Views.Dialogs;
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using Steampower.Wpf.ViewModels.Dialogs;
 
 namespace Steampower.Wpf.Services;
 
@@ -19,9 +20,29 @@ public static class TreeReportPrintService
     /// <param name="columns">Заголовки и ширины колонок.</param>
     /// <param name="rows">Строки табличного отчёта.</param>
     /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static async Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows, Func<string, Task> showWarning)
+    public static async Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows, IDialogService dialogs, Func<string, Task> showWarning)
     {
-        await ShowDocumentPreviewAsync(title, columns, rows.Select(values => new PreviewRow(values)), false, showWarning);
+        await ShowDocumentPreviewAsync(title, columns, rows.Select(values => new PreviewRow(values)), false, dialogs, showWarning);
+    }
+
+    public static async Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning)
+    {
+        try
+        {
+            var pageSize = new Size(1122.52, 793.70);
+            var document = await CreateReportDocumentAsync(layout, report, pageSize);
+            var paginator = new ReportDocumentPaginator(document.DocumentPaginator, layout.Title);
+            var fixedDocument = await CreateFixedDocumentAsync(paginator, pageSize);
+            var preview = new ReportPreviewViewModel(
+                layout.Title,
+                fixedDocument,
+                () => PrintAsync(document.DocumentPaginator, layout.Title, showWarning));
+            await dialogs.ShowDialogAsync(preview);
+        }
+        catch (Exception exception)
+        {
+            await showWarning($"Ошибка формирования предпросмотра: {exception.Message}");
+        }
     }
 
     /// <summary>Асинхронно формирует и показывает иерархический предпросмотр с иконками.</summary>
@@ -29,9 +50,9 @@ public static class TreeReportPrintService
     /// <param name="columns">Заголовки и ширины колонок.</param>
     /// <param name="rows">Строки отчёта с уровнями дерева и параметрами иконок.</param>
     /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static async Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows, Func<string, Task> showWarning)
+    public static async Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows, IDialogService dialogs, Func<string, Task> showWarning)
     {
-        await ShowDocumentPreviewAsync(title, columns, rows.Select(row => new PreviewRow(row.Values, row)), true, showWarning);
+        await ShowDocumentPreviewAsync(title, columns, rows.Select(row => new PreviewRow(row.Values, row)), true, dialogs, showWarning);
     }
 
     private static async Task ShowDocumentPreviewAsync(
@@ -39,6 +60,7 @@ public static class TreeReportPrintService
         IReadOnlyList<(string Header, double Width)> columns,
         IEnumerable<PreviewRow> rows,
         bool showIcons,
+        IDialogService dialogs,
         Func<string, Task> showWarning)
     {
         try
@@ -48,11 +70,11 @@ public static class TreeReportPrintService
             var reportPaginator = new ReportDocumentPaginator(document.DocumentPaginator, title);
             var fixedDocument = await CreateFixedDocumentAsync(reportPaginator, pageSize);
 
-            var previewWindow = new ReportPreviewWindow(
+            var preview = new ReportPreviewViewModel(
                 title,
                 fixedDocument,
                 () => PrintAsync(document.DocumentPaginator, title, showWarning));
-            await previewWindow.ShowAsync(Application.Current.MainWindow);
+            await dialogs.ShowDialogAsync(preview);
         }
         catch (Exception exception)
         {
@@ -87,14 +109,70 @@ public static class TreeReportPrintService
         return document;
     }
 
+    private static async Task<FixedDocument> CreateReportDocumentAsync(ReportLayout layout, ReportDocument report, Size pageSize)
+    {
+        var document = new FixedDocument();
+        document.DocumentPaginator.PageSize = pageSize;
+
+        for (var sheetIndex = 0; sheetIndex < layout.Sheets.Count; sheetIndex++)
+        {
+            var sheet = layout.Sheets[sheetIndex];
+            var sheetData = report.Sheets[sheetIndex];
+            var columns = sheet.Columns.Select(column => (column.Header, column.Width)).ToArray();
+            var rows = sheetData.Rows.Select((row, rowIndex) =>
+            {
+                var previewRow = sheetData.PreviewRows?[rowIndex];
+                var values = previewRow?.Values ?? sheet.Columns
+                    .Select((column, columnIndex) => ReportCellFormatter.Format(row[columnIndex], column.Format))
+                    .ToArray();
+                return new PreviewRow(values, previewRow);
+            });
+            var sheetDocument = await CreateReportDocumentAsync(columns, rows, sheetData.PreviewRows is not null, pageSize, 54);
+
+            for (var pageIndex = 0; pageIndex < sheetDocument.Pages.Count; pageIndex++)
+            {
+                var sourcePage = sheetDocument.Pages[pageIndex].Child;
+                var fixedPage = new FixedPage { Width = pageSize.Width, Height = pageSize.Height };
+                fixedPage.Children.Add(new Border
+                {
+                    Width = pageSize.Width,
+                    Height = pageSize.Height,
+                    Background = new VisualBrush(sourcePage) { Stretch = Stretch.Fill }
+                });
+                if (pageIndex == 0)
+                {
+                    var sheetTitle = new TextBlock
+                    {
+                        Text = sheet.Name,
+                        FontFamily = new FontFamily("Arial"),
+                        FontSize = 16,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = Application.Current.TryFindResource("AccentBrush") as Brush ?? Brushes.Black
+                    };
+                    FixedPage.SetLeft(sheetTitle, 24);
+                    FixedPage.SetTop(sheetTitle, 27);
+                    fixedPage.Children.Add(sheetTitle);
+                }
+                fixedPage.Measure(pageSize);
+                fixedPage.Arrange(new Rect(pageSize));
+                document.Pages.Add(new PageContent { Child = fixedPage });
+
+                if ((pageIndex + 1) % 4 == 0)
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+            }
+        }
+
+        return document;
+    }
+
     private static async Task<FixedDocument> CreateReportDocumentAsync(
         IReadOnlyList<(string Header, double Width)> columns,
         IEnumerable<PreviewRow> rows,
         bool showIcons,
-        Size pageSize)
+        Size pageSize,
+        double topOffset = 32)
     {
         const double margin = 24;
-        const double topOffset = 32;
         const double rowHeight = 26;
         const double headerHeight = 30;
         var contentWidth = pageSize.Width - margin * 2;
@@ -173,7 +251,8 @@ public static class TreeReportPrintService
                 Header = column.Header,
                 Binding = new System.Windows.Data.Binding($"Values[{index}]"),
                 Width = columnWidth,
-                ElementStyle = FindTextStyle(column.Header)
+                ElementStyle = FindTextStyle(column.Header),
+                HeaderStyle = FindHeaderStyle(column.Header)
             };
             if (column.Header is "ID/CA" or "Код 1С")
                 textColumn.HeaderStyle = Application.Current.TryFindResource("CenteredHeaderStyle") as Style;
@@ -207,11 +286,38 @@ public static class TreeReportPrintService
 
     private static Style? FindTextStyle(string header) => header switch
     {
-        "ID/CA" => Application.Current.TryFindResource("CenteredTextCellStyle") as Style,
-        "Код 1С" => Application.Current.TryFindResource("CenteredTextCellStyle") as Style,
-        "Содержание" or "Точка учета" or "Данные" or "Порт" => Application.Current.TryFindResource("CenteredCellStyle") as Style,
+        "ID/CA" or "Код 1С" => Application.Current.TryFindResource("CenteredTextCellStyle") as Style,
+        "Дата" => CreateTextStyle(centered: true, accent: true),
+        "Содержание" or "Точка учета" or "Данные" or "Порт" => CreateTextStyle(leftAligned: true),
+        "Расчёт" or "Расчёт, кВт" or "Баланс, кВт" or "Итого, кВт" => CreateTextStyle(bold: true),
         _ => Application.Current.TryFindResource("NumericCellStyle") as Style
     };
+
+    private static Style CreateTextStyle(bool leftAligned = false, bool centered = false, bool bold = false, bool accent = false)
+    {
+        var baseStyle = Application.Current.TryFindResource(
+            leftAligned || centered ? "CenteredCellStyle" : "NumericCellStyle") as Style;
+        var style = new Style(typeof(TextBlock), baseStyle);
+        if (centered)
+            style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Center));
+        if (leftAligned)
+        {
+            style.Setters.Add(new Setter(TextBlock.FontSizeProperty, 16d));
+            style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
+        }
+        if (accent)
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty, Application.Current.TryFindResource("AccentBrush") as Brush ?? Brushes.Black));
+        if (bold)
+        {
+            style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.Black));
+        }
+        return style;
+    }
+
+    private static Style? FindHeaderStyle(string header) => header is "ID/CA" or "Код 1С"
+        ? Application.Current.TryFindResource("CenteredHeaderStyle") as Style
+        : null;
 
     private static DataTemplate CreateContentTemplate(int valueIndex)
     {

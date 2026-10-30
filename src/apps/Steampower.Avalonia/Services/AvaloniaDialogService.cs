@@ -1,11 +1,8 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using System.Diagnostics;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Services;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -15,7 +12,7 @@ using Steampower.Avalonia.Views.Dialogs;
 
 namespace Steampower.Avalonia.Services;
 
-public class AvaloniaDialogService(IClipboardService clipboardService, IReportPdfExportService pdfExportService)
+public class AvaloniaDialogService(IClipboardService clipboardService) : IReportExportDialogService
 {
     private static Window Owner => App.MainWindow ?? throw new InvalidOperationException("Главное окно ещё не создано.");
 
@@ -33,107 +30,38 @@ public class AvaloniaDialogService(IClipboardService clipboardService, IReportPd
         return file?.Path.LocalPath;
     }
 
-    public Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows) =>
-        ShowPreviewCoreAsync(title, columns, rows.Select(row => new ReportPreviewItem(row.ToArray())).ToArray());
-
-    public Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows)
+    public async Task<ReportDestination?> SelectReportDestinationAsync(string title)
     {
-        return ShowPreviewCoreAsync(title, columns, rows.Select(row => new ReportPreviewItem(row.Values, row)).ToArray());
+        var options = new ReportExportOptionsViewModel { Title = title };
+        if (await ShowViewModelAsync(options) != true) return null;
+
+        var provider = options.SelectedProviderOption.Provider;
+
+        var extension = provider.FileExtension();
+        var fileType = provider == ReportProvider.Pdf
+            ? new FilePickerFileType("Документ PDF") { Patterns = ["*.pdf"] }
+            : new FilePickerFileType("Книга Excel") { Patterns = ["*.xlsx"] };
+        var topLevel = TopLevel.GetTopLevel(Owner)
+            ?? throw new InvalidOperationException("Провайдер хранения недоступен для главного окна.");
+        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = $"Сохранить отчёт: {title}",
+            SuggestedFileName = $"{title}{extension}",
+            DefaultExtension = extension.TrimStart('.'),
+            FileTypeChoices = [fileType]
+        });
+        if (file is null) return null;
+
+        var path = file.Path.LocalPath;
+        if (!string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase))
+            path = Path.ChangeExtension(path, extension);
+        return new ReportDestination(path, provider);
     }
 
-    private async Task ShowPreviewCoreAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IReadOnlyList<ReportPreviewItem> rows)
+    public async Task ShowExportPreviewAsync(ReportLayout layout, ReportDocument document, ReportProvider provider, string outputPath)
     {
-        var viewModel = new ReportPreviewViewModel(title, columns, rows, SavePreviewPdfAsync, PrintPreviewAsync);
-        await new ReportPreviewWindow(viewModel).ShowDialog<bool?>(Owner);
-    }
-
-    private async Task PrintPreviewAsync(ReportPreviewViewModel viewModel)
-    {
-        try
-        {
-            var rows = viewModel.Rows.Select(row => row.ToPdfValues()).ToArray();
-            if (OperatingSystem.IsWindows())
-            {
-                var printed = await AvaloniaWindowsPrintService.PrintAsync(viewModel.Title, viewModel.Columns, rows);
-                if (printed)
-                    viewModel.Status = "Документ отправлен на печать.";
-                return;
-            }
-
-            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-            {
-                await PrintWithCupsAsync(viewModel.Title, viewModel.Columns, rows);
-                viewModel.Status = "Документ отправлен на печать.";
-                return;
-            }
-
-            viewModel.Status = "Печать на этой платформе не поддерживается.";
-        }
-        catch (Exception exception)
-        {
-            viewModel.Status = $"Ошибка печати: {exception.Message}";
-        }
-    }
-
-    private async Task PrintWithCupsAsync(
-        string title,
-        IReadOnlyList<(string Header, double Width)> columns,
-        IReadOnlyList<string[]> rows)
-    {
-        var pdfPath = Path.Combine(Path.GetTempPath(), $"EnergyGate-{Guid.NewGuid():N}.pdf");
-        try
-        {
-            await Task.Run(() => pdfExportService.ExportReport(pdfPath, title, columns, rows));
-
-            var startInfo = new ProcessStartInfo("lp")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add(pdfPath);
-
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Не удалось запустить CUPS lp.");
-            var errorTask = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            var error = await errorTask;
-
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"lp завершился с кодом {process.ExitCode}: {error.Trim()}");
-        }
-        finally
-        {
-            if (File.Exists(pdfPath))
-                File.Delete(pdfPath);
-        }
-    }
-
-    private async Task SavePreviewPdfAsync(ReportPreviewViewModel viewModel)
-    {
-        try
-        {
-            var topLevel = TopLevel.GetTopLevel(Owner)
-                ?? throw new InvalidOperationException("Провайдер хранения недоступен для главного окна.");
-            var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = $"Сохранить отчёт: {viewModel.Title}",
-                SuggestedFileName = $"{viewModel.Title}.pdf",
-                DefaultExtension = "pdf",
-                FileTypeChoices = [new FilePickerFileType("Документ PDF") { Patterns = ["*.pdf"] }]
-            });
-            if (file is null) return;
-            await Task.Run(() => pdfExportService.ExportReport(
-                file.Path.LocalPath,
-                viewModel.Title,
-                viewModel.Columns,
-                viewModel.Rows.Select(row => row.ToPdfValues()).ToArray()));
-            viewModel.Status = $"PDF сохранён: {file.Path.LocalPath}";
-        }
-        catch (Exception exception)
-        {
-            viewModel.Status = $"Ошибка сохранения PDF: {exception.Message}";
-        }
+        var viewModel = new ReportPreviewViewModel(layout, document, provider, outputPath);
+        await ShowViewModelAsync(viewModel);
     }
 
     public async Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false)

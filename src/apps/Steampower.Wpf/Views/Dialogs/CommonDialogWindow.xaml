@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:EnergyGate.Clients.Common.ViewModels.Dialogs;assembly=EnergyGate.Clients.Common"
         xmlns:views="clr-namespace:Steampower.Wpf.Views.Dialogs"
+        xmlns:reportVm="clr-namespace:Steampower.Wpf.ViewModels.Dialogs"
         mc:Ignorable="d"
         Title="{Binding Title}"
         WindowStartupLocation="CenterOwner"
@@ -27,6 +28,12 @@
         -->
         <DataTemplate DataType="{x:Type vm:MessageDialogViewModel}">
             <views:MessageDialogView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReportExportOptionsViewModel}">
+            <views:ReportExportOptionsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type reportVm:ReportPreviewViewModel}">
+            <views:ReportPreviewControl />
         </DataTemplate>
     </Window.Resources>
 

@@ -17,6 +17,8 @@
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.1.0-dev-798" />
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <PackageReference Include="SkiaSharp" Version="4.154.0" />
+    <PackageReference Include="DotPdfium" Version="4.1.0.6" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="158.0.8125" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />

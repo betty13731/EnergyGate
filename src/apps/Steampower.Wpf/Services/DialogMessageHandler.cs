@@ -80,6 +80,7 @@ public class DialogMessageHandler
                 request.Title,
                 request.Columns,
                 request.IconRows,
+                dialogService,
                 message => dialogService.ShowWarningAsync("Печать отчёта", message));
             return true;
         }
@@ -90,6 +91,7 @@ public class DialogMessageHandler
                 request.Title,
                 request.Columns,
                 request.Rows,
+                dialogService,
                 message => dialogService.ShowWarningAsync("Печать отчёта", message));
             return true;
         }

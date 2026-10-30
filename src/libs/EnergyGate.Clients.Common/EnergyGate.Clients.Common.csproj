@@ -34,4 +34,8 @@
     <ProjectReference Include="..\EnergyGate.Core\EnergyGate.Core.BusinessLogic\EnergyGate.Core.BusinessLogic.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\ReportLayouts.json" LogicalName="EnergyGate.Clients.Common.Assets.ReportLayouts.json" />
+  </ItemGroup>
+
 </Project>

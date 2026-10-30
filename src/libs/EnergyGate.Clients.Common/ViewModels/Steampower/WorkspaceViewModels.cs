@@ -20,7 +20,27 @@ public abstract class WorkspaceViewModel : ViewModelBase
     public SteampowerViewModel Owner { get; }
     public NodeViewModel? SelectedNode { get => Owner.SelectedNode; set { if (Owner.SelectedNode == value) return; Owner.SelectedNode = value; OnPropertyChanged(); } }
 
-    // Печатное дерево обходится полностью; экранное IsExpanded влияет только на отображение, а не на состав отчёта.
+    protected async Task<bool> SaveAndPreviewAsync(ReportDocument document)
+    {
+        if (Owner.ReportExportWorkflow is not { } workflow) return false;
+        try
+        {
+            var path = await workflow.SaveAndPreviewAsync(document);
+            if (path is not null) Owner.Status = $"Отчёт сохранён: {path}";
+        }
+        catch (Exception exception)
+        {
+            Owner.Message = $"Не удалось экспортировать отчёт: {exception.Message}";
+        }
+        return true;
+    }
+
+    protected static ReportSheetData CreateReportSheet(
+        IEnumerable<IReadOnlyList<string>> rows,
+        IEnumerable<ReportPreviewRow>? previewRows = null) =>
+        new(rows.Select(row => (IReadOnlyList<object?>)row).ToArray(), previewRows?.ToArray());
+
+    // Печатное и экспортируемое дерево обходится полностью; экранное IsExpanded влияет только на отображение.
     protected static IEnumerable<(WorkspaceNodeViewModel Node, int Level)> FlattenForPrint(
         IEnumerable<WorkspaceNodeViewModel> roots,
         Func<WorkspaceNodeViewModel, bool> includeNode)
@@ -120,12 +140,21 @@ public partial class CalculationViewModel : WorkspaceViewModel
         ("Содержание", 300), ("ID/CA", 95), ("Код 1С", 85), ("Учёт, кВт", 95),
         ("К-т", 65), ("+Учёт×К-т, кВт", 125), ("−Учёт×К-т, кВт", 125), ("Баланс, кВт", 110)
     ];
-    public IReadOnlyList<IReadOnlyList<string>> ReportRows => GridRows.Select(node => (IReadOnlyList<string>)
-    [
-        $"{new string(' ', node.TreeLevel * 3)}{(node.CalculationIconSign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{node.ArchivedPointDisplayName}",
-        node.TypeIdDisplay, node.Code1C, Format(node.Ap), Format(node.CalculationCoefficient, "F2"),
-        Format(node.ApPPlus), Format(node.ApPMinus), Format(node.BalP)
-    ]).ToList();
+    public IReadOnlyList<IReadOnlyList<string>> ReportRows
+    {
+        get
+        {
+            var nodes = Owner.AllNodes.Where(node => node.DocId == DocumentType.BalanceTemplate).ToList();
+            var nodeIds = nodes.Select(node => node.Id).ToHashSet();
+            return FlattenForPrint(nodes.Where(node => !nodeIds.Contains(node.ParentId)),
+                    node => node.DocId == DocumentType.BalanceTemplate)
+                .Select(item => (IReadOnlyList<string>)[
+                    $"{new string(' ', item.Level * 3)}{(item.Node.CalculationIconSign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{item.Node.ArchivedPointDisplayName}",
+                    item.Node.TypeIdDisplay, item.Node.Code1C, Format(item.Node.Ap), Format(item.Node.CalculationCoefficient, "F2"),
+                    Format(item.Node.ApPPlus), Format(item.Node.ApPMinus), Format(item.Node.BalP)
+                ]).ToList();
+        }
+    }
     private IEnumerable<ReportPreviewRow> PrintRows
     {
         get
@@ -147,6 +176,7 @@ public partial class CalculationViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportExcelAsync()
     {
+        if (await SaveAndPreviewAsync(new ReportDocument("balance-calculation", [CreateReportSheet(ReportRows, PrintRows)]))) return;
         var path = await saveDialogService.SelectFileAsync("Расчёт баланса подстанции");
         if (path is not null)
             await Task.Run(() => excelExportService.ExportReport(path, "Расчёт подстанции", ReportColumns.Select(column => column.Header).ToArray(), ReportRows));
@@ -362,11 +392,20 @@ public partial class SppReportViewModel : WorkspaceViewModel
     [
         ("Содержание", 400), ("ID/CA", 95), ("Код 1С", 85), ("кВт", 80), ("Итого, кВт", 90)
     ];
-    public IReadOnlyList<IReadOnlyList<string>> ReportRows => Rows.Select(node => (IReadOnlyList<string>)
-    [
-        $"{new string(' ', node.TreeLevel * 3)}{(node.Sign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{node.SppReportName}",
-        node.TypeIdDisplay, node.SppReportCode1C, Format(node.SppDetailValue), Format(node.SppTotalValue)
-    ]).ToList();
+    public IReadOnlyList<IReadOnlyList<string>> ReportRows
+    {
+        get
+        {
+            var nodes = Owner.ReportNodes.ToList();
+            var nodeIds = nodes.Select(node => node.Id).ToHashSet();
+            return FlattenForPrint(nodes.Where(node => !nodeIds.Contains(node.ParentId)),
+                    node => node.DocId == DocumentType.SppTemplate)
+                .Select(item => (IReadOnlyList<string>)[
+                    $"{new string(' ', item.Level * 3)}{(item.Node.Sign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{item.Node.SppReportName}",
+                    item.Node.TypeIdDisplay, item.Node.SppReportCode1C, Format(item.Node.SppDetailValue), Format(item.Node.SppTotalValue)
+                ]).ToList();
+        }
+    }
     private IEnumerable<ReportPreviewRow> PrintRows
     {
         get
@@ -387,6 +426,7 @@ public partial class SppReportViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportExcelAsync()
     {
+        if (await SaveAndPreviewAsync(new ReportDocument("spp-report", [CreateReportSheet(ReportRows, PrintRows)]))) return;
         var path = await saveDialogService.SelectFileAsync("Отчёт СПП");
         if (path is not null)
             await Task.Run(() => excelExportService.ExportReport(path, "Отчёт СПП", ReportColumns.Select(column => column.Header).ToArray(), ReportRows));
@@ -581,9 +621,24 @@ public partial class PointsViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportExcelAsync()
     {
+        if (await SaveAndPreviewAsync(CreateReportDocument())) return;
         var path = await saveDialogService.SelectFileAsync("Точки учета");
         if (path is not null)
             await Task.Run(() => excelExportService.ExportPoints(path, Rows, SelectedDailyRows));
+    }
+
+    private ReportDocument CreateReportDocument()
+    {
+        var pointRows = Rows.Select(point => (IReadOnlyList<object?>)[
+            point.IdAddressDisplay, point.Name, point.StartReading, point.EndReading, point.MeterConsumption,
+            point.Klf, point.KlfConsumption, point.ArchiveProfile, point.Difference, point.ApC, point.Cnst,
+            point.Coefficient, point.CalculatedConsumption, point.DataShort, point.ComPort
+        ]).ToArray();
+        var dailyRows = SelectedDailyRows.Select(row => (IReadOnlyList<object?>)[
+            row.Date, row.StartValue, row.EndValue, row.MeterConsumption, row.KlfConsumption, row.ArchiveProfile,
+            row.Difference, row.ConstantValue, row.ConstantPerHour, row.CalculatedConsumption
+        ]).ToArray();
+        return new ReportDocument("points", [new ReportSheetData(pointRows), new ReportSheetData(dailyRows)]);
     }
 
     private IReadOnlyList<(string Header, double Width)> PrintColumns { get; } =
@@ -713,6 +768,8 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     {
         try
         {
+            var layoutId = IsSppSelected ? "spp-template" : "balance-template";
+            if (await SaveAndPreviewAsync(new ReportDocument(layoutId, [CreateReportSheet(ReportRows)]))) return;
             var filePath = await saveDialogService.SelectFileAsync(ExportName);
             if (filePath is null) return;
             var name = ExportName;
@@ -1151,12 +1208,20 @@ public partial class SummaryViewModel : WorkspaceViewModel
         ("Показание", 130), ("КП", 70), ("КП × показание", 140), ("Данные", 75)
     ];
 
-    private IReadOnlyList<IReadOnlyList<string>> TotalRows => TotalNodes
-        .Select(node => (IReadOnlyList<string>)[
-            $"{new string(' ', node.TreeLevel * 3)}{node.Name}",
-            SteampowerNumberFormat.Format(node.TotalValue, 0)
-        ])
-        .ToList();
+    private IReadOnlyList<IReadOnlyList<string>> TotalRows
+    {
+        get
+        {
+            var nodes = Owner.TotalNodes.ToList();
+            var nodeIds = nodes.Select(node => node.Id).ToHashSet();
+            return FlattenForPrint(nodes.Where(node => !nodeIds.Contains(node.ParentId)),
+                    node => node.DocId == DocumentType.BalanceTotal)
+                .Select(item => (IReadOnlyList<string>)[
+                    $"{new string(' ', item.Level * 3)}{item.Node.Name}",
+                    SteampowerNumberFormat.Format(item.Node.TotalValue, 0)
+                ]).ToList();
+        }
+    }
 
     private IEnumerable<ReportPreviewRow> TotalPrintRows
     {
@@ -1193,6 +1258,7 @@ public partial class SummaryViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportTotalsAsync()
     {
+        if (await SaveAndPreviewAsync(new ReportDocument("balance-totals", [CreateReportSheet(TotalRows)]))) return;
         var filePath = await saveDialogService.SelectFileAsync("Итоги баланса");
         if (filePath is not null)
             await Task.Run(() => excelExportService.ExportReport(filePath, "Итоги баланса", TotalColumns.Select(column => column.Header).ToArray(), TotalRows));
@@ -1204,6 +1270,7 @@ public partial class SummaryViewModel : WorkspaceViewModel
     [RelayCommand]
     private async Task ExportInputAsync()
     {
+        if (await SaveAndPreviewAsync(new ReportDocument("input-data", [CreateReportSheet(InputRows)]))) return;
         var filePath = await saveDialogService.SelectFileAsync("Ввод данных");
         if (filePath is not null)
             await Task.Run(() => excelExportService.ExportReport(filePath, "Ввод данных", InputColumns.Select(column => column.Header).ToArray(), InputRows));

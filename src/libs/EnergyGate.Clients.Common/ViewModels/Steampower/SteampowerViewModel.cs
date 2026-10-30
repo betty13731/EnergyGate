@@ -20,6 +20,7 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
     private readonly IDialogService dialogService;
+    internal IReportExportWorkflow? ReportExportWorkflow { get; }
     private bool hasAttemptedInitialLoad;
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool isBusy;
     [ObservableProperty] private string status = "Готово";
@@ -163,8 +164,9 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         DeleteArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
     }
 
-    public SteampowerViewModel(ISteampowerUiServices uiServices)
+    public SteampowerViewModel(ISteampowerUiServices uiServices, IReportExportWorkflow? reportExportWorkflow = null)
     {
+        ReportExportWorkflow = reportExportWorkflow;
         this.messenger = WeakReferenceMessenger.Default;
         pointStateAuditDialogService = uiServices;
         calculationWorkflowDialogService = uiServices;

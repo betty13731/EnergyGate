@@ -1,0 +1,28 @@
+<UserControl x:Class="Steampower.Wpf.Views.Dialogs.ReportPreviewControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="8">
+            <Button Style="{StaticResource IconButtonStyle}"
+                    ToolTip="Печать отчёта"
+                    Command="{Binding PrintReportCommand}"
+                    Visibility="{Binding IsPdfPreview, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <Viewbox>
+                    <Path Data="{DynamicResource PrintIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" />
+                </Viewbox>
+            </Button>
+            <Button Content="Печать текущей страницы PDF"
+                    Command="{Binding PrintPdfCurrentPageCommand}"
+                    CommandParameter="{Binding MasterPageNumber, ElementName=PreviewDocumentViewer}"
+                    Visibility="{Binding IsPdfPreview, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button Content="Печать всего PDF"
+                    Command="{Binding PrintPdfAllPagesCommand}"
+                    Visibility="{Binding IsPdfPreview, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </StackPanel>
+        <DocumentViewer x:Name="PreviewDocumentViewer" Grid.Row="1" Document="{Binding Document}" />
+    </Grid>
+</UserControl>

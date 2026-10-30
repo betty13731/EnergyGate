@@ -1,0 +1,150 @@
+[
+  {
+    "id": "balance-calculation",
+    "title": "Расчёт баланса подстанции",
+    "sheets": [
+      {
+        "name": "Расчёт",
+        "columns": [
+          { "header": "Содержание", "width": 300 },
+          { "header": "ID/CA", "width": 95 },
+          { "header": "Код 1С", "width": 85 },
+          { "header": "Учёт, кВт", "width": 95 },
+          { "header": "К-т", "width": 65 },
+          { "header": "+Учёт×К-т, кВт", "width": 125 },
+          { "header": "−Учёт×К-т, кВт", "width": 125 },
+          { "header": "Баланс, кВт", "width": 110 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spp-report",
+    "title": "Отчёт СПП",
+    "sheets": [
+      {
+        "name": "Отчёт СПП",
+        "columns": [
+          { "header": "Содержание", "width": 400 },
+          { "header": "ID/CA", "width": 95 },
+          { "header": "Код 1С", "width": 85 },
+          { "header": "кВт", "width": 80 },
+          { "header": "Итого, кВт", "width": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "points",
+    "title": "Точки учета электроэнергии",
+    "sheets": [
+      {
+        "name": "Приборы",
+        "columns": [
+          { "header": "ID/CA", "width": 90 },
+          { "header": "Точка учета", "width": 180 },
+          { "header": "Начало, кВт", "width": 100, "format": "0.0" },
+          { "header": "Конец, кВт", "width": 100, "format": "0.0" },
+          { "header": "Счётчик, кВт", "width": 66, "format": "0" },
+          { "header": "КП", "width": 42, "format": "0.0" },
+          { "header": "КП*сч., кВт", "width": 70, "format": "0" },
+          { "header": "Архив, кВт", "width": 65, "format": "0" },
+          { "header": "+/−, кВт", "width": 52, "format": "0" },
+          { "header": "кВт/ч *24 *дн.", "width": 78, "format": "0" },
+          { "header": "кВт/ч", "width": 52, "format": "0.00" },
+          { "header": "К-т", "width": 45, "format": "0.00" },
+          { "header": "Расчёт, кВт", "width": 70, "format": "0" },
+          { "header": "Данные", "width": 50 },
+          { "header": "Порт", "width": 60 }
+        ]
+      },
+      {
+        "name": "Расшифровка по дням",
+        "columns": [
+          { "header": "Дата", "width": 100, "format": "yyyy-MM-dd" },
+          { "header": "Начало, кВт", "width": 100, "format": "0.0" },
+          { "header": "Конец, кВт", "width": 100, "format": "0.0" },
+          { "header": "Счётчик, кВт", "width": 100, "format": "0" },
+          { "header": "КП*сч., кВт", "width": 100, "format": "0" },
+          { "header": "Архив профиль, кВт", "width": 120, "format": "0" },
+          { "header": "+/−, кВт", "width": 90, "format": "0" },
+          { "header": "кВт/ч *24", "width": 90, "format": "0" },
+          { "header": "кВт/ч", "width": 90, "format": "0.00" },
+          { "header": "Расчёт, кВт", "width": 100, "format": "0" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "balance-template",
+    "title": "Шаблон баланса",
+    "sheets": [
+      {
+        "name": "Шаблон",
+        "columns": [
+          { "header": "ID", "width": 55 },
+          { "header": "Родитель", "width": 70 },
+          { "header": "Содержание", "width": 300 },
+          { "header": "Тип", "width": 80 },
+          { "header": "Знак", "width": 55 },
+          { "header": "ID/CA", "width": 80 },
+          { "header": "type_id_t", "width": 80 },
+          { "header": "Код 1С", "width": 80 },
+          { "header": "Коэффициент", "width": 85 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spp-template",
+    "title": "Шаблон СПП",
+    "sheets": [
+      {
+        "name": "Шаблон",
+        "columns": [
+          { "header": "ID", "width": 55 },
+          { "header": "Родитель", "width": 70 },
+          { "header": "Содержание", "width": 300 },
+          { "header": "Тип", "width": 80 },
+          { "header": "Знак", "width": 55 },
+          { "header": "ID/CA", "width": 80 },
+          { "header": "type_id_t", "width": 80 },
+          { "header": "Код 1С", "width": 80 },
+          { "header": "Коэффициент", "width": 85 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "balance-totals",
+    "title": "Итоги баланса",
+    "sheets": [
+      {
+        "name": "Итоги",
+        "columns": [
+          { "header": "Содержание", "width": 400 },
+          { "header": "кВт", "width": 80 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "input-data",
+    "title": "Ввод данных",
+    "sheets": [
+      {
+        "name": "Ввод данных",
+        "columns": [
+          { "header": "ID/CA", "width": 120 },
+          { "header": "Точка учета", "width": 180 },
+          { "header": "Начало", "width": 110 },
+          { "header": "Конец", "width": 110 },
+          { "header": "Показание", "width": 130 },
+          { "header": "КП", "width": 70 },
+          { "header": "КП × показание", "width": 140 },
+          { "header": "Данные", "width": 75 }
+        ]
+      }
+    ]
+  }
+]

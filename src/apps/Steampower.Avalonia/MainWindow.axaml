@@ -6,7 +6,7 @@
         x:Class="Steampower.Avalonia.MainWindow"
         Title="Steampower | Учет энергоресурсов"
         Width="1500" Height="760" MinWidth="1100" MinHeight="560"
-        Background="White" FontSize="14">
+        Background="White" FontSize="14" Foreground="{StaticResource InkBrush}" FontFamily="Arial">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <Border Grid.Row="0" Background="#15AEFD" Padding="28,16">
             <Grid ColumnDefinitions="*,Auto">
@@ -15,40 +15,37 @@
                     <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
                     <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold" IsVisible="{Binding IsCalculationTabSelected}" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Text="Настольный клиент Avalonia" Foreground="#EAF7FE" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Настольный клиент Avalonia" Foreground="#B8C1C3" VerticalAlignment="Center" />
             </Grid>
         </Border>
         <Border Grid.Row="1" Background="White" Padding="20,14" BorderBrush="#DADADA" BorderThickness="0,0,0,1">
-            <Grid RowDefinitions="Auto,Auto">
-                <WrapPanel VerticalAlignment="Center" ItemSpacing="7">
+            <Grid ColumnDefinitions="*,Auto">
+                <WrapPanel Grid.Column="0" VerticalAlignment="Center" ItemSpacing="7">
                     <TextBlock Text="Дата отчета" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <CalendarDatePicker Width="140" Height="30" Margin="0,0,16,0"
                                         SelectedDate="{Binding SelectedDate, Mode=TwoWay}" />
                     <TextBlock Text="Период" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValueBinding="{Binding Tag}" Width="135">
+                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValueBinding="{Binding Tag}" Width="130" Margin="0,0,16,0">
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.FirstDecade}">Первая декада</ComboBoxItem>
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
                     </ComboBox>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть или свернуть дерево активной вкладки">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть/Свернуть">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.ExpandTree}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding RefreshCommand}" ToolTip.Tip="Повторно проверить подключения и сформировать расчёт">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Повторно проверить подключения и сформировать расчёт">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Load}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding AuditPointStateCommand}" ToolTip.Tip="Сверить точки архива с текущими данными">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding AuditPointStateCommand}" ToolTip.Tip="Сверить точки архива с текущими данными">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Audit}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding SaveArchiveTreeToolbarCommand}" ToolTip.Tip="Сохранить архив за выбранный период">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding SaveArchiveTreeToolbarCommand}" ToolTip.Tip="Сохранить архив за выбранный период">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Save}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding DeleteArchiveTreeToolbarCommand}" ToolTip.Tip="Удалить архив за выбранный период">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding DeleteArchiveTreeToolbarCommand}" ToolTip.Tip="Удалить архив за выбранный период">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.DeleteArchive}" Fill="Transparent" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding PrintSelectedTabCommand}" ToolTip.Tip="Печать выбранной вкладки">
-                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Print}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
-                    </Button>
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding ExportSelectedTabCommand}" ToolTip.Tip="Экспорт выбранной вкладки в Excel">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding ExportSelectedTabCommand}" ToolTip.Tip="Экспорт/Печать PDF/Excel">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Excel}" Fill="Transparent" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     <!--
@@ -56,24 +53,24 @@
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Mail}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                     -->
-                    <Button Width="36" Height="34" Padding="7" Command="{Binding CheckDatabaseAvailabilityCommand}" ToolTip.Tip="Проверить подключение к обеим базам">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding CheckDatabaseAvailabilityCommand}" ToolTip.Tip="Проверить подключение к обеим базам">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Database}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                 </WrapPanel>
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding DatabaseAvailability}" Margin="0,10,0,0">
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding DatabaseAvailability}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="10,6" Background="#F9FAFB">
+                            <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,8,0" Background="#F9FAFB">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Ellipse Width="9" Height="9" Classes.available="{Binding IsConnectionAvailable}" VerticalAlignment="Center" />
-                                    <StackPanel>
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto" ColumnSpacing="8">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Endpoint}" Foreground="#667085" FontSize="12" />
-                                        <TextBlock Text="{Binding ConnectionStatusText}" Foreground="#667085" FontSize="12" />
-                                    </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Endpoint}" Foreground="#667085" FontSize="12" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Row="1" Text="{Binding ConnectionStatusText}" Foreground="#667085" FontSize="12" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -81,7 +78,7 @@
                 </ItemsControl>
             </Grid>
         </Border>
-        <TabControl Grid.Row="2" Margin="20" SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="OnTabSelectionChanged">
+        <TabControl Grid.Row="2" Margin="20" Background="Transparent" SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="OnTabSelectionChanged">
             <TabItem Header="Расчет (Баланс, Подстанции)">
                 <views:CalculationView DataContext="{Binding Calculation}" />
             </TabItem>
@@ -103,14 +100,14 @@
         </TabControl>
         <Border Grid.Row="3" Background="#F8F9FA" BorderBrush="#E9ECEF" BorderThickness="0,1,0,0" Padding="20,8">
             <StackPanel Spacing="2">
-                <TextBlock Text="{Binding Status}" FontWeight="Medium" />
-                <TextBlock Text="{Binding Message}" Foreground="#4F4F4F" />
+                <TextBlock Text="{Binding Status}" FontWeight="Medium" Foreground="{StaticResource InkBrush}" />
+                <TextBlock Text="{Binding Message}" Foreground="{StaticResource MutedBrush}" />
             </StackPanel>
         </Border>
-        <Border Grid.RowSpan="4" IsVisible="{Binding IsBusy,FallbackValue=False}" Background="#66000000">
-            <Border MinWidth="260" Padding="24" Background="White" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Grid.RowSpan="4" IsVisible="{Binding IsBusy,FallbackValue=False}" Background="#40000000">
+            <Border MinWidth="240" Padding="24" Background="White" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="{Binding Message}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Message}" HorizontalAlignment="Center" Margin="0,0,0,12" TextWrapping="Wrap" />
                     <ProgressBar Height="6" IsIndeterminate="True" />
                 </StackPanel>
             </Border>
