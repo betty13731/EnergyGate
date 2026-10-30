@@ -17,6 +17,9 @@ public class VirtualPort : IEntity<int>
     public string Name { get; set; }
     [Column("ComportIp")]
     public string NetAddress { get; set; }
+    /// <summary>Координаты порта в JSON-массиве [широта, долгота] для Yandex Maps.</summary>
+    [Column("Coordinates", TypeName = "json")]
+    public string? CoordinatesJson { get; set; }
     public string Location { get; set; }
     public int Order { get; set; }
     [Column("TypeVirtualPort")]

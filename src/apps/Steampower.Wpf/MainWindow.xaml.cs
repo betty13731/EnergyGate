@@ -3,15 +3,17 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
+using Steampower.Wpf.ViewModels;
 
 namespace Steampower.Wpf;
 
 /// <summary>Главное окно WPF-клиента Steampower.</summary>
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow(PortMapViewModel portMapViewModel)
     {
         InitializeComponent();
+        portMapView.DataContext = portMapViewModel;
         DataContextChanged += OnDataContextChanged;
         Closed += (_, _) =>
         {

@@ -67,6 +67,22 @@ public class VirtualPortService:IVirtualPortService
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
 
+    public async Task UpdatePortCoordinates(int portId, string coordinatesJson, CancellationToken Cancel = default)
+    {
+        if (portId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(portId));
+        ArgumentException.ThrowIfNullOrWhiteSpace(coordinatesJson);
+
+        using var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel);
+        var updatedCount = await dbContext.VirtualPorts
+            .Where(port => port.Id == portId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(port => port.CoordinatesJson, coordinatesJson), Cancel);
+
+        if (updatedCount == 0)
+            throw new KeyNotFoundException($"Virtual port {portId} was not found.");
+    }
+
     public async Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default)
     {
         if (range == null) return;

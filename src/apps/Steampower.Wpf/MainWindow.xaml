@@ -132,6 +132,9 @@
             <TabItem Header="Шаблоны">
                 <views:TemplatesView x:Name="templatesView" DataContext="{Binding Templates}" />
             </TabItem>
+            <TabItem Header="Карта портов">
+                <views:PortMapView x:Name="portMapView" />
+            </TabItem>
         </TabControl>
         </DockPanel>
         <Grid x:Name="BusyIndicator"

@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using EnergyGate.Apps.Wpf.Client;
+using EnergyGate.Apps.Wpf.Client.ViewModels;
 using EnergyGate.Clients.Common.ViewModels;
 
 namespace EnergyGate.Apps.Wpf.HostBuilderExtensions;
@@ -13,7 +14,10 @@ public static class AddViewsHostBuilderExtensions
     {
         host.ConfigureServices(services =>
         {
-             services.AddSingleton<MainWindow>(provider => new MainWindow() { DataContext = provider.GetRequiredService<MainWindowViewModel>() });
+             services.AddSingleton<MainWindow>(provider => new MainWindow()
+             {
+                 DataContext = provider.GetRequiredService<MainWindowViewModel>()
+             });
         });
 
         return host;

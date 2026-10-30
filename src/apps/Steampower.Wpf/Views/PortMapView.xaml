@@ -1,0 +1,110 @@
+<UserControl x:Class="Steampower.Wpf.Views.PortMapView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:map="clr-namespace:MapControl;assembly=MapControl.WPF"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf" Unloaded="OnUnloaded" MinHeight="500" MinWidth="900">
+    <UserControl.Resources>
+        <Style x:Key="PortMapItemStyle" TargetType="map:MapItem">
+            <Setter Property="Location" Value="{Binding MapLocation}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="map:MapItem">
+                        <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
+                            <Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1"
+                                    CornerRadius="4" Padding="5,3" ToolTip="{Binding Availability}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="9" Height="9" Margin="0,0,5,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#D92D20" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                        <Setter Property="Fill" Value="#12B76A" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Border>
+                            <Ellipse Width="12" Height="12" Fill="#15AEFD" Stroke="White" StrokeThickness="2" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PendingPushpinStyle" TargetType="map:Pushpin">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasPendingCoordinates}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Left" Text="Карта:" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="MapProviderSelector" DockPanel.Dock="Left" Width="210" SelectedIndex="0"
+                      SelectionChanged="MapProviderSelectionChanged" Margin="0,0,14,0">
+                <ComboBoxItem Tag="Native">Нативный MapControl</ComboBoxItem>
+                <ComboBoxItem Tag="Yandex">Yandex Maps (WebView2)</ComboBoxItem>
+            </ComboBox>
+            <Button DockPanel.Dock="Right" Content="Обновить" Padding="16,6" Command="{Binding RefreshCommand}" />
+            <Button DockPanel.Dock="Right" Content="Сохранить координаты" Padding="16,6" Margin="8,0,0,0"
+                    Command="{Binding SaveCoordinatesCommand}" />
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" BorderBrush="#D0D5DD" BorderThickness="1">
+                <Grid>
+                    <Grid x:Name="NativeMapView">
+                    <map:Map x:Name="PortMap" Center="55,37" ZoomLevel="4" MinZoomLevel="2" MaxZoomLevel="19"
+                             ManipulationMode="All" MouseLeftButtonDown="MapMouseLeftButtonDown">
+                        <map:MapTileLayer TileSource="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                        <map:MapItemsControl x:Name="PortItems" ItemsSource="{Binding LocatedPorts}"
+                                             ItemContainerStyle="{StaticResource PortMapItemStyle}"
+                                             SelectionChanged="PortItemsSelectionChanged" />
+                        <map:Pushpin Location="{Binding PendingLocation}" Content="Новая позиция"
+                                     Background="#F79009" Foreground="White" Style="{StaticResource PendingPushpinStyle}" />
+                    </map:Map>
+                    </Grid>
+                    <Grid x:Name="YandexMapView" Visibility="Collapsed">
+                        <wv2:WebView2 x:Name="YandexMapBrowser" />
+                        <TextBlock Text="Для Yandex Maps задайте YandexMaps:ApiKey в конфигурации."
+                                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12"
+                                   Background="#EFFFFFFF" Padding="8" IsHitTestVisible="False" />
+                    </Grid>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Background="#EFFFFFFF"
+                            Padding="8,6" CornerRadius="4" IsHitTestVisible="False">
+                        <TextBlock Text="Выберите порт справа и щёлкните по карте. Координаты появятся как предварительный маркер."
+                                   TextWrapping="Wrap" MaxWidth="360" />
+                    </Border>
+                </Grid>
+            </Border>
+            <DataGrid Grid.Column="1" Margin="10,0,0,0" ItemsSource="{Binding Ports}"
+                      SelectedItem="{Binding SelectedPort, Mode=TwoWay}" IsReadOnly="True"
+                      AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Порт" Binding="{Binding Name}" Width="*" />
+                    <DataGridTextColumn Header="IP" Binding="{Binding Address}" Width="*" />
+                    <DataGridTextColumn Header="Доступность" Binding="{Binding StatusLabel}" Width="Auto" />
+                    <DataGridTextColumn Header="Ответ сети" Binding="{Binding Availability}" Width="2*" />
+                    <DataGridTextColumn Header="Координаты" Binding="{Binding CoordinatesJson}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </Grid>
+</UserControl>
+

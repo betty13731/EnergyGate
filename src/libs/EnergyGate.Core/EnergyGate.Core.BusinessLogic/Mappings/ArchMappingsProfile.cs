@@ -12,7 +12,8 @@ public class ArchMappingsProfile : Profile
     {
         CreateMap<Arch, ArchDto>().ReverseMap();
         CreateMap<ArchTreeSchema, ArchTreeSchemaDto>()
-            .ForMember(target => target.Data, options => options.MapFrom(source => ParseDataType(source.Data)));
+            .ForMember(target => target.Data, options => options.MapFrom(source => ParseDataType(source.Data)))
+            .ForMember(target => target.Node, options => options.Ignore());
         CreateMap<ArchTreeSchemaDto, ArchTreeSchema>()
             .ForMember(target => target.Data, options => options.MapFrom(source => ToDatabaseData(source.Data)));
         CreateMap<TreeSchema, TreeSchemaDto>().ReverseMap();

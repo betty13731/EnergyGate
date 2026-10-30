@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <None Update="Scripts\SavePointInputProcedures.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Scripts\AddVirtualPortCoordinates.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
