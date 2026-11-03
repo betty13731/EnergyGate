@@ -22,7 +22,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="SkiaSharp" Version="3.119.1" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
@@ -41,6 +41,7 @@
     <EmbeddedResource Include="Assets\info.png" LogicalName="EnergyGate.Clients.Common.Assets.info.png" />
     <EmbeddedResource Include="Assets\folder.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder.ico" />
     <EmbeddedResource Include="Assets\folder_open.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder_open.ico" />
+    <EmbeddedResource Include="Resources\Схема предприятия.pdf" LogicalName="EnergyGate.Clients.Common.Resources.Схема предприятия.pdf" />
   </ItemGroup>
 
 </Project>

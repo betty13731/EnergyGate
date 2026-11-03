@@ -21,4 +21,8 @@
     <ProjectReference Include="..\EnergyGate.Core.DataAccess\EnergyGate.Core.DataAccess.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Services\Новая папка\" />
+  </ItemGroup>
+
 </Project>

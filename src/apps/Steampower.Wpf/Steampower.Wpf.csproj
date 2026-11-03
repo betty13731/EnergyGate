@@ -18,7 +18,7 @@
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="XAML.MapControl.WPF" Version="17.2.0" />
-    <PackageReference Include="SkiaSharp" Version="4.154.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.1" />
     <PackageReference Include="DotPdfium" Version="4.1.0.6" />
     <PackageReference Include="bblanchon.PDFium.Win32" Version="158.0.8125" />
   </ItemGroup>

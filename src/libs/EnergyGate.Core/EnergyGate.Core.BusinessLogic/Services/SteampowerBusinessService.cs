@@ -4,14 +4,8 @@ using System.Text;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
-using EnergyGate.Core.DataAccess.Context;
-using EnergyGate.Core.DataAccess.Interfaces;
-using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Common.Enums;
-using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Options;
-using Microsoft.EntityFrameworkCore;
-using MySqlConnector;
 using MeasurementNode = EnergyGate.Core.BusinessLogic.Contracts.MeasurementNodeDto;
 using DailyMeasurement = EnergyGate.Core.BusinessLogic.Contracts.DailyMeasurementDto;
 
@@ -25,30 +19,21 @@ public class SteampowerBusinessService : ISteampowerBusinessService
 {
     private static readonly TimeSpan DailyCacheLifetime = TimeSpan.FromMinutes(1);
     private readonly ISteampowerCalculationCache _calculationCache;
-    private readonly IDbContextFactory<ArchivesContext> _archivesFactory;
-    private readonly IDbContextFactory<DevicesContext> _devicesFactory;
-    private readonly DbConnectionOptions _devicesOptions;
     private readonly ArchiveDbOptions _archivesOptions;
     private readonly IVirtualPortService _virtualPortService;
-    private readonly IDbContextFactory<PointDataContext> _pointFactory;
     private readonly IPointDataService _pointDataService;
+    private readonly IArchiveDataService _archiveDataService;
     public SteampowerBusinessService(
-        IDbContextFactory<ArchivesContext> archivesFactory,
-        IDbContextFactory<DevicesContext> devicesFactory,
-        DbConnectionOptions devicesOptions,
         ArchiveDbOptions archivesOptions,
         IVirtualPortService virtualPortService,
-        IDbContextFactory<PointDataContext> pointFactory,
         IPointDataService pointDataService,
+        IArchiveDataService archiveDataService,
         ISteampowerCalculationCache calculationCache)
     {
-        _archivesFactory = archivesFactory;
-        _devicesFactory = devicesFactory;
-        _devicesOptions = devicesOptions;
         _archivesOptions = archivesOptions;
         _virtualPortService = virtualPortService;
-        _pointFactory = pointFactory;
         _pointDataService = pointDataService;
+        _archiveDataService = archiveDataService;
         _calculationCache = calculationCache;
     }
 
@@ -56,17 +41,16 @@ public class SteampowerBusinessService : ISteampowerBusinessService
     {
         var checks = new[]
         {
-            CheckDatabaseAsync("Основная БД", _devicesOptions.Server ?? string.Empty, _devicesOptions.Port, _devicesFactory, cancellationToken),
-            CheckDatabaseAsync("Архивная БД", _archivesOptions.Server ?? string.Empty, _archivesOptions.Port, _archivesFactory, cancellationToken)
+            _virtualPortService.CheckAvailabilityAsync(cancellationToken),
+            _archiveDataService.CheckAvailabilityAsync(
+                "Архивная БД", _archivesOptions.Server ?? string.Empty, _archivesOptions.Port, cancellationToken)
         };
         return await Task.WhenAll(checks);
     }
 
     public async Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default)
     {
-        await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
-        return await archivesContext.ArchTreeSchema.AsNoTracking()
-            .AnyAsync(item => item.Choice == period.Choice && item.Date == period.Date.Date, cancellationToken);
+        return await _archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
     }
 
     public async Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default)
@@ -108,83 +92,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
             hasPeriodCache);
     }
 
-    private static async Task<DatabaseAvailabilityDto> CheckDatabaseAsync<TContext>(
-        string name,
-        string server,
-        int port,
-        IDbContextFactory<TContext> contextFactory,
-        CancellationToken cancellationToken)
-        where TContext : DbContext
-    {
-        var networkTask = CheckNetworkAsync(server, cancellationToken);
-        var connection = await CheckDatabaseConnectionAsync(contextFactory, cancellationToken);
-        return new DatabaseAvailabilityDto
-        {
-            Name = name,
-            Server = server,
-            Port = port,
-            NetworkStatus = await networkTask,
-            ConnectionStatus = connection,
-            CheckedAt = DateTime.Now
-        };
-    }
-
-    private static async Task<ObjectStatus> CheckDatabaseConnectionAsync<TContext>(
-        IDbContextFactory<TContext> contextFactory,
-        CancellationToken cancellationToken)
-        where TContext : DbContext
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
-        try
-        {
-            await using var context = await contextFactory.CreateDbContextAsync(timeout.Token);
-            await context.Database.OpenConnectionAsync(timeout.Token);
-            await context.Database.CloseConnectionAsync();
-            return new ObjectStatus { ObjStatus = Status.Success, Message = "Подключение установлено" };
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            return new ObjectStatus { ObjStatus = Status.Failed, Message = "Истекло время ожидания подключения (5 секунд)" };
-        }
-        catch (MySqlException exception)
-        {
-            return new ObjectStatus { ObjStatus = Status.Failed, Message = $"Не удалось подключиться к MySQL: {exception.Message}" };
-        }
-        catch (Exception exception)
-        {
-            return new ObjectStatus { ObjStatus = Status.Failed, Message = exception.Message };
-        }
-    }
-
-    private static async Task<ObjectStatus> CheckNetworkAsync(string server, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(server))
-            return new ObjectStatus { ObjStatus = Status.Failed, Message = "Сервер не задан" };
-        try
-        {
-            return await NetExtensions.GetIPStatus(server).WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new ObjectStatus { ObjStatus = Status.Failed, Message = exception.Message };
-        }
-    }
-
-    private async Task<IArchivesContext> CreateArchivesContextAsync(CancellationToken cancellationToken) =>
-        await _archivesFactory.CreateDbContextAsync(cancellationToken);
-
-    private async Task<IPointDataContext> CreatePointContextAsync(CancellationToken cancellationToken) =>
-        await _pointFactory.CreateDbContextAsync(cancellationToken);
-
     private async Task<List<DevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken)
     {
         var ports = await _virtualPortService.GetAllPorts(cancellationToken) ?? [];
@@ -207,7 +114,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         // forceReload запускает новый расчёт, иначе используется сохранённый снимок периода.
         try
         {
-            await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
             var cacheName = structureChoice switch
             {
                 CalculationStructureChoice.CurrentTree => "current-tree-workspace-v1",
@@ -218,17 +124,16 @@ public class SteampowerBusinessService : ISteampowerBusinessService
             if (!forceReload && await _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(cacheKey, cancellationToken) is { } cached)
             {
                 CalculationEngine.PopulateSppReportValuesFromStoredValues(cached.Workspace);
-                var currentTemplates = await LoadCurrentTreeAsync(archivesContext, cancellationToken, templatesOnly: true);
+                var currentTemplates = await LoadCurrentTreeAsync(cancellationToken, templatesOnly: true);
                 return (cached.Workspace, currentTemplates);
             }
 
             var (archived, workspace) = await LoadWorkspaceTreeAsync(
-                archivesContext,
                 period,
                 cancellationToken,
                 forceCurrentTree: structureChoice == CalculationStructureChoice.CurrentTree);
             var points = await LoadDevicePointsAsync(cancellationToken);
-            var templates = await LoadCurrentTreeAsync(archivesContext, cancellationToken, templatesOnly: true);
+            var templates = await LoadCurrentTreeAsync(cancellationToken, templatesOnly: true);
             if (archived)
                 ApplyCurrentPointNamesToArchivedTemplates(points, workspace);
 
@@ -247,20 +152,18 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 if (pointStateChanges.Count > 0)
                     ApplyCurrentDeviceMetadataToArchivedNodes(points, workspace);
 
-                await using var pointContext = await CreatePointContextAsync(cancellationToken);
-                await LoadCurrentPointDataAsync(pointContext, workspace, period, cancellationToken);
+                await LoadCurrentPointDataAsync(workspace, period, cancellationToken);
                 ResetDerivedValues(workspace);
                 CalculationEngine.ApplyDerivedValues(workspace);
                 var hasCalculationChanges = HasArchiveCalculationChanges(workspace, archivedValues);
                 if (!pointStateChanges.Any(row => row.IsDifference) && !hasCalculationChanges)
-                    workspace = await LoadArchivedTreeAsync(archivesContext, period, cancellationToken);
+                    workspace = await LoadArchivedTreeAsync(period, cancellationToken);
 
             }
             else
             {
                 LoadDeviceMetadata(points, workspace);
-                await using var pointContext = await CreatePointContextAsync(cancellationToken);
-                await LoadCurrentPointDataAsync(pointContext, workspace, period, cancellationToken);
+                await LoadCurrentPointDataAsync(workspace, period, cancellationToken);
             }
 
             if (!archived)
@@ -269,7 +172,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
             if (!archived && saveNewArchive)
             {
-                await SaveArchiveAsync(archivesContext, workspace, period, cancellationToken);
+                await SaveArchiveAsync(workspace, period, cancellationToken);
                 await _calculationCache.StoreAsync(
                     GetAuditCacheKey(period),
                     new CalculationAuditReport(period.Date, period.Choice.ToString(), true, ["Расчёт сформирован и сохранён в архив."], []),
@@ -288,8 +191,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         ReportPeriod period,
         CancellationToken cancellationToken = default)
     {
-        await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
-        var nodes = await LoadArchivedTreeAsync(archivesContext, period, cancellationToken);
+        var nodes = await LoadArchivedTreeAsync(period, cancellationToken);
         var points = await LoadDevicePointsAsync(cancellationToken);
         var report = new PointStateAuditReport(
             period.Date,
@@ -420,9 +322,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
             return cached with { PointStateChanges = null };
 
         var process = new List<string> { $"Проверка периода {period.Choice} / {period.Date:yyyy-MM-dd}; режим только чтение." };
-        await using var archivesContext = await CreateArchivesContextAsync(cancellationToken);
-        var archived = await archivesContext.ArchTreeSchema.AsNoTracking()
-            .AnyAsync(item => item.Choice == period.Choice && item.Date == period.Date.Date, cancellationToken);
+        var archived = await _archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
         if (!archived)
         {
             process.Add("Архивный снимок отсутствует; для этой проверки загрузка структуры из tree_schema не заменяет архивный baseline.");
@@ -432,7 +332,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
             return missing;
         }
 
-        var nodes = await LoadArchivedTreeAsync(archivesContext, period, cancellationToken);
+        var nodes = await LoadArchivedTreeAsync(period, cancellationToken);
         process.Add($"Загружена структура arch_tree_schema: {nodes.Count} строк.");
         var archivedWorkspace = CreateWorkspaceCacheEntry(nodes);
         await _calculationCache.StoreAsync(GetCacheKey("archived-workspace-v4", period), archivedWorkspace, cancellationToken);
@@ -445,8 +345,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         var pointStateDifferenceCount = pointStateChanges.Count(row => row.IsDifference);
         if (pointStateChanges.Count > 0)
             ApplyCurrentDeviceMetadataToArchivedNodes(points, nodes);
-        await using var pointContext = await CreatePointContextAsync(cancellationToken);
-        await LoadCurrentPointDataAsync(pointContext, nodes, period, cancellationToken);
+        await LoadCurrentPointDataAsync(nodes, period, cancellationToken);
         process.Add("Показания power и граничные energy загружены из источника данных; структура архива не изменялась.");
         var pointMeasurementRows = ComparePointPeriodMeasurements(nodes, savedValues);
         process.Add($"Сначала сверены показания Energy/Power точек: расхождений {pointMeasurementRows.Count(row => row.IsDifference)} из {pointMeasurementRows.Count} полей.");
@@ -544,16 +443,15 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         => new(workspace);
 
     private async Task<(bool Archived, List<MeasurementNode> Nodes)> LoadWorkspaceTreeAsync(
-        IArchivesContext context,
         ReportPeriod period,
         CancellationToken cancellationToken,
         bool forceCurrentTree = false)
     {
-        var archived = !forceCurrentTree && await context.ArchTreeSchema.AsNoTracking()
-            .AnyAsync(item => item.Choice == period.Choice && item.Date == period.Date.Date, cancellationToken);
+        var archived = !forceCurrentTree
+            && await _archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
         var nodes = archived
-            ? await LoadArchivedTreeAsync(context, period, cancellationToken)
-            : await LoadCurrentTreeAsync(context, cancellationToken);
+            ? await LoadArchivedTreeAsync(period, cancellationToken)
+            : await LoadCurrentTreeAsync(cancellationToken);
         return (archived, nodes);
     }
 
@@ -565,8 +463,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
 
         try
         {
-            await using var pointContext = await CreatePointContextAsync(cancellationToken);
-
             var (monthStart, lastDay, endExclusive) = GetPeriodBounds(period);
 
             var devices = (await LoadDevicePointsAsync(cancellationToken))
@@ -585,23 +481,15 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 .Select(device => device.Id).ToArray();
             var energyDeviceIds = devices
                 .Select(device => device.Id).ToArray();
-            var powerRows = new List<PowerReading>();
-            if (powerDeviceIds.Length > 0)
-            {
-                powerRows = await pointContext.Powers.AsNoTracking()
-                    .Where(item => powerDeviceIds.Contains(item.AccPointId) && item.Date >= monthStart && item.Date < endExclusive)
-                    .Select(item => new PowerReading(item.AccPointId, item.Date, item.Ap))
-                    .ToListAsync(cancellationToken);
-            }
-            var energyRows = new List<EnergyReading>();
+            var powerRows = await _pointDataService.GetPowerReadingsAsync(
+                powerDeviceIds, monthStart, endExclusive, cancellationToken);
+            var energyRows = new List<EnergyReadingDto>();
             if (energyDeviceIds.Length > 0)
             {
-                var monthlyEnergyRows = await pointContext.Energies.AsNoTracking()
-                    .Where(item => energyDeviceIds.Contains(item.AccPointId) && item.Date >= monthStart && item.Date < endExclusive)
-                    .Select(item => new EnergyReading(item.AccPointId, item.Date, item.Ap))
-                    .ToListAsync(cancellationToken);
-                var previousEnergyRows = await LoadLatestEnergyReadingsAsync(
-                    pointContext, energyDeviceIds, monthStart, cancellationToken);
+                var monthlyEnergyRows = await _pointDataService.GetEnergyReadingsAsync(
+                    energyDeviceIds, monthStart, endExclusive, cancellationToken);
+                var previousEnergyRows = await _pointDataService.GetLatestEnergyReadingsBeforeAsync(
+                    energyDeviceIds, monthStart, cancellationToken);
                 energyRows.AddRange(previousEnergyRows);
                 energyRows.AddRange(monthlyEnergyRows);
             }
@@ -622,7 +510,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 energy ??= [];
 
                 var energyIndex = 0;
-                EnergyReading? previous = null;
+                EnergyReadingDto? previous = null;
                 while (energyIndex < energy.Count && energy[energyIndex].Date < monthStart)
                     previous = energy[energyIndex++];
 
@@ -674,17 +562,11 @@ public class SteampowerBusinessService : ISteampowerBusinessService
     }
 
     private async Task<List<MeasurementNode>> LoadCurrentTreeAsync(
-        IArchivesContext context,
         CancellationToken cancellationToken,
         bool templatesOnly = false)
     {
-        var query = context.TreeSchema.AsNoTracking();
-        if (templatesOnly)
-            query = query.Where(item => item.DocId == DocumentType.BalanceTemplate || item.DocId == DocumentType.SppTemplate);
-
-        var nodes = await query
-            .OrderBy(item => item.Parent).ThenBy(item => item.Id)
-            .Select(entity => new MeasurementNode
+        var rows = await _archiveDataService.GetCurrentTreeAsync(templatesOnly, cancellationToken);
+        var nodes = rows.Select(entity => new MeasurementNode
             {
                 Id = entity.Id,
                 ParentId = entity.Parent ?? 0,
@@ -699,19 +581,17 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 Koe = entity.Koe,
                 Coefficient = 0
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
         AssignLevels(nodes);
         return nodes;
     }
 
-    private async Task<List<MeasurementNode>> LoadArchivedTreeAsync(IArchivesContext context, ReportPeriod period, CancellationToken cancellationToken) 
+    private async Task<List<MeasurementNode>> LoadArchivedTreeAsync(ReportPeriod period, CancellationToken cancellationToken)
     {
         try
         {
-            var nodes = await context.ArchTreeSchema.AsNoTracking()
-                .Where(item => item.Choice == period.Choice && item.Date == period.Date.Date)
-                .OrderBy(item => item.Parent).ThenBy(item => item.Id)
-                .Select(entity => new MeasurementNode
+            var rows = await _archiveDataService.GetArchivedTreeAsync(period.Choice, period.Date, cancellationToken);
+            var nodes = rows.Select(entity => new MeasurementNode
                 {
                     Id = entity.Id,
                     ParentId = entity.Parent ?? 0,
@@ -743,7 +623,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                     ApC = entity.ApC,
                     Cnst = entity.Cnst
                 })
-                .ToListAsync(cancellationToken);
+                .ToList();
             var pointNames = nodes
                 .Where(node => node.Type == ObjectType.Point
                     && node.DocId is DocumentType.Points or DocumentType.None)
@@ -865,8 +745,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         }
     }
 
-    private static async Task LoadCurrentPointDataAsync(
-        IPointDataContext pointContext,
+    private async Task LoadCurrentPointDataAsync(
         List<MeasurementNode> nodes,
         ReportPeriod period,
         CancellationToken cancellationToken)
@@ -882,17 +761,18 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         if (pointIds.Length == 0) return;
         var pointIdSet = pointIds.ToHashSet();
 
-        var powerRows = await pointContext.Powers.AsNoTracking()
-            .Where(item => pointIds.Contains(item.AccPointId) && item.Date >= monthStart && item.Date < endExclusive)
-            .Select(item => new PowerReading(item.AccPointId, item.Date, item.Ap))
-            .ToListAsync(cancellationToken);
+        var powerRows = await _pointDataService.GetPowerReadingsAsync(
+            pointIds, monthStart, endExclusive, cancellationToken);
         var powerPointIds = nodes.Where(node => pointIdSet.Contains(node.Id) && node.Data == DataType.Power)
             .Select(node => node.Id).ToArray();
         var energyPointIds = nodes.Where(node => pointIdSet.Contains(node.Id) && node.Data == DataType.Energy)
             .Select(node => node.Id).ToArray();
-        var startRows = await LoadEnergyBoundaryReadingsAsync(pointContext, energyPointIds, monthStart.AddMinutes(-30), monthStart, cancellationToken);
-        startRows.AddRange(await LoadEnergyBoundaryReadingsAsync(pointContext, powerPointIds, monthStart.AddMinutes(-45), monthStart, cancellationToken));
-        var endRows = await LoadEnergyBoundaryReadingsAsync(pointContext, pointIds, endExclusive.AddMinutes(-30), endExclusive, cancellationToken);
+        var startRows = (await _pointDataService.GetLatestEnergyReadingsInRangeAsync(
+            energyPointIds, monthStart.AddMinutes(-30), monthStart, cancellationToken)).ToList();
+        startRows.AddRange(await _pointDataService.GetLatestEnergyReadingsInRangeAsync(
+            powerPointIds, monthStart.AddMinutes(-45), monthStart, cancellationToken));
+        var endRows = await _pointDataService.GetLatestEnergyReadingsInRangeAsync(
+            pointIds, endExclusive.AddMinutes(-30), endExclusive, cancellationToken);
         var starts = startRows.ToDictionary(item => item.AccPointId, item => item.Ap);
         var ends = endRows.ToDictionary(item => item.AccPointId, item => item.Ap);
         var powerByDevice = powerRows.GroupBy(item => item.AccPointId)
@@ -1052,21 +932,8 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         if (nodes.Count == 0)
             throw new InvalidOperationException("Нет строк расчёта для сохранения в архив.");
 
-        await ExecuteArchiveTransactionAsync(async context =>
-        {
-            var archiveExists = await context.Archs.AsNoTracking().AnyAsync(
-                item => item.Choice == period.Choice && item.Date == period.Date.Date,
-                cancellationToken);
-            if (!archiveExists)
-                throw new InvalidOperationException("Для периода нет записи в archs. Сначала сформируйте расчёт через кнопку проверки архива.");
-
-            await DeleteArchiveTreeRowsAsync(context, period, cancellationToken);
-            foreach (var level in nodes.OrderBy(node => node.Level).GroupBy(node => node.Level))
-            {
-                context.ArchTreeSchema.AddRange(level.Select(node => CreateArchiveTreeSchemaRow(node, period)));
-                await context.SaveChangesAsync(cancellationToken);
-            }
-        }, cancellationToken);
+        var rows = nodes.Select(CreateArchiveTreeDataRow).ToList();
+        await _archiveDataService.ReplaceArchiveTreeAsync(period.Choice, period.Date, rows, cancellationToken);
         await InvalidatePeriodCacheAsync(period, cancellationToken);
         var entry = new WorkspaceCacheEntry(nodes);
         await _calculationCache.StoreAsync(GetCacheKey("archived-workspace-v4", period), entry, cancellationToken);
@@ -1082,66 +949,11 @@ public class SteampowerBusinessService : ISteampowerBusinessService
 
     public async Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken cancellationToken = default)
     {
-        var deleted = 0;
-        await ExecuteArchiveTransactionAsync(async context =>
-        {
-            deleted = await DeleteArchiveTreeRowsAsync(context, period, cancellationToken);
-            await context.Archs
-                .Where(item => item.Choice == period.Choice && item.Date == period.Date.Date)
-                .ExecuteDeleteAsync(cancellationToken);
-        }, cancellationToken);
-        return deleted;
+        return await _archiveDataService.DeleteArchiveSnapshotAsync(period.Choice, period.Date, cancellationToken);
     }
 
     public Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
         InvalidatePeriodCacheAsync(period, cancellationToken);
-
-    private async Task ExecuteArchiveTransactionAsync(
-        Func<ArchivesContext, Task> operation,
-        CancellationToken cancellationToken)
-    {
-        await using var strategyContext = await _archivesFactory.CreateDbContextAsync(cancellationToken);
-        var strategy = strategyContext.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
-        {
-            await using var context = await _archivesFactory.CreateDbContextAsync(cancellationToken);
-            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-            await operation(context);
-            await transaction.CommitAsync(cancellationToken);
-        });
-    }
-
-    private static async Task<int> DeleteArchiveTreeRowsAsync(
-        ArchivesContext context,
-        ReportPeriod period,
-        CancellationToken cancellationToken)
-    {
-        var remaining = await context.ArchTreeSchema
-            .Where(item => item.Choice == period.Choice && item.Date == period.Date.Date)
-            .Select(item => new { item.Id, item.Parent })
-            .ToListAsync(cancellationToken);
-        var count = remaining.Count;
-
-        while (remaining.Count > 0)
-        {
-            var parentIds = remaining.Where(item => item.Parent.HasValue)
-                .Select(item => item.Parent!.Value)
-                .ToHashSet();
-            var leaves = remaining.Where(item => !parentIds.Contains(item.Id))
-                .Select(item => item.Id)
-                .ToArray();
-            if (leaves.Length == 0)
-                throw new InvalidOperationException("В arch_tree_schema обнаружен цикл parent. Архив не удалён.");
-
-            foreach (var batch in leaves.Chunk(500))
-                await context.ArchTreeSchema
-                    .Where(item => item.Choice == period.Choice && item.Date == period.Date.Date && batch.Contains(item.Id))
-                    .ExecuteDeleteAsync(cancellationToken);
-            var deletedIds = leaves.ToHashSet();
-            remaining.RemoveAll(item => deletedIds.Contains(item.Id));
-        }
-        return count;
-    }
 
     private async Task InvalidatePeriodCacheAsync(ReportPeriod period, CancellationToken cancellationToken)
     {
@@ -1158,8 +970,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
 
     private record DevicePoint(AccPointDto Point, string PortName, int PortOrder);
     private record MeasurementDevice(int Id, string Name, int Address, DataType Data, float Constant, float Klf, float? Coefficient, string ComPort);
-    private record PowerReading(int AccPointId, DateTime Date, double Ap);
-    private record EnergyReading(int AccPointId, DateTime Date, double Ap);
 
     private static int GetCurrentPointId(MeasurementNode node) => node.TypeId != 0 ? node.TypeId : node.TypeIdT;
     private static int GetArchivePointId(MeasurementNode node) => node.TypeIdT != 0 ? node.TypeIdT : node.TypeId;
@@ -1173,68 +983,19 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         return (monthStart, lastDay, lastDay.AddDays(1));
     }
 
-    private static async Task<List<EnergyReading>> LoadLatestEnergyReadingsAsync(
-        IPointDataContext pointContext,
-        IReadOnlyCollection<int> pointIds,
-        DateTime before,
-        CancellationToken cancellationToken)
-    {
-        var latestDates = pointContext.Energies.AsNoTracking()
-            .Where(item => pointIds.Contains(item.AccPointId) && item.Date < before)
-            .GroupBy(item => item.AccPointId)
-            .Select(group => new { AccPointId = group.Key, Date = group.Max(item => item.Date) });
-        return await (
-            from energy in pointContext.Energies.AsNoTracking()
-            join latest in latestDates
-                on new { energy.AccPointId, energy.Date } equals new { latest.AccPointId, latest.Date }
-            select new EnergyReading(energy.AccPointId, energy.Date, energy.Ap))
-            .ToListAsync(cancellationToken);
-    }
-
-    private static async Task<List<EnergyReading>> LoadEnergyBoundaryReadingsAsync(
-        IPointDataContext pointContext,
-        IReadOnlyCollection<int> pointIds,
-        DateTime fromInclusive,
-        DateTime toInclusive,
-        CancellationToken cancellationToken)
-    {
-        var latestDates = pointContext.Energies.AsNoTracking()
-            .Where(item => pointIds.Contains(item.AccPointId) && item.Date >= fromInclusive && item.Date <= toInclusive)
-            .GroupBy(item => item.AccPointId)
-            .Select(group => new { AccPointId = group.Key, Date = group.Max(item => item.Date) });
-        return await (
-            from energy in pointContext.Energies.AsNoTracking()
-            join latest in latestDates
-                on new { energy.AccPointId, energy.Date } equals new { latest.AccPointId, latest.Date }
-            select new EnergyReading(energy.AccPointId, energy.Date, energy.Ap))
-            .ToListAsync(cancellationToken);
-    }
-
-    private static async Task SaveArchiveAsync(
-        IArchivesContext context,
+    private Task SaveArchiveAsync(
         IReadOnlyList<MeasurementNode> nodes,
         ReportPeriod period,
-        CancellationToken cancellationToken)
-    {
-        var archiveExists = await context.Archs.AnyAsync(
-            item => item.Choice == period.Choice && item.Date == period.Date.Date,
+        CancellationToken cancellationToken) =>
+        _archiveDataService.SaveArchiveSnapshotAsync(
+            period.Choice,
+            period.Date,
+            nodes.Select(CreateArchiveTreeDataRow).ToList(),
             cancellationToken);
-        if (!archiveExists)
-            context.Archs.Add(new Arch
-            {
-                Choice = period.Choice,
-                Date = period.Date.Date,
-                DateF = DateTime.Now
-            });
-        foreach (var level in nodes.OrderBy(item => item.Level).GroupBy(item => item.Level))
-        {
-            context.ArchTreeSchema.AddRange(level.Select(node => CreateArchiveTreeSchemaRow(node, period)));
-            await context.SaveChangesAsync(cancellationToken);
-        }
-    }
 
-    private static ArchTreeSchema CreateArchiveTreeSchemaRow(MeasurementNode node, ReportPeriod period) => new()
+    private static ArchiveTreeDataDto CreateArchiveTreeDataRow(MeasurementNode node) => new()
     {
+        Level = node.Level,
         Id = node.Id,
         Name = node.Name,
         Type = node.Type,
@@ -1245,8 +1006,6 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         DocId = node.DocId,
         Koe = node.Koe,
         Tag = string.IsNullOrEmpty(node.Tag) ? null : node.Tag,
-        Choice = period.Choice,
-        Date = period.Date.Date,
         ApC = node.Type == ObjectType.Point ? node.ApC ?? 0 : node.ApC,
         Fl = null,
         K = node.Coefficient,
@@ -1266,6 +1025,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         ApPPlus = node.ApPPlus,
         ApPMinus = node.ApPMinus,
         BalP = node.BalP,
+        Chart = "N",
         ComPort = string.IsNullOrEmpty(node.ComPort) ? null : node.ComPort,
         Kod1C = string.IsNullOrEmpty(node.Code1C) ? null : node.Code1C
     };

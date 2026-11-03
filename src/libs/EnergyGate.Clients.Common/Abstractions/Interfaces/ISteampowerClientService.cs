@@ -11,6 +11,12 @@ public interface ISteampowerClientService
 {
     SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage);
     Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<VirtualPortDto>?> GetVirtualPortsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
+    Task UpdatePortCoordinatesAsync(int portId, string coordinatesJson, CancellationToken cancellationToken = default);
+    Task ClearPortGeographicCoordinatesAsync(int portId, CancellationToken cancellationToken = default);
+    Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default);
+    Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default);
     Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false, bool recalculateArchived = true, bool saveNewArchive = true, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree);

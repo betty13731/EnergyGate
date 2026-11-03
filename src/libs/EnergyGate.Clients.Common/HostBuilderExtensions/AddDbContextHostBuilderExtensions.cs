@@ -42,6 +42,7 @@ public static class AddDbContextHostBuilderExtensions
 
         services.AddSingleton<IVirtualPortService, VirtualPortService>();
         services.AddSingleton<IPointDataService, PointDataService>();
+        services.AddSingleton<IArchiveDataService, ArchiveDataService>();
         services.AddScoped<IDevicesContext, DevicesContext>();
         services.AddScoped<IPointDataContext, PointDataContext>();
 

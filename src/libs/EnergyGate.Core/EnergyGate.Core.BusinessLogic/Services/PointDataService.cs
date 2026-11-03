@@ -1,5 +1,6 @@
 ﻿using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.DataAccess.Context;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,90 @@ public class PointDataService : IPointDataService
         {DbCommandType.InsertInquiry,@"insert into inquirys(inquiry_datetimestamp) values(@date);" }
     };
     public string? this[DbCommandType dbCommand] => _commands[dbCommand];
+
+    public async Task<IReadOnlyList<PowerReadingDto>> GetPowerReadingsAsync(
+        IReadOnlyCollection<int> accPointIds,
+        DateTime fromInclusive,
+        DateTime toExclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (accPointIds.Count == 0)
+            return [];
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Powers.AsNoTracking()
+            .Where(item => accPointIds.Contains(item.AccPointId)
+                && item.Date >= fromInclusive
+                && item.Date < toExclusive)
+            .Select(item => new PowerReadingDto(item.AccPointId, item.Date, item.Ap))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EnergyReadingDto>> GetEnergyReadingsAsync(
+        IReadOnlyCollection<int> accPointIds,
+        DateTime fromInclusive,
+        DateTime toExclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (accPointIds.Count == 0)
+            return [];
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Energies.AsNoTracking()
+            .Where(item => accPointIds.Contains(item.AccPointId)
+                && item.Date >= fromInclusive
+                && item.Date < toExclusive)
+            .Select(item => new EnergyReadingDto(item.AccPointId, item.Date, item.Ap))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsBeforeAsync(
+        IReadOnlyCollection<int> accPointIds,
+        DateTime beforeExclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (accPointIds.Count == 0)
+            return [];
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var latestDates = dbContext.Energies.AsNoTracking()
+            .Where(item => accPointIds.Contains(item.AccPointId) && item.Date < beforeExclusive)
+            .GroupBy(item => item.AccPointId)
+            .Select(group => new { AccPointId = group.Key, Date = group.Max(item => item.Date) });
+
+        return await (
+            from energy in dbContext.Energies.AsNoTracking()
+            join latest in latestDates
+                on new { energy.AccPointId, energy.Date } equals new { latest.AccPointId, latest.Date }
+            select new EnergyReadingDto(energy.AccPointId, energy.Date, energy.Ap))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsInRangeAsync(
+        IReadOnlyCollection<int> accPointIds,
+        DateTime fromInclusive,
+        DateTime toInclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (accPointIds.Count == 0)
+            return [];
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var latestDates = dbContext.Energies.AsNoTracking()
+            .Where(item => accPointIds.Contains(item.AccPointId)
+                && item.Date >= fromInclusive
+                && item.Date <= toInclusive)
+            .GroupBy(item => item.AccPointId)
+            .Select(group => new { AccPointId = group.Key, Date = group.Max(item => item.Date) });
+
+        return await (
+            from energy in dbContext.Energies.AsNoTracking()
+            join latest in latestDates
+                on new { energy.AccPointId, energy.Date } equals new { latest.AccPointId, latest.Date }
+            select new EnergyReadingDto(energy.AccPointId, energy.Date, energy.Ap))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> pointDatas, CancellationToken Cancel = default)
     {
         var result = 0;

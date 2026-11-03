@@ -1,0 +1,135 @@
+﻿<UserControl x:Class="Steampower.Wpf.Views.PortSchemeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behaviors="clr-namespace:Steampower.Wpf.Behaviors"
+             xmlns:converters="clr-namespace:Steampower.Wpf.Converters">
+    <b:Interaction.Behaviors>
+        <behaviors:PortSchemeViewBehavior />
+    </b:Interaction.Behaviors>
+    <UserControl.Resources>
+        <converters:PortAvailabilityColorConverter x:Key="PortAvailabilityColorConverter" />
+        <DataTemplate x:Key="PortSchemeMarkerTemplate">
+            <Button Width="18" Height="18" Background="Transparent" BorderThickness="0" Padding="0"
+                    Focusable="True" Cursor="Hand"
+                    ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="10000"
+                    Command="{Binding DataContext.SelectPortCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                    CommandParameter="{Binding PortId}">
+                <Button.ToolTip>
+                    <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <ToolTip.Style>
+                            <Style TargetType="ToolTip">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PlacementTarget.IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True">
+                                        <Setter Property="IsOpen" Value="True" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToolTip.Style>
+                        <StackPanel MaxWidth="320">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding StatusText}"
+                                       Foreground="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}"
+                                       FontWeight="SemiBold" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding CounterAvailabilitySummary}" Margin="0,4,0,2" FontWeight="SemiBold" />
+                            <ItemsControl ItemsSource="{Binding Counters}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,1">
+                                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse">
+                                                        <Setter Property="Fill" Value="#F04438" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                                                <Setter Property="Fill" Value="#12B76A" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ToolTip>
+                </Button.ToolTip>
+                <Grid Width="12" Height="16">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsMouseOver}" Value="True">
+                                    <Setter Property="Width" Value="16" />
+                                    <Setter Property="Height" Value="18" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsKeyboardFocused}" Value="True">
+                                    <Setter Property="Width" Value="16" />
+                                    <Setter Property="Height" Value="18" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Path Stretch="Fill" Stroke="White" StrokeThickness="1"
+                          Data="M 12,1 C 5.9,1 1,5.9 1,12 C 1,19 8,28.5 12,31 C 16,28.5 23,19 23,12 C 23,5.9 18.1,1 12,1 Z">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Fill" Value="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                        <Setter Property="Fill" Value="#F79009" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsMouseOver}" Value="True">
+                                        <Setter Property="Stroke" Value="#344054" />
+                                        <Setter Property="StrokeThickness" Value="2" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsKeyboardFocused}" Value="True">
+                                        <Setter Property="Stroke" Value="#344054" />
+                                        <Setter Property="StrokeThickness" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                    <Ellipse Width="4" Height="4" Fill="White" VerticalAlignment="Top" Margin="0,4,0,0" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+        <Style x:Key="SchemeMarkerContainerStyle" TargetType="ContentPresenter">
+            <Setter Property="Canvas.Left" Value="{Binding X}" />
+            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="Следующая" Command="{Binding NextPageCommand}" Padding="10,4"
+                        Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <Button DockPanel.Dock="Right" Content="Предыдущая" Command="{Binding PreviousPageCommand}" Padding="10,4" Margin="0,0,8,0"
+                        Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock Text="{Binding PageDisplay}" VerticalAlignment="Center"
+                           Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </DockPanel>
+            <Border Grid.Row="1" BorderBrush="#D0D5DD" BorderThickness="1" Background="#F2F4F7">
+                <Viewbox Stretch="Fill" Margin="8">
+                    <Grid x:Name="PageSurface" Width="{Binding PageWidth}" Height="{Binding PageHeight}" Background="White">
+                        <Image x:Name="SchemeImage" Stretch="Fill" />
+                        <ItemsControl ItemsSource="{Binding VisibleMarkers}"
+                                      Width="{Binding PageWidth}" Height="{Binding PageHeight}"
+                                      ItemTemplate="{StaticResource PortSchemeMarkerTemplate}"
+                                      ItemContainerStyle="{StaticResource SchemeMarkerContainerStyle}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Grid>
+                </Viewbox>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

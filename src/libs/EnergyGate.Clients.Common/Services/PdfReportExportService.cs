@@ -102,7 +102,12 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
                     var iconSize = Math.Min(16, height - 4);
                     var iconLeft = textLeft + Math.Max(0, preview!.TreeLevel) * 14 + 16;
                     var iconTop = rect.MidY - iconSize / 2;
-                    canvas.DrawBitmap(icons!.GetBitmap(preview), new SKRect(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize), SKSamplingOptions.Default);
+                    var icon = icons!.GetBitmap(preview);
+                    canvas.Save();
+                    canvas.Translate(iconLeft, iconTop);
+                    canvas.Scale(iconSize / (float)icon.Width, iconSize / (float)icon.Height);
+                    canvas.DrawBitmap(icon, SKPoint.Empty);
+                    canvas.Restore();
                     textLeft = iconLeft + iconSize + 4;
                 }
                 var alignment = hasIcon ? ReportCellAlignment.Left : alignValues ? ReportColumnAlignment.GetAlignment(columns[index]) : ReportCellAlignment.Left;

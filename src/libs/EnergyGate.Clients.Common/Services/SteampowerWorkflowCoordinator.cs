@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -44,6 +45,18 @@ public class SteampowerWorkflowCoordinator
         _messenger.Register<CheckDatabaseAvailabilityRequest>(this, (_, request) =>
             request.Reply(_businessService.CheckDatabaseAvailabilityAsync()));
 
+        _messenger.Register<SteampowerGetVirtualPortsRequest>(this, (_, request) =>
+            request.Reply(_businessService.GetVirtualPortsAsync()));
+
+        _messenger.Register<SteampowerGetPortCountersRequest>(this, (_, request) =>
+            request.Reply(_businessService.GetPortCountersAsync(request.PortId)));
+
+        _messenger.Register<SteampowerCheckPortAvailabilityMessage>(this, (_, message) =>
+            _ = CheckPortAvailabilityAsync(message));
+
+        _messenger.Register<SteampowerPortCoordinatesRequest>(this, (_, request) =>
+            request.Reply(UpdatePortCoordinatesAsync(request)));
+
         _messenger.Register<ClearCalculationCacheRequest>(this, (_, request) =>
             request.Reply(ClearCalculationCacheAsync()));
 
@@ -80,6 +93,41 @@ public class SteampowerWorkflowCoordinator
     private async Task<bool> ClearCalculationCacheAsync()
     {
         await _calculationCache.ClearAllAsync(default);
+        return true;
+    }
+
+    private async Task CheckPortAvailabilityAsync(SteampowerCheckPortAvailabilityMessage message)
+    {
+        var status = string.IsNullOrWhiteSpace(message.Address)
+            ? new ObjectStatus { ObjStatus = Status.Failed, Message = "IP-адрес не задан" }
+            : await NetExtensions.GetIPStatus(message.Address);
+
+        _messenger.Send(new SteampowerPortAvailabilityChangedMessage(message.CheckId, message.PortId, status));
+    }
+
+    private async Task<bool> UpdatePortCoordinatesAsync(SteampowerPortCoordinatesRequest request)
+    {
+        switch (request.Action)
+        {
+            case PortCoordinatesAction.SetGeographic when request.CoordinatesJson is not null:
+                await _businessService.UpdatePortCoordinatesAsync(request.PortId, request.CoordinatesJson);
+                break;
+            case PortCoordinatesAction.ClearGeographic:
+                await _businessService.ClearPortGeographicCoordinatesAsync(request.PortId);
+                break;
+            case PortCoordinatesAction.SetSchematic when request.SchematicCoordinates is not null:
+                await _businessService.UpdatePortSchematicCoordinatesAsync(request.PortId, request.SchematicCoordinates);
+                break;
+            case PortCoordinatesAction.ClearSchematic:
+                await _businessService.ClearPortSchematicCoordinatesAsync(request.PortId);
+                break;
+            case PortCoordinatesAction.SetGeographic:
+            case PortCoordinatesAction.SetSchematic:
+                throw new InvalidOperationException($"Для операции {request.Action} не переданы координаты.");
+            default:
+                throw new ArgumentOutOfRangeException(nameof(request.Action), request.Action, "Неизвестная операция с координатами порта.");
+        }
+
         return true;
     }
 

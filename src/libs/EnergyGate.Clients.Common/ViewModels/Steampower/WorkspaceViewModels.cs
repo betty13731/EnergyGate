@@ -69,6 +69,7 @@ public abstract class WorkspaceViewModel : ViewModelBase
         if (e.PropertyName is nameof(SteampowerViewModel.SelectedNode))
         {
             OnPropertyChanged(nameof(SelectedNode));
+            if (this is PointsViewModel points) points.RefreshChartData();
         }
         if (e.PropertyName is nameof(SteampowerViewModel.AllNodes))
         {

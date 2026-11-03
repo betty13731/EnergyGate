@@ -12,13 +12,34 @@ namespace EnergyGate.Clients.Common.Services;
 /// Передаёт операции бизнес-слою и преобразует его DTO в клиентские модели.
 /// Сервис не выполняет расчёты: он только передаёт команды и маппит результат.
 /// </summary>
-public class SteampowerClientService(ISteampowerBusinessService business, ITreeSchemaCrudService businessCrud) : ISteampowerClientService
+public class SteampowerClientService(
+    ISteampowerBusinessService business,
+    ITreeSchemaCrudService businessCrud,
+    IVirtualPortService virtualPortService) : ISteampowerClientService
 {
     public SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage) =>
         SteampowerClientMapper.MapCalculationWorkflowResult(period, result, summaryMessage);
 
     public Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
         business.CheckDatabaseAvailabilityAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<VirtualPortDto>?> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
+        await virtualPortService.GetPortSummariesAsync(cancellationToken);
+
+    public Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
+        virtualPortService.GetPortCountersAsync(portId, cancellationToken);
+
+    public Task UpdatePortCoordinatesAsync(int portId, string coordinatesJson, CancellationToken cancellationToken = default) =>
+        virtualPortService.UpdatePortCoordinates(portId, coordinatesJson, cancellationToken);
+
+    public Task ClearPortGeographicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>
+        virtualPortService.ClearPortGeographicCoordinates(portId, cancellationToken);
+
+    public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default) =>
+        virtualPortService.UpdatePortSchematicCoordinates(portId, coordinates, cancellationToken);
+
+    public Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>
+        virtualPortService.ClearPortSchematicCoordinates(portId, cancellationToken);
 
     public Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
         business.ArchiveExistsAsync(period, cancellationToken);

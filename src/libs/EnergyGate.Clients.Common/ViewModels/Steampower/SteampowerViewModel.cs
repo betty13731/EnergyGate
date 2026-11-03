@@ -3,9 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
-using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Services;
 using EnergyGate.Clients.Common.Messages.Steampower;
+using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
@@ -14,8 +13,10 @@ namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
 /// <summary>Общее состояние Steampower и маршрутизация команд между рабочими вкладками.</summary>
 public partial class SteampowerViewModel : ViewModelBase,    IRecipient<SteampowerNodeSelectedMessage>,
-    IRecipient<SteampowerWorkflowProgressMessage>
+    IRecipient<SteampowerWorkflowProgressMessage>,
+    IRecipient<ServiceStatusItemMessage>
 {
+    private const int PortsTabIndex = 6;
     private readonly IMessenger messenger;
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
@@ -27,6 +28,9 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     [ObservableProperty] private DateTime selectedDate;
     
     public bool IsCalculationTabSelected => SelectedTabIndex == 0;
+    public string RefreshButtonToolTip => SelectedTabIndex == PortsTabIndex
+        ? "Обновить список портов и проверить доступность"
+        : "Повторно проверить подключения и сформировать расчёт";
     public event EventHandler? CalculationResultApplied;
     [ObservableProperty] private ArchivePeriod selectedChoice = ArchivePeriod.Monthly;
     [ObservableProperty]
@@ -53,6 +57,7 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     public PointsViewModel Points { get; }
     public TemplatesViewModel Templates { get; }
     public SummaryViewModel Summary { get; }
+    public PortWorkspaceViewModel? PortWorkspace { get; }
     public IRelayCommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
 
     /// <summary>Запускает предпросмотр отчета активной вкладки.</summary>
@@ -68,6 +73,12 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
             case 4: Summary.PreviewInputCommand.Execute(null); break;
             case 5: Templates.PreviewSelectedTemplateCommand.Execute(null); break;
         }
+    }
+
+    public void Receive(ServiceStatusItemMessage message)
+    {
+        Status = message.Item.ServiceStatus.ToString();
+        Message = message.Item.Message;
     }
 
     /// <summary>Запускает экспорт данных активной вкладки.</summary>
@@ -139,9 +150,21 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         DeleteArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
     }
 
-    public SteampowerViewModel(ISteampowerUiServices uiServices, IReportExportWorkflow? reportExportWorkflow = null)
+    public SteampowerViewModel(
+        ISteampowerUiServices uiServices,
+        IReportExportWorkflow? reportExportWorkflow = null,
+        PortWorkspaceViewModel? portWorkspace = null)
     {
         ReportExportWorkflow = reportExportWorkflow;
+        PortWorkspace = portWorkspace;
+        if (PortWorkspace is not null)
+        {
+            PortWorkspace.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(PortWorkspaceViewModel.IsBusy))
+                    RefreshCommand.NotifyCanExecuteChanged();
+            };
+        }
         this.messenger = WeakReferenceMessenger.Default;
         pointStateAuditDialogService = uiServices;
         calculationWorkflowDialogService = uiServices;
@@ -208,7 +231,17 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => RefreshCoreAsync(forceReload: true);
+    private async Task RefreshAsync()
+    {
+        if (SelectedTabIndex == PortsTabIndex)
+        {
+            if (PortWorkspace is not null)
+                await PortWorkspace.RefreshCommand.ExecuteAsync(null);
+            return;
+        }
+
+        await RefreshCoreAsync(forceReload: true);
+    }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task AuditPointStateAsync()
@@ -293,12 +326,18 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         Message = result.SummaryMessage;
         CalculationResultApplied?.Invoke(this, EventArgs.Empty);
     }
-    private bool CanRefresh() => !IsBusy;
+    private bool CanRefresh() => !IsBusy
+        && (SelectedTabIndex != PortsTabIndex || PortWorkspace?.RefreshCommand.CanExecute(null) == true);
 
     partial void OnSelectedDateChanged(DateTime value)
     {         SetArchiveAvailability(false);
     }
-    partial void OnSelectedTabIndexChanged(int value) => OnPropertyChanged(nameof(IsCalculationTabSelected));
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsCalculationTabSelected));
+        OnPropertyChanged(nameof(RefreshButtonToolTip));
+        RefreshCommand.NotifyCanExecuteChanged();
+    }
     partial void OnSelectedChoiceChanged(ArchivePeriod value) => SetArchiveAvailability(false);
 
     private void SetArchiveAvailability(bool available)

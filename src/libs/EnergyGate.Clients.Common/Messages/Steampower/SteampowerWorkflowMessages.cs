@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging.Messages;
+using EnergyGate.Common.Abstractions;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -63,6 +64,42 @@ public class SteampowerLoadPeriodResult
 public class CheckDatabaseAvailabilityRequest
     : AsyncRequestMessage<IReadOnlyList<DatabaseAvailabilityDto>>
 {
+}
+
+public class SteampowerGetVirtualPortsRequest
+    : AsyncRequestMessage<IReadOnlyList<VirtualPortDto>?>
+{
+}
+
+public class SteampowerGetPortCountersRequest(int portId)
+    : AsyncRequestMessage<IReadOnlyList<PortCounterDto>>
+{
+    public int PortId { get; } = portId;
+}
+
+public record SteampowerCheckPortAvailabilityMessage(Guid CheckId, int PortId, string Address);
+
+public record SteampowerPortAvailabilityChangedMessage(Guid CheckId, int PortId, ObjectStatus Status);
+
+public enum PortCoordinatesAction
+{
+    SetGeographic,
+    ClearGeographic,
+    SetSchematic,
+    ClearSchematic
+}
+
+public class SteampowerPortCoordinatesRequest(
+    int portId,
+    PortCoordinatesAction action,
+    string? coordinatesJson = null,
+    SchematicPortCoordinatesDto? schematicCoordinates = null)
+    : AsyncRequestMessage<bool>
+{
+    public int PortId { get; } = portId;
+    public PortCoordinatesAction Action { get; } = action;
+    public string? CoordinatesJson { get; } = coordinatesJson;
+    public SchematicPortCoordinatesDto? SchematicCoordinates { get; } = schematicCoordinates;
 }
 
 public class ClearCalculationCacheRequest : AsyncRequestMessage<bool>

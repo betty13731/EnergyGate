@@ -13,7 +13,7 @@ namespace EnergyGate.Common.Abstractions
             replyStatus.Change(null, $"{ip} Status:");
             try
             {
-                var ping = new Ping();
+                using var ping = new Ping();
                 var pingReply = await ping.SendPingAsync(ip);
                 replyStatus.Change(null, $"{replyStatus.Message}{pingReply.Status}");
 

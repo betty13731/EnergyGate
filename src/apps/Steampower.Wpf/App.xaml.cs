@@ -11,7 +11,6 @@ using EnergyGate.Clients.Common.ViewModels.Steampower;
 using Steampower.Wpf.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Steampower.Wpf.ViewModels;
 
 namespace Steampower.Wpf;
 
@@ -50,8 +49,11 @@ public partial class App : Application
 		services.AddSingleton<IReportExportDialogService, WpfReportExportDialogService>();
 		services.AddSingleton<IReportExportWorkflow, ReportExportWorkflow>();
 		services.AddSingleton<SteampowerViewModel>();
-		services.AddSingleton<PortMapViewModel>();
-		services.AddSingleton(sp => new MainWindow(sp.GetRequiredService<PortMapViewModel>()) { DataContext = sp.GetRequiredService<SteampowerViewModel>() });
+		services.AddSingleton<PortWorkspaceViewModel>();
+		services.AddSingleton(sp => new MainWindow
+		{
+			DataContext = sp.GetRequiredService<SteampowerViewModel>()
+		});
 		return services.BuildServiceProvider();
 	}
 
