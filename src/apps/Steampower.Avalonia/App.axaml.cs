@@ -37,6 +37,7 @@ public partial class App : Application
                 AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
                 var configuration = configurationBuilder.Build();
                 var serviceCollection = new ServiceCollection();
+                serviceCollection.AddSingleton<IConfiguration>(configuration);
 
                 AddLoggerHostBuilderExtensions.ConfigureLogger(serviceCollection, configuration);
                 AddDbContextHostBuilderExtensions.ConfigureDbContext(serviceCollection, configuration);
@@ -45,6 +46,7 @@ public partial class App : Application
 
                 serviceCollection.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
                 serviceCollection.AddSteampowerReportServices();
+                serviceCollection.AddSingleton<PortWorkspaceViewModel>();
                 serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
                 serviceCollection.AddClientDialogServices();
                 serviceCollection.AddSingleton<AvaloniaDialogService>();

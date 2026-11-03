@@ -41,16 +41,16 @@
         </DockPanel>
         <Grid Grid.Row="1" Margin="12,8,12,8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="0.5*" />
+                <ColumnDefinition Width="4*" />
             </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0" Margin="0,0,10,0">
+            <Grid Grid.Column="0" Margin="0,0,5,0">
                 <DataGrid ItemsSource="{Binding Ports}"
                           SelectedItem="{Binding SelectedPort, Mode=TwoWay}"
                           IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
                           HeadersVisibility="Column">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Порт" Width="*">
+                        <DataGridTemplateColumn Header="Порт" MaxWidth="350">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}"
@@ -58,8 +58,8 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Доступны" Binding="{Binding AvailableCounterCount}" Width="Auto" />
-                        <DataGridTextColumn Header="Недоступны" Binding="{Binding UnavailableCounterCount}" Width="Auto" />
+                        <DataGridTextColumn Header="+" Binding="{Binding AvailableCounterCount}" Width="Auto" />
+                        <DataGridTextColumn Header="-" Binding="{Binding UnavailableCounterCount}" Width="Auto" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>
