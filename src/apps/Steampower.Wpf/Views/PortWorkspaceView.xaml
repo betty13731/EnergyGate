@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:views="clr-namespace:Steampower.Wpf.Views"
-             xmlns:converters="clr-namespace:Steampower.Wpf.Converters"
-             xmlns:common="clr-namespace:EnergyGate.Clients.Common.ViewModels.Steampower;assembly=EnergyGate.Clients.Common">
+             xmlns:converters="clr-namespace:Steampower.Wpf.Converters">
     <b:Interaction.Triggers>
         <b:EventTrigger EventName="Loaded">
             <b:InvokeCommandAction Command="{Binding LoadIfNeededCommand}" />
@@ -18,9 +17,6 @@
         <DataTemplate x:Key="SchematicViewTemplate">
             <views:PortSchemeView DataContext="{Binding}" />
         </DataTemplate>
-        <DataTemplate x:Key="GeographicMapViewTemplate">
-            <views:PortMapView DataContext="{Binding}" />
-        </DataTemplate>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -32,17 +28,11 @@
                 <Button Content="Удалить привязку" Command="{Binding ClearCoordinatesCommand}" Padding="12,6" Margin="8,0,0,0" />
                 <Button Content="Сохранить привязку" Command="{Binding SaveCoordinatesCommand}" Padding="12,6" Margin="8,0,0,0" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <ComboBox SelectedValue="{Binding SelectedViewProvider}" SelectedValuePath="Tag" IsEnabled="False" Width="190">
-                    <ComboBoxItem Tag="{x:Static common:PortViewProvider.Schematic}">Схема предприятия</ComboBoxItem>
-                    <ComboBoxItem Tag="{x:Static common:PortViewProvider.GeographicMap}">Географическая карта</ComboBoxItem>
-                </ComboBox>
-            </StackPanel>
         </DockPanel>
         <Grid Grid.Row="1" Margin="12,8,12,8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.5*" />
-                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0" Margin="0,0,5,0">
                 <DataGrid ItemsSource="{Binding Ports}"
@@ -50,10 +40,10 @@
                           IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
                           HeadersVisibility="Column">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Порт" MaxWidth="350">
+                        <DataGridTemplateColumn Header="Порт" Width="Auto">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}"
+                                    <TextBlock Text="{Binding Description}" ToolTip="{Binding Location}"
                                                TextWrapping="Wrap" Style="{StaticResource PortAvailabilityStyle}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -63,18 +53,8 @@
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>
-            <ContentControl Grid.Column="1" Content="{Binding}">
-                <ContentControl.Style>
-                    <Style TargetType="ContentControl">
-                        <Setter Property="ContentTemplate" Value="{StaticResource SchematicViewTemplate}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding SelectedViewProvider}" Value="{x:Static common:PortViewProvider.GeographicMap}">
-                                <Setter Property="ContentTemplate" Value="{StaticResource GeographicMapViewTemplate}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ContentControl.Style>
-            </ContentControl>
+            <ContentControl Grid.Column="1" Content="{Binding}"
+                            ContentTemplate="{StaticResource SchematicViewTemplate}" />
         </Grid>
     </Grid>
 </UserControl>

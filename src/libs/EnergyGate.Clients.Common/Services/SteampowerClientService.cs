@@ -23,17 +23,14 @@ public class SteampowerClientService(
     public Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
         business.CheckDatabaseAvailabilityAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<VirtualPortDto>?> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<VirtualPortSummaryDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
         await virtualPortService.GetPortSummariesAsync(cancellationToken);
+
+    public IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default) =>
+        virtualPortService.CheckPortAvailabilityAsync(cancellationToken);
 
     public Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
         virtualPortService.GetPortCountersAsync(portId, cancellationToken);
-
-    public Task UpdatePortCoordinatesAsync(int portId, string coordinatesJson, CancellationToken cancellationToken = default) =>
-        virtualPortService.UpdatePortCoordinates(portId, coordinatesJson, cancellationToken);
-
-    public Task ClearPortGeographicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>
-        virtualPortService.ClearPortGeographicCoordinates(portId, cancellationToken);
 
     public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default) =>
         virtualPortService.UpdatePortSchematicCoordinates(portId, coordinates, cancellationToken);

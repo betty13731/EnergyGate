@@ -141,13 +141,9 @@
             <TabItem Header="Шаблоны">
                 <views:TemplatesView x:Name="templatesView" DataContext="{Binding Templates}" />
             </TabItem>
-            <TabItem Header="Порты" Content="{Binding PortWorkspace}">
-                <TabItem.ContentTemplate>
-                    <DataTemplate>
-                        <views:PortWorkspaceView />
-                    </DataTemplate>
-                </TabItem.ContentTemplate>
-            </TabItem>
+                <TabItem Header="Порты" >
+                    <views:PortWorkspaceView DataContext="{Binding PortWorkspace}"/>
+                </TabItem>
         </TabControl>
         </DockPanel>
         <Grid x:Name="BusyIndicator"

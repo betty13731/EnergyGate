@@ -61,19 +61,28 @@ public class PortSchemeViewBehavior : AvaloniaObject
 
         public void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => Detach();
 
-        public void OnDataContextChanged(object? sender, EventArgs e) => AttachViewModel();
+        public void OnDataContextChanged(object? sender, EventArgs e)
+        {
+            AttachViewModel();
+            if (owner.IsAttachedToVisualTree())
+                Load();
+        }
 
         public async void Load()
         {
             AttachViewModel();
-            pageSurface = owner.FindControl<Grid>("PageSurface");
-            schemeImage = owner.FindControl<Image>("SchemeImage");
-            if (pageSurface is null || schemeImage is null || viewModel is null)
+            if (viewModel is null)
                 return;
 
-            pageSurface.PointerPressed += OnPageSurfacePointerPressed;
             try
             {
+                pageSurface ??= owner as Grid
+                    ?? throw new InvalidOperationException("Port scheme behavior must be attached to a Grid.");
+                schemeImage ??= pageSurface.Children.OfType<Image>().FirstOrDefault()
+                    ?? throw new InvalidOperationException("The page surface does not contain a scheme image.");
+                pageSurface.PointerPressed -= OnPageSurfacePointerPressed;
+                pageSurface.PointerPressed += OnPageSurfacePointerPressed;
+
                 await viewModel.LoadIfNeededCommand.ExecuteAsync(null);
                 pages ??= await Task.Run(RenderPages);
                 viewModel.SetPageCount(pages.Count);
@@ -81,6 +90,10 @@ public class PortSchemeViewBehavior : AvaloniaObject
             }
             catch (Exception exception)
             {
+                if (pageSurface is not null)
+                    pageSurface.PointerPressed -= OnPageSurfacePointerPressed;
+                pageSurface = null;
+                schemeImage = null;
                 viewModel.ReportStatus($"Не удалось загрузить схему предприятия: {exception.Message}", Status.Failed);
             }
         }

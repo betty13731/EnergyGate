@@ -51,8 +51,8 @@ public class SteampowerWorkflowCoordinator
         _messenger.Register<SteampowerGetPortCountersRequest>(this, (_, request) =>
             request.Reply(_businessService.GetPortCountersAsync(request.PortId)));
 
-        _messenger.Register<SteampowerCheckPortAvailabilityMessage>(this, (_, message) =>
-            _ = CheckPortAvailabilityAsync(message));
+        _messenger.Register<SteampowerCheckPortsAvailabilityRequest>(this, (_, request) =>
+            request.Reply(CheckPortsAvailabilityAsync(request.CheckId)));
 
         _messenger.Register<SteampowerPortCoordinatesRequest>(this, (_, request) =>
             request.Reply(UpdatePortCoordinatesAsync(request)));
@@ -96,32 +96,24 @@ public class SteampowerWorkflowCoordinator
         return true;
     }
 
-    private async Task CheckPortAvailabilityAsync(SteampowerCheckPortAvailabilityMessage message)
+    private async Task<bool> CheckPortsAvailabilityAsync(Guid checkId)
     {
-        var status = string.IsNullOrWhiteSpace(message.Address)
-            ? new ObjectStatus { ObjStatus = Status.Failed, Message = "IP-адрес не задан" }
-            : await NetExtensions.GetIPStatus(message.Address);
+        await foreach (var result in _businessService.CheckVirtualPortAvailabilityAsync())
+            _messenger.Send(new SteampowerPortAvailabilityChangedMessage(checkId, result.PortId, result.Status));
 
-        _messenger.Send(new SteampowerPortAvailabilityChangedMessage(message.CheckId, message.PortId, status));
+        return true;
     }
 
     private async Task<bool> UpdatePortCoordinatesAsync(SteampowerPortCoordinatesRequest request)
     {
         switch (request.Action)
         {
-            case PortCoordinatesAction.SetGeographic when request.CoordinatesJson is not null:
-                await _businessService.UpdatePortCoordinatesAsync(request.PortId, request.CoordinatesJson);
-                break;
-            case PortCoordinatesAction.ClearGeographic:
-                await _businessService.ClearPortGeographicCoordinatesAsync(request.PortId);
-                break;
             case PortCoordinatesAction.SetSchematic when request.SchematicCoordinates is not null:
                 await _businessService.UpdatePortSchematicCoordinatesAsync(request.PortId, request.SchematicCoordinates);
                 break;
             case PortCoordinatesAction.ClearSchematic:
                 await _businessService.ClearPortSchematicCoordinatesAsync(request.PortId);
                 break;
-            case PortCoordinatesAction.SetGeographic:
             case PortCoordinatesAction.SetSchematic:
                 throw new InvalidOperationException($"Для операции {request.Action} не переданы координаты.");
             default:

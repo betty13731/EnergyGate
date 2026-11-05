@@ -4,7 +4,6 @@ namespace EnergyGate.Core.BusinessLogic.Contracts;
 
 public class VirtualPortCoordinatesDto
 {
-    public double[]? Geographic { get; set; }
     public SchematicPortCoordinatesDto? Schematic { get; set; }
 }
 
@@ -27,14 +26,11 @@ public static class VirtualPortCoordinatesJson
         using var document = JsonDocument.Parse(coordinatesJson);
         var coordinates = document.RootElement.ValueKind switch
         {
-            JsonValueKind.Array => new VirtualPortCoordinatesDto
-            {
-                Geographic = document.RootElement.Deserialize<double[]>(Options)
-            },
+            JsonValueKind.Array => new VirtualPortCoordinatesDto(),
             JsonValueKind.Object => document.RootElement.Deserialize<VirtualPortCoordinatesDto>(Options)
                 ?? new VirtualPortCoordinatesDto(),
             JsonValueKind.Null => new VirtualPortCoordinatesDto(),
-            _ => throw new JsonException("Coordinates must be a JSON object or a legacy [latitude, longitude] array.")
+            _ => throw new JsonException("Coordinates must be a JSON object or null.")
         };
 
         Validate(coordinates);
@@ -44,7 +40,7 @@ public static class VirtualPortCoordinatesJson
     public static string Serialize(VirtualPortCoordinatesDto coordinates)
     {
         Validate(coordinates);
-        return coordinates.Geographic is null && coordinates.Schematic is null
+        return coordinates.Schematic is null
             ? "null"
             : JsonSerializer.Serialize(coordinates, Options);
     }
@@ -52,16 +48,6 @@ public static class VirtualPortCoordinatesJson
     public static void Validate(VirtualPortCoordinatesDto coordinates)
     {
         ArgumentNullException.ThrowIfNull(coordinates);
-
-        if (coordinates.Geographic is { } geographic
-            && (geographic.Length != 2
-                || !double.IsFinite(geographic[0])
-                || !double.IsFinite(geographic[1])
-                || geographic[0] is < -90 or > 90
-                || geographic[1] is < -180 or > 180))
-        {
-            throw new ArgumentException("Geographic coordinates must be [latitude, longitude] within valid ranges.", nameof(coordinates));
-        }
 
         if (coordinates.Schematic is { } schematic
             && (schematic.PageIndex < 0

@@ -19,8 +19,7 @@ public partial class DeviceItemViewModel(DeviceItem item) : ObservableObject
     [ObservableProperty]
     public partial string? CoordinatesJson { get; set; } = item.CoordinatesJson;
     public string? Description { get; private set; } = item.Description;
-    public string NetAddress { get; } = item.NetAddress;
-    public bool IsOnline => Status == Status.Success;
+    public string? Location { get; } = item.Location;
 
     public Status Status
     {
@@ -30,7 +29,6 @@ public partial class DeviceItemViewModel(DeviceItem item) : ObservableObject
             if (objectStatus.ObjStatus == value) return;
             objectStatus.ObjStatus = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(IsOnline));
         }
     }
 

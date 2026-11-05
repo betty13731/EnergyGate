@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.Messaging.Messages;
-using EnergyGate.Common.Abstractions;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -67,8 +66,13 @@ public class CheckDatabaseAvailabilityRequest
 }
 
 public class SteampowerGetVirtualPortsRequest
-    : AsyncRequestMessage<IReadOnlyList<VirtualPortDto>?>
+    : AsyncRequestMessage<IReadOnlyList<VirtualPortSummaryDto>>
 {
+}
+
+public class SteampowerCheckPortsAvailabilityRequest(Guid checkId) : AsyncRequestMessage<bool>
+{
+    public Guid CheckId { get; } = checkId;
 }
 
 public class SteampowerGetPortCountersRequest(int portId)
@@ -77,14 +81,10 @@ public class SteampowerGetPortCountersRequest(int portId)
     public int PortId { get; } = portId;
 }
 
-public record SteampowerCheckPortAvailabilityMessage(Guid CheckId, int PortId, string Address);
-
-public record SteampowerPortAvailabilityChangedMessage(Guid CheckId, int PortId, ObjectStatus Status);
+public record SteampowerPortAvailabilityChangedMessage(Guid CheckId, int PortId, Status Status);
 
 public enum PortCoordinatesAction
 {
-    SetGeographic,
-    ClearGeographic,
     SetSchematic,
     ClearSchematic
 }
@@ -92,13 +92,11 @@ public enum PortCoordinatesAction
 public class SteampowerPortCoordinatesRequest(
     int portId,
     PortCoordinatesAction action,
-    string? coordinatesJson = null,
     SchematicPortCoordinatesDto? schematicCoordinates = null)
     : AsyncRequestMessage<bool>
 {
     public int PortId { get; } = portId;
     public PortCoordinatesAction Action { get; } = action;
-    public string? CoordinatesJson { get; } = coordinatesJson;
     public SchematicPortCoordinatesDto? SchematicCoordinates { get; } = schematicCoordinates;
 }
 

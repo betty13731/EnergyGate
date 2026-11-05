@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using System.Runtime.CompilerServices;
+using AutoMapper;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.Domen.Entities;
@@ -47,7 +48,7 @@ public class VirtualPortService:IVirtualPortService
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
 
-    public async Task<IReadOnlyList<VirtualPortDto>> GetPortSummariesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<VirtualPortSummaryDto>> GetPortSummariesAsync(CancellationToken cancellationToken = default)
     {
         using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entities = await dbContext.VirtualPorts
@@ -65,18 +66,59 @@ public class VirtualPortService:IVirtualPortService
             })
             .ToDictionaryAsync(count => count.PortId, cancellationToken);
 
-        var ports = _mapper.Map<List<VirtualPortDto>>(entities);
-        foreach (var port in ports)
+        return entities.Select(port =>
         {
-            port.AccPoints = [];
-            if (!counterCounts.TryGetValue(port.Id, out var counts))
-                continue;
-            port.AvailableCounterCount = counts.Available;
-            port.UnavailableCounterCount = counts.Unavailable;
+            counterCounts.TryGetValue(port.Id, out var counts);
+            return new VirtualPortSummaryDto(
+                port.Id,
+                port.Name,
+                port.CoordinatesJson,
+                port.Location,
+                port.Family,
+                port.Alias,
+                port.Connect,
+                counts?.Available ?? 0,
+                counts?.Unavailable ?? 0);
+        }).ToList();
+    }
+
+    public async IAsyncEnumerable<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        List<PortAvailabilityTarget> ports;
+        await using (var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var addresses = await dbContext.VirtualPorts
+                .AsNoTracking()
+                .Select(port => new { port.Id, port.NetAddress })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            ports = addresses.Select(port => new PortAvailabilityTarget(port.Id, port.NetAddress)).ToList();
         }
 
-        return ports;
+        var pendingChecks = ports.Select(CheckPortAvailabilityAsync).ToList();
+        while (pendingChecks.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var completedCheck = await Task.WhenAny(pendingChecks).ConfigureAwait(false);
+            pendingChecks.Remove(completedCheck);
+            yield return await completedCheck.ConfigureAwait(false);
+        }
     }
+
+    private static async Task<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(PortAvailabilityTarget port)
+    {
+        var status = string.IsNullOrWhiteSpace(port.NetAddress)
+            ? new EnergyGate.Common.Abstractions.ObjectStatus { ObjStatus = Status.Failed, Message = "IP-адрес не задан" }
+            : await EnergyGate.Common.Abstractions.NetExtensions.GetIPStatus(port.NetAddress).ConfigureAwait(false);
+
+        if (status.ObjStatus == Status.Unknown)
+            status.ObjStatus = Status.Failed;
+
+        return new VirtualPortAvailabilityDto(port.Id, status.ObjStatus);
+    }
+
+    private sealed record PortAvailabilityTarget(int Id, string? NetAddress);
 
     public async Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default)
     {
@@ -128,22 +170,6 @@ public class VirtualPortService:IVirtualPortService
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
 
-    public async Task UpdatePortCoordinates(int portId, string coordinatesJson, CancellationToken Cancel = default)
-    {
-        if (portId <= 0)
-            throw new ArgumentOutOfRangeException(nameof(portId));
-        ArgumentException.ThrowIfNullOrWhiteSpace(coordinatesJson);
-
-        var incomingCoordinates = VirtualPortCoordinatesJson.Deserialize(coordinatesJson);
-        if (incomingCoordinates.Geographic is null)
-            throw new ArgumentException("Geographic coordinates are required.", nameof(coordinatesJson));
-
-        await UpdatePortCoordinatesAsync(portId, coordinates => coordinates.Geographic = incomingCoordinates.Geographic, Cancel);
-    }
-
-    public Task ClearPortGeographicCoordinates(int portId, CancellationToken Cancel = default) =>
-        UpdatePortCoordinatesAsync(portId, coordinates => coordinates.Geographic = null, Cancel);
-
     public async Task UpdatePortSchematicCoordinates(
         int portId,
         SchematicPortCoordinatesDto coordinates,
@@ -172,7 +198,7 @@ public class VirtualPortService:IVirtualPortService
 
         var coordinates = VirtualPortCoordinatesJson.Deserialize(port.CoordinatesJson);
         update(coordinates);
-        port.CoordinatesJson = coordinates.Geographic is null && coordinates.Schematic is null
+        port.CoordinatesJson = coordinates.Schematic is null
             ? null
             : VirtualPortCoordinatesJson.Serialize(coordinates);
         await dbContext.SaveChangesAsync(cancel);

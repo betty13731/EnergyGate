@@ -10,7 +10,7 @@
     <UserControl.Resources>
         <converters:PortAvailabilityColorConverter x:Key="PortAvailabilityColorConverter" />
         <DataTemplate x:Key="PortSchemeMarkerTemplate">
-            <Button Width="18" Height="18" Background="Transparent" BorderThickness="0" Padding="0"
+            <Button Width="24" Height="26" Background="Transparent" BorderThickness="0" Padding="0"
                     Focusable="True" Cursor="Hand"
                     ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="10000"
                     Command="{Binding DataContext.SelectPortCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
@@ -27,46 +27,23 @@
                             </Style>
                         </ToolTip.Style>
                         <StackPanel MaxWidth="320">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding StatusText}"
-                                       Foreground="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}"
-                                       FontWeight="SemiBold" Margin="0,2,0,0" />
-                            <TextBlock Text="{Binding CounterAvailabilitySummary}" Margin="0,4,0,2" FontWeight="SemiBold" />
-                            <ItemsControl ItemsSource="{Binding Counters}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="0,1">
-                                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                <Ellipse.Style>
-                                                    <Style TargetType="Ellipse">
-                                                        <Setter Property="Fill" Value="#F04438" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsAvailable}" Value="True">
-                                                                <Setter Property="Fill" Value="#12B76A" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Ellipse.Style>
-                                            </Ellipse>
-                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}" />
+                            <TextBlock Text="{Binding Location}" TextWrapping="Wrap" />
                         </StackPanel>
                     </ToolTip>
                 </Button.ToolTip>
-                <Grid Width="12" Height="16">
+                <Grid Width="16" Height="20">
                     <Grid.Style>
                         <Style TargetType="Grid">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsMouseOver}" Value="True">
-                                    <Setter Property="Width" Value="16" />
-                                    <Setter Property="Height" Value="18" />
+                                    <Setter Property="Width" Value="18" />
+                                    <Setter Property="Height" Value="22" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsKeyboardFocused}" Value="True">
-                                    <Setter Property="Width" Value="16" />
-                                    <Setter Property="Height" Value="18" />
+                                    <Setter Property="Width" Value="18" />
+                                    <Setter Property="Height" Value="22" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -92,7 +69,7 @@
                             </Style>
                         </Path.Style>
                     </Path>
-                    <Ellipse Width="4" Height="4" Fill="White" VerticalAlignment="Top" Margin="0,4,0,0" />
+                    <Ellipse Width="5" Height="5" Fill="White" VerticalAlignment="Top" Margin="0,3,0,0" />
                 </Grid>
             </Button>
         </DataTemplate>

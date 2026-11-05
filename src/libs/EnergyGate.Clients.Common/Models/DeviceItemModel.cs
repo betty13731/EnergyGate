@@ -7,9 +7,9 @@ public class DeviceItem
     public int Id { get; set; }
     public int ParentId { get; set; }
     public string Description { get; set; }
+    public string? Location { get; set; }
     public ObjectStatus Status { get; set; }
     public string? CoordinatesJson { get; set; }
-    public string NetAddress { get; set; } = string.Empty;
     public int AvailableCounterCount { get; set; }
     public int UnavailableCounterCount { get; set; }
 }
