@@ -46,6 +46,12 @@ bld/
 **/.*/
 !/.github/
 !/.github/**
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/avalonia-project/
+!/.agents/skills/avalonia-project/**
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
@@ -153,8 +159,8 @@ _TeamCity*
 *.dotCover
 
 # AxoCover is a Code Coverage Tool
-.axoCover/*
-!.axoCover/settings.json
+.axoCover/*                                                                                                                 
+!.axoCover/settings.json                                                                                                    
 
 # Coverlet is a free, cross platform Code Coverage Tool
 coverage*.json

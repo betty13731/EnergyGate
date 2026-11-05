@@ -182,6 +182,7 @@ Prefer single-file or single-test runs during iteration. Full suites are for the
 - `TODO`: things that look reasonable but will break this project.
 
 ### Avalonia development rules
+- Before Avalonia work, read `agent-kit/avalonia/AGENTS.md` and the matching file in `agent-kit/avalonia/skills/` for the repo-specific workflow and version caveats.
 - Before Avalonia changes, consult the official [Avalonia Build MCP](https://docs.avaloniaui.net/tools/ai-tools/build-mcp) for current framework guidance and version-specific APIs.
 - Avalonia is not WPF: use `.axaml`, Avalonia properties and selectors; do not assume WPF dependency properties, `Style.Triggers`, or control behavior carry over.
 - Prefer compiled bindings and declare an accurate `x:DataType` on view roots; keep bindings aligned with the actual ViewModel types.
