@@ -2,12 +2,13 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Metadata;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Apps.Avalonia.Client.Views;
+using EnergyGate.Clients.Common.Avalonia.ViewModels;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels;
-using EnergyGate.Common.Abstractions;
 using FluentAvalonia.UI.Controls;
 using StatusBar.Avalonia;
 using static CommunityToolkit.Mvvm.DependencyInjection.Ioc;
@@ -15,7 +16,7 @@ using static CommunityToolkit.Mvvm.DependencyInjection.Ioc;
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
 
 /// <summary>Управляет навигацией главного окна и общим статусом клиента.</summary>
-public partial class MainViewModel : ViewModelBase, IRecipient<ServiceStatusItemMessage>
+public partial class MainViewModel : AmrStatusViewModelBase, IRecipient<ServiceStatusItemMessage>
 {
     public StatusBarManager StatusBarManager { get; } = new();
 
@@ -53,14 +54,13 @@ public partial class MainViewModel : ViewModelBase, IRecipient<ServiceStatusItem
        new Category { Name = "Category 4", Icon = Symbol.Mail, ToolTip = "This is category 4" }
     ];
     
-    [ObservableProperty]
-    public partial ObjectStatus StatusAMR {  get; set; } = new ();
     public void Receive(ServiceStatusItemMessage message) 
     {  
-        _amrStatusItem.Text = $"{message.Item.ServiceStatus} {message.Item.Message}";
-       
-        StatusAMR?.Change(message.Item.ServiceStatus, message.Item.Message);
-        OnPropertyChanged(nameof(StatusAMR));
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateServiceStatus(message.Item);
+            _amrStatusItem.Text = $"{message.Item.ServiceStatus} {message.Item.Message}";
+        });
     }
 
     [ObservableProperty]

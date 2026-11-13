@@ -83,6 +83,7 @@ public class PollService : IPollService
 
                     IEnumerable<(int id, DateTime date)>? powerDates = null;
                     List<(IVirtualPort port, IEnumerable<(int id, DateTime date)>? dates)> context = new();
+
                     if (energyDate is null)
                     {
                         //опрос профилей

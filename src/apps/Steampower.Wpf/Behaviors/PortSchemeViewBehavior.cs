@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,17 +9,17 @@ namespace Steampower.Wpf.Behaviors;
 
 public sealed class PortSchemeViewBehavior : Behavior<UserControl>
 {
-    private PortWorkspaceViewModel? viewModel;
+    private PortSchemeViewModel? viewModel;
     private Grid? pageSurface;
     private Image? schemeImage;
-    private IReadOnlyList<RenderedSchemePage>? pages;
+    private RenderedSchemePage? page;
 
     protected override void OnAttached()
     {
         AssociatedObject.Loaded += OnLoaded;
         AssociatedObject.Unloaded += OnUnloaded;
         AssociatedObject.DataContextChanged += OnDataContextChanged;
-        AttachViewModel(AssociatedObject.DataContext as PortWorkspaceViewModel);
+        viewModel = AssociatedObject.DataContext as PortSchemeViewModel;
     }
 
     protected override void OnDetaching()
@@ -28,13 +27,13 @@ public sealed class PortSchemeViewBehavior : Behavior<UserControl>
         AssociatedObject.Loaded -= OnLoaded;
         AssociatedObject.Unloaded -= OnUnloaded;
         AssociatedObject.DataContextChanged -= OnDataContextChanged;
-        DetachViewModel();
+        viewModel = null;
         base.OnDetaching();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        AttachViewModel(AssociatedObject.DataContext as PortWorkspaceViewModel);
+        viewModel = AssociatedObject.DataContext as PortSchemeViewModel;
         pageSurface = AssociatedObject.FindName("PageSurface") as Grid;
         schemeImage = AssociatedObject.FindName("SchemeImage") as Image;
         if (pageSurface is null || schemeImage is null || viewModel is null)
@@ -43,9 +42,8 @@ public sealed class PortSchemeViewBehavior : Behavior<UserControl>
         pageSurface.MouseLeftButtonDown += OnPageSurfaceMouseLeftButtonDown;
         try
         {
-            pages ??= await Task.Run(PortSchemePdfRenderer.RenderPages);
-            viewModel.SetPageCount(pages.Count);
-            ShowPage(viewModel.SelectedPageIndex);
+            page ??= await Task.Run(PortSchemePdfRenderer.RenderPage);
+            ShowPage(page);
         }
         catch (Exception exception)
         {
@@ -59,39 +57,21 @@ public sealed class PortSchemeViewBehavior : Behavior<UserControl>
             pageSurface.MouseLeftButtonDown -= OnPageSurfaceMouseLeftButtonDown;
         pageSurface = null;
         schemeImage = null;
-        DetachViewModel();
-    }
-
-    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
-        AttachViewModel(e.NewValue as PortWorkspaceViewModel);
-
-    private void AttachViewModel(PortWorkspaceViewModel? next)
-    {
-        DetachViewModel();
-        viewModel = next;
-        if (viewModel is not null)
-            viewModel.PropertyChanged += OnViewModelPropertyChanged;
-    }
-
-    private void DetachViewModel()
-    {
-        if (viewModel is not null)
-            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         viewModel = null;
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PortWorkspaceViewModel.SelectedPageIndex))
-            ShowPage(viewModel?.SelectedPageIndex ?? 0);
+        viewModel = e.NewValue as PortSchemeViewModel;
+        if (page is not null)
+            ShowPage(page);
     }
 
-    private void ShowPage(int pageIndex)
+    private void ShowPage(RenderedSchemePage page)
     {
-        if (viewModel is null || schemeImage is null || pages is null || pageIndex < 0 || pageIndex >= pages.Count)
+        if (viewModel is null || schemeImage is null)
             return;
 
-        var page = pages[pageIndex];
         schemeImage.Source = page.Image;
         viewModel.SetPageSize(page.Width, page.Height);
     }
@@ -104,7 +84,6 @@ public sealed class PortSchemeViewBehavior : Behavior<UserControl>
 
         var position = e.GetPosition(surface);
         viewModel.PlaceMarkerCommand.Execute(new SchemePointSelection(
-            viewModel.SelectedPageIndex,
             position.X / viewModel.PageWidth,
             position.Y / viewModel.PageHeight));
         e.Handled = true;

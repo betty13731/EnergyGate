@@ -9,7 +9,6 @@ public class VirtualPortCoordinatesDto
 
 public class SchematicPortCoordinatesDto
 {
-    public int PageIndex { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
 }
@@ -50,13 +49,12 @@ public static class VirtualPortCoordinatesJson
         ArgumentNullException.ThrowIfNull(coordinates);
 
         if (coordinates.Schematic is { } schematic
-            && (schematic.PageIndex < 0
-                || !double.IsFinite(schematic.X)
+            && (!double.IsFinite(schematic.X)
                 || !double.IsFinite(schematic.Y)
                 || schematic.X is < 0 or > 1
                 || schematic.Y is < 0 or > 1))
         {
-            throw new ArgumentException("Schematic coordinates must use a non-negative page index and normalized X/Y values.", nameof(coordinates));
+            throw new ArgumentException("Schematic coordinates must use normalized X/Y values.", nameof(coordinates));
         }
     }
 }

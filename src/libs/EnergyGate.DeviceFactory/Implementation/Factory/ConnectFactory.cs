@@ -22,7 +22,7 @@ public class ConnectFactory
                 isLinux ? new LinuxSerial(new ConnectOptions()
                      {
                         Family = portDto.Connect,
-                        Serial = new SerialOptions { PortName = portDto.Alias }
+                        Serial = new SerialOptions { PortName = portDto.Alias.Alias }
                      }) 
                      : new SerialConnect(new ConnectOptions() 
                      { 
@@ -35,11 +35,12 @@ public class ConnectFactory
                        Tcp = new TcpOptions
                        {
                            Host = portDto.NetAddress,
-                           Port = portDto.Alias,
-                           ApiUser = portDto.ApiUser,
-                           ApiPassHashed = portDto.ApiPassHashed,
-                           ApiPort = portDto.ApiPort,
-                           PortNumber = portDto.PortNumber
+                           Port = portDto.Alias.Alias,
+                           CheckPort = portDto.Alias.Alias1,
+                           ApiUser = portDto.Api?.User ?? string.Empty,
+                           ApiPassHashed = portDto.Api?.Password ?? string.Empty,
+                           ApiPort = portDto.Api?.Port ?? string.Empty,
+                           PortNumber = portDto.Api?.PortNumber ?? string.Empty
                        } 
                 }, helper),
             _ => null,

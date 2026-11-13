@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />
+    <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common.Avalonia\EnergyGate.Clients.Common.Avalonia.csproj" />
   </ItemGroup>
 
   <ItemGroup>

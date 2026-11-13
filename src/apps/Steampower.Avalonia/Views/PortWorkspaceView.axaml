@@ -12,8 +12,8 @@
         <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,8">
             <TextBlock Text="Схема предприятия" VerticalAlignment="Center" FontWeight="SemiBold" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button Content="Удалить привязку" Command="{Binding ClearCoordinatesCommand}" />
-                <Button Content="Сохранить привязку" Command="{Binding SaveCoordinatesCommand}" />
+                <Button Content="Удалить привязку" Command="{Binding Scheme.ClearCoordinatesCommand}" />
+                <Button Content="Сохранить привязку" Command="{Binding Scheme.SaveCoordinatesCommand}" />
             </StackPanel>
         </Grid>
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -33,7 +33,7 @@
                     <DataGridTextColumn Header="-" Binding="{Binding UnavailableCounterCount}" Width="Auto" />
                 </DataGrid.Columns>
             </DataGrid>
-            <views:PortSchemeView Grid.Column="1" />
+            <views:PortSchemeView Grid.Column="1" DataContext="{Binding Scheme}" />
         </Grid>
     </Grid>
 </UserControl>

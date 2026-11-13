@@ -5,14 +5,12 @@ using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Apps.Avalonia.Client.ViewModels;
 using EnergyGate.Apps.Avalonia.Client.Views;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
-using EnergyGate.Clients.Common.ViewModels;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Serilog;
 using StatusBar.Avalonia.Themes;
 using System.Reflection;
 using Ursa.Controls;
@@ -23,6 +21,7 @@ namespace EnergyGate.Apps.Avalonia.Client;
 public partial class App : Application
 {
     private readonly CancellationToken tokenSource = new();
+    private ServiceProvider? serviceProvider;
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -33,7 +32,9 @@ public partial class App : Application
     public StatusBarTheme StatusBarTheme => Styles.OfType<StatusBarTheme>().First();
     public override void OnFrameworkInitializationCompleted()
     {
-        Default.ConfigureServices(ConfigureServices());
+        var services = ConfigureServices();
+        serviceProvider = services;
+        Default.ConfigureServices(services);
         Default.GetRequiredService<ScopedBackgroundService>().StartAsync(tokenSource);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -62,7 +63,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                Log.Fatal(ex, "Application terminated unexpectedly");
+                Default.GetRequiredService<ILogger<App>>().LogCritical(ex, "Application terminated unexpectedly");
 
                 ShowMessageBox("Unhandled Error", ex.Message);
 
@@ -93,7 +94,6 @@ public partial class App : Application
         AddFactoriesHostBuilderExtensions.ConfigureFactories(serviceCollection);
         // ��� ������
         serviceCollection.AddTransient<MainViewModel>();
-        serviceCollection.AddTransient<AMRViewModel>();
         serviceCollection.AddTransient<DevicesPageViewModel>();
         // ������
         serviceCollection.AddSingleton(provider => new MainWindow { DataContext = provider.GetRequiredService<MainViewModel>() });
@@ -113,7 +113,7 @@ public partial class App : Application
     {
         Exception exception = (Exception)e.ExceptionObject;
 
-        Log.Fatal(exception, "Application terminated unexpectedly");
+        Default.GetRequiredService<ILogger<App>>().LogCritical(exception, "Application terminated unexpectedly");
         ShowMessageBox("Unhandled Error", exception.Message);
 
         CleanUp();
@@ -153,10 +153,14 @@ public partial class App : Application
     public event EventHandler<ShutdownRequestedEventArgs>? ShutdownRequested;
     private void CleanUp()
     {
+        if (serviceProvider is null)
+            return;
+
         // tell the background services that we are shutting down
         //   _ = _host!.StopAsync(_cancellationTokenSource!.Token);
         Default.GetRequiredService<ScopedBackgroundService>().StopAsync(tokenSource);
         // flush logs
-        Log.CloseAndFlush();
+        serviceProvider?.Dispose();
+        serviceProvider = null;
     }
 }

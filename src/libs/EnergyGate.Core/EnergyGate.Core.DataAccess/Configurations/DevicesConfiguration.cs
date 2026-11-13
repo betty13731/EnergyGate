@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using EnergyGate.Core.Domen.Entities;
 using System.IO.Ports;
+using System.Text.Json;
 using EnergyGate.Common.Enums;
+using EnergyGate.Common.Options;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnergyGate.Core.DataAccess.Context;
@@ -27,6 +29,14 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
             .HasConversion(
                 v => v.ToString(),
                 v => (ConnectFamily)Enum.Parse(typeof(ConnectFamily), v));
+        modelBuilder.Property(e => e.Api)
+            .HasConversion(
+                value => JsonSerializer.Serialize(value),
+                value => JsonSerializer.Deserialize<PortApiOptions>(value));
+        modelBuilder.Property(e => e.Alias)
+            .HasConversion(
+                value => JsonSerializer.Serialize(value),
+                value => JsonSerializer.Deserialize<PortAliasOptions>(value));
         modelBuilder
    .Property(e => e.IsPoll)
          .HasConversion(

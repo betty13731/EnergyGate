@@ -103,7 +103,6 @@ public class
                     Id = port.Id,
                     Unit = port.Unit,
                     Description = desc,
-                    CoordinatesJson = port.CoordinatesJson,
                 });
 
                 // Add points if any

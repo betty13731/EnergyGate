@@ -21,18 +21,18 @@ public class LoggerOptions
     /// <summary>Переопределения уровня логирования для отдельных пространств имён/категорий.</summary>
     public IDictionary<string, LogLevel> MinimumLevelOverrides { get; set; } = new Dictionary<string, LogLevel>();
 
-    /// <summary>Интервал ротации файла (строка; в HostBuilderExtensions преобразуется в Serilog.RollingInterval, например "Day").</summary>
+    /// <summary>Интервал ротации файла: Infinite, Year, Month, Day, Hour или Minute.</summary>
     public string FileRollingInterval { get; set; } = "Day";
 
     /// <summary>Сколько файлов хранить после ротации (null — без ограничения).</summary>
     public int? RetainedFileCountLimit { get; set; } = 14;
 
-    /// <summary>Шаблон вывода для sink'ов (Serilog output template).</summary>
+    /// <summary>Шаблон вывода с токенами Timestamp, Level, Message, Exception, NewLine, SourceContext, EventId и Scope.</summary>
     public string? OutputTemplate { get; set; } = "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}";
 
     /// <summary>URL сервиса Seq (если используется).</summary>
     public string? SeqUrl { get; set; }
 
-    /// <summary>Использовать асинхронную обёртку для записи в файл (рекомендуется для пропускной способности).</summary>
+    /// <summary>Записывать файл журнала в фоновом потоке.</summary>
     public bool UseAsyncFile { get; set; } = true;
 }

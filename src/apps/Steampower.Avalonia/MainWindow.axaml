@@ -15,13 +15,12 @@
     </Window.DataTemplates>
     <Grid>
         <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#15AEFD" Padding="28,16">
+        <Border DockPanel.Dock="Top" Background="#15AEFD" Padding="28,10">
             <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2">
-                    <TextBlock Text="STEAMPOWER" Foreground="White" FontSize="14" FontWeight="Bold" />
-                    <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
-                    <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold" IsVisible="{Binding IsCalculationTabSelected}" />
-                </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
+                <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold" />
+              </StackPanel>
                 <TextBlock Grid.Column="1" Text="Настольный клиент Avalonia" Foreground="#B8C1C3" VerticalAlignment="Center" />
             </Grid>
         </Border>
@@ -40,7 +39,7 @@
                     <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть/Свернуть">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.ExpandTree}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Повторно проверить подключения и сформировать расчёт">
+                    <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding RefreshCommand}" ToolTip.Tip="{Binding RefreshButtonToolTip}">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Load}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                     <Button Width="36" Height="34" Padding="7" Margin="0,0,6,0" Command="{Binding AuditPointStateCommand}" ToolTip.Tip="Сверить точки архива с текущими данными">

@@ -2,13 +2,14 @@
 using Avalonia.Controls.Models.TreeDataGrid;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Threading;
 using EnergyGate.Clients.Common.ViewModels;
 
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
 /// <summary>Подготавливает иерархический источник данных для страницы устройств.</summary>
 public partial class DevicesPageViewModel : ViewModelBase
 {
-    public AMRViewModel AMRContext { get; } = new();
+    public AMRViewModel AMRContext { get; } = new(action => Dispatcher.UIThread.Post(action));
     public HierarchicalTreeDataGridSource<DeviceItemViewModel> Source { get; }
     public string Title => "Опрос электросчетчиков.";
     private HierarchicalTreeDataGridSource<DeviceItemViewModel> ViewModelInit

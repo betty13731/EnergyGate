@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
-             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:oxy="using:OxyPlot.Avalonia"
              x:Class="Steampower.Avalonia.Views.PointsView"
              x:DataType="vm:PointsViewModel">
     <Border Classes="card">
@@ -60,14 +60,7 @@
                             </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <lvc:CartesianChart Grid.Row="2" Margin="12,14,12,4"
-                                        IsVisible="{Binding HasChartData}"
-                                        LegendPosition="Top"
-                                        LegendTextSize="13"
-                                        ZoomMode="X"
-                                        Series="{Binding ChartData, Converter={StaticResource DailyChartSeriesConverter}}"
-                                        XAxes="{Binding ChartData, Converter={StaticResource DailyChartAxesConverter}}"
-                                        YAxes="{Binding ChartData, Converter={StaticResource DailyChartYAxesConverter}}" />
+                    <oxy:PlotView Grid.Row="2" Margin="12,14,12,4" Model="{Binding ChartData, Converter={StaticResource DailyChartOxyPlotModelConverter}}" />
                 </Grid>
             </Border>
         </Grid>

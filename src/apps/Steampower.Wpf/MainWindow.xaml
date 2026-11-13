@@ -14,25 +14,13 @@
     </b:Interaction.Triggers>
     <Grid>
         <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#15AEFD" Padding="28,16">
+        <Border DockPanel.Dock="Top" Background="#15AEFD" Padding="28,10">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="STEAMPOWER" Foreground="White" FontSize="14" FontWeight="Bold" />
+                <StackPanel>                   
                     <TextBlock Text="Учет энергоресурсов" Foreground="White" FontSize="30" FontWeight="SemiBold" />
-                    <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedTabIndex}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
+                        <TextBlock Text="Расчет потребления электроэнергии" Foreground="White" FontSize="18" FontWeight="SemiBold"/>
+                    </StackPanel>
                 <TextBlock Grid.Column="1" Text="Настольный клиент WPF" Foreground="#B8C1C3" VerticalAlignment="Center" />
             </Grid>
         </Border>

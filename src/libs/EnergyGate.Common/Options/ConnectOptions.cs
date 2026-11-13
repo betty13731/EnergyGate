@@ -31,6 +31,7 @@ public class TcpOptions
 {
     public string Host { get; set; } = "127.0.0.1";
     public string Port { get; set; } = "5000";
+    public string CheckPort { get; set; } = "966";
     public string ApiUser { get; set; }
     
     public string ApiPassHashed { get; set; }

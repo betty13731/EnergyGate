@@ -83,7 +83,7 @@ public class TcpConnect : VirtualPortConnect
                 {
                     try
                     {
-                        await testClient.ConnectAsync(_connectOptions.Tcp.Host, 966, cts.Token);
+                        await testClient.ConnectAsync(_connectOptions.Tcp.Host, int.Parse(_connectOptions.Tcp.CheckPort), cts.Token);
                         // Connection succeeded
                         UnitStatus.Change(Status.Found, $"TCP host {_connectOptions.Tcp.Host}:{_connectOptions.Tcp.Port} is available");
                     }

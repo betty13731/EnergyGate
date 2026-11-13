@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using EnergyGate.Common.Enums;
+using EnergyGate.Common.Options;
 using EnergyGate.Core.Domen.Entities.Abstractions;
 
 namespace EnergyGate.Core.Domen.Entities;
@@ -26,13 +27,10 @@ public class VirtualPort : IEntity<int>
     public PortsFamily Family { get; set; }
     public int ReqInterval { get; set; } = 15;
     public bool IsPoll { get; set; } = true;
-    [Column("Alias")]
-    public string Alias { get; set; }
-    public string ApiUser { get; set; }
-    [Column("ApiPassword")]
-    public string ApiPassHashed { get; set; }
-    public string ApiPort { get; set; }
-    public string PortNumber { get; set; }
+    [Column("AliasOptions", TypeName = "json")]
+    public PortAliasOptions Alias { get; set; } = new();
+    [Column("Api", TypeName = "json")]
+    public PortApiOptions? Api { get; set; } = new();
 
     public ConnectFamily Connect { get; set;  }
 
@@ -40,5 +38,5 @@ public class VirtualPort : IEntity<int>
 
 
     public virtual ICollection<AccPoint> AccPoints { get; set; }
-    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family}{HelperVersion} Alias:{Alias}{Connect}";
+    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family}{HelperVersion} Alias:{Alias.Alias}{Connect}";
 }

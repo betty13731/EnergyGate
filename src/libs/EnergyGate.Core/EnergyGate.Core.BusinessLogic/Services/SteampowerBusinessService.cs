@@ -48,6 +48,21 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         return await Task.WhenAll(checks);
     }
 
+    public Task<IReadOnlyList<VirtualPortSummaryDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
+        _virtualPortService.GetPortSummariesAsync(cancellationToken);
+
+    public IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default) =>
+        _virtualPortService.CheckPortAvailabilityAsync(cancellationToken);
+
+    public Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
+        _virtualPortService.GetPortCountersAsync(portId, cancellationToken);
+
+    public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default) =>
+        _virtualPortService.UpdatePortSchematicCoordinates(portId, coordinates, cancellationToken);
+
+    public Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>
+        _virtualPortService.ClearPortSchematicCoordinates(portId, cancellationToken);
+
     public async Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default)
     {
         return await _archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
@@ -183,7 +198,8 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         }
         catch (Exception exception) when (IsDatabaseException(exception))
         {
-            return (SampleData(), []);
+            throw new InvalidOperationException(
+                "Не удалось загрузить рабочее пространство Steampower из базы данных.", exception);
         }
     }
 
@@ -557,7 +573,8 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         }
         catch (Exception exception) when (IsDatabaseException(exception))
         {
-            return [];
+            throw new InvalidOperationException(
+                "Не удалось загрузить дневные измерения Steampower из базы данных.", exception);
         }
     }
 
@@ -1099,11 +1116,4 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         _ => DataType.None
     };
 
-    private static IReadOnlyList<MeasurementNode> SampleData() =>
-    [
-        new() { Id = 1, ParentId = 0, Name = "Пигментный завод", Type = ObjectType.Group },
-        new() { Id = 2, ParentId = 1, Name = "Производственный корпус", Type = ObjectType.Group },
-        new() { Id = 3, ParentId = 2, Name = "Основной счетчик", Type = ObjectType.Point, Address = "A-01", TypeId = 0, Sign = "+", Coefficient = 1, Accounting = 12450 },
-        new() { Id = 4, ParentId = 2, Name = "Вспомогательный счетчик", Type = ObjectType.Point, Address = "A-02", TypeId = 0, Sign = "-", Coefficient = 1, Accounting = 3200 }
-    ];
 }

@@ -75,7 +75,7 @@ public class VirtualPortService:IVirtualPortService
                 port.CoordinatesJson,
                 port.Location,
                 port.Family,
-                port.Alias,
+                port.Alias.Alias,
                 port.Connect,
                 counts?.Available ?? 0,
                 counts?.Unavailable ?? 0);

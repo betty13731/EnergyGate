@@ -20,15 +20,12 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-    <PackageReference Include="SkiaSharp" Version="3.119.1" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="SkiaSharp" Version="4.155.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EFCore.MySql\EFCore.MySql.csproj" />
     <ProjectReference Include="..\EnergyGate.Common\EnergyGate.Common.csproj" />
     <ProjectReference Include="..\EnergyGate.DeviceFactory\EnergyGate.DeviceFactory.csproj" />
     <ProjectReference Include="..\EnergyGate.Core\EnergyGate.Core.BusinessLogic\EnergyGate.Core.BusinessLogic.csproj" />

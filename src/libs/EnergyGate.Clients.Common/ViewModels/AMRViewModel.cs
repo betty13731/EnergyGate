@@ -7,6 +7,7 @@ namespace EnergyGate.Clients.Common.ViewModels;
 public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>, IRecipient<ServiceStatusItemMessage>
 {
     public Type? EnumPollType => typeof(PollMode);
+    public IReadOnlyList<PollMode> PollModes { get; } = Enum.GetValues<PollMode>();
     private PollMode _pollType = PollMode.None;
     public PollMode PollType
     {
@@ -27,19 +28,24 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     public ObservableCollection<DeviceItemViewModel> DeviceItems => _deviceItems;
     
     private readonly IMessenger _messenger;
+    private readonly Action<Action> _dispatchToUi;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
-    public AMRViewModel()
+    public AMRViewModel(Action<Action> dispatchToUi)
     {
+        ArgumentNullException.ThrowIfNull(dispatchToUi);
+        _dispatchToUi = dispatchToUi;
         _messenger = WeakReferenceMessenger.Default;
         _messenger.RegisterAll(this);
-        _ = LoadDeviceItemsAsync();
     }
 
     public void Receive(ServiceStatusItemMessage message)
     {
         if (message.Item.ServiceStatus != Status.Initialized) return;
-        PollType = message.Item.PollType;
-        _ = LoadDeviceItemsAsync();
+        _dispatchToUi(() =>
+        {
+            PollType = message.Item.PollType;
+            _ = LoadDeviceItemsAsync();
+        });
     }
 
     private async Task LoadDeviceItemsAsync()
@@ -78,7 +84,7 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     }
     public void Receive(DeviceItemMessage message)
     {
-        RefreshDeviceItem(message.Item);
+        _dispatchToUi(() => RefreshDeviceItem(message.Item));
     }
     /// <summary>
     /// Gets the current value of the counter.

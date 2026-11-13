@@ -14,11 +14,10 @@
     <None Include="..\Steampower.Settings\appsettings.Local.json" Link="appsettings.Local.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\Steampower.Settings\appsettings.Local.json')" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.1.0-dev-798" />
+    <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
-    <PackageReference Include="SkiaSharp" Version="3.119.1" />
-    <PackageReference Include="DotPdfium" Version="4.1.0.6" />
-    <PackageReference Include="bblanchon.PDFium.Win32" Version="158.0.8125" />
+    <PackageReference Include="DotPdfium" Version="4.1.0.7" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="159.0.8138" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />

@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Apps.Avalonia12.Client.ViewModels"
+             xmlns:cvm="using:EnergyGate.Clients.Common.ViewModels"
+             xmlns:conv="using:EnergyGate.Apps.Avalonia12.Client.Converters"
+             x:Class="EnergyGate.Apps.Avalonia12.Client.Views.DevicesPageView"
+             x:DataType="vm:DevicesPageViewModel">
+  <UserControl.Resources>
+    <conv:StatusColorConverter x:Key="StatusColorConverter" />
+    <conv:ExpandGlyphConverter x:Key="ExpandGlyphConverter" />
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,*" Margin="20" RowSpacing="14">
+    <Border Padding="12,10"
+            Background="{StaticResource ClientSidebarBrush}"
+            BorderBrush="{StaticResource ClientBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="Тип опроса:" FontWeight="Bold" Foreground="{StaticResource ClientParentDescriptionBrush}" VerticalAlignment="Center" />
+        <ComboBox Width="220"
+                  ItemsSource="{Binding AMRContext.PollModes}"
+                  SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="1"
+            Background="{StaticResource ClientSurfaceBrush}"
+            BorderBrush="{StaticResource ClientBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            ClipToBounds="True">
+      <DataGrid ItemsSource="{Binding AMRContext.DeviceItems}"
+                AutoGenerateColumns="False"
+                IsReadOnly="True"
+                CanUserResizeColumns="True"
+                CanUserSortColumns="False"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="Column"
+                RowDetailsVisibilityMode="Visible"
+                RowHeight="36"
+                BorderThickness="0">
+        <DataGrid.Styles>
+          <Style Selector="DataGridColumnHeader">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource ClientParentDescriptionBrush}" />
+          </Style>
+          <Style Selector="DataGrid DataGridRow:nth-child(2n)">
+            <Setter Property="Background" Value="{StaticResource ClientRowStripeBrush}" />
+          </Style>
+          <Style Selector="DataGrid DataGridRow:selected">
+            <Setter Property="Background" Value="#D9E7F5" />
+          </Style>
+          <Style Selector="TextBlock.device-description">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource ClientDescriptionBrush}" />
+          </Style>
+          <Style Selector="TextBlock.device-description.has-children">
+            <Setter Property="Foreground" Value="{StaticResource ClientParentDescriptionBrush}" />
+          </Style>
+        </DataGrid.Styles>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Устройство" Width="3*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="cvm:DeviceItemViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <ToggleButton Width="24"
+                                Height="24"
+                                Padding="0"
+                                IsVisible="{Binding HasChildren}"
+                                IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                Foreground="{StaticResource ClientAccentBrush}"
+                                FontWeight="Bold"
+                                Content="{Binding IsExpanded, Converter={StaticResource ExpandGlyphConverter}}" />
+                  <TextBlock Text="{Binding Description}"
+                             Classes="device-description"
+                             Classes.has-children="{Binding HasChildren}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Состояние" Width="Auto">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="cvm:DeviceItemViewModel">
+                <TextBlock Text="{Binding Status}"
+                           Padding="3,0"
+                           Margin="3"
+                           Foreground="White"
+                           Background="{Binding Status, Converter={StaticResource StatusColorConverter}}"
+                           VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Сообщение" Width="4*" Binding="{Binding FullMessage}" />
+        </DataGrid.Columns>
+
+        <DataGrid.RowDetailsTemplate>
+          <DataTemplate x:DataType="cvm:DeviceItemViewModel">
+            <DataGrid ItemsSource="{Binding Children}"
+                      IsVisible="{Binding IsExpanded}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      CanUserResizeColumns="False"
+                      CanUserSortColumns="False"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="None"
+                      RowHeight="32"
+                      BorderThickness="0">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Width="3*">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="cvm:DeviceItemViewModel">
+                      <TextBlock Text="{Binding Description}"
+                                 Margin="28,0,0,0"
+                                 Classes="device-description"
+                                 VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="Auto">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="cvm:DeviceItemViewModel">
+                      <TextBlock Text="{Binding Status}"
+                                 Padding="3,0"
+                                 Margin="3"
+                                 Foreground="White"
+                                 Background="{Binding Status, Converter={StaticResource StatusColorConverter}}"
+                                 VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Width="4*" Binding="{Binding FullMessage}" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DataTemplate>
+        </DataGrid.RowDetailsTemplate>
+      </DataGrid>
+    </Border>
+  </Grid>
+</UserControl>

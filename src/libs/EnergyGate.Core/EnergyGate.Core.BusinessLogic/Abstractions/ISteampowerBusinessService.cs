@@ -4,10 +4,15 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 
-/// <summary>Операции формирования, проверки и сохранения расчётов Steampower.</summary>
+/// <summary>Операции Steampower, включая доступ к портам и расчётным данным.</summary>
 public interface ISteampowerBusinessService
 {
     Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<VirtualPortSummaryDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default);
+    IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
+    Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default);
+    Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default);
     Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false, bool recalculateArchived = true, bool saveNewArchive = true, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree);

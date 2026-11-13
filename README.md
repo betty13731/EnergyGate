@@ -9,6 +9,7 @@ EnergyGate.sln
 ├── src/apps/
 │   ├── Steampower.Wpf/              # Steampower для Windows (WPF)
 │   ├── Steampower.Avalonia/         # Steampower на Avalonia
+│   ├── EnergyGate.Apps.Avalonia12/  # клиент мониторинга на Avalonia 12 с иерархическим DataGrid
 │   ├── EnergyGate.Apps.Wpf/         # WPF-клиент мониторинга опроса приборов
 │   ├── EnergyGate.Apps.Avalonia/    # Avalonia-клиент мониторинга опроса приборов
 │   ├── EnergyGate.Apps.Console/     # консольный/трей-клиент опроса
@@ -34,11 +35,14 @@ EnergyGate.sln
 |---|---|---|
 | `Steampower.Wpf` | Windows-клиент расчета и отчетов Steampower | WPF, `net10.0-windows` |
 | `Steampower.Avalonia` | Клиент Steampower с платформенными UI-адаптерами | Avalonia 12.1.4, `net10.0`; проект задает RID для Windows, Linux и macOS |
+| `EnergyGate.Apps.Avalonia12` | Клиент мониторинга устройств, построенный на основе `EnergyGate.Apps.Avalonia` | Avalonia 12.1.4, стандартные Fluent controls и `DataGrid` |
 | `EnergyGate.Apps.Wpf` | WPF-интерфейс мониторинга опроса приборов и состояния сервиса | WPF, Generic Host, Material Design |
 | `EnergyGate.Apps.Avalonia` | Отдельный Avalonia-клиент мониторинга устройств | Avalonia 11.3.x, `net10.0`; это не клиент `Steampower.Avalonia` |
 | `EnergyGate.Apps.Console` | Хост фонового опроса с консольным управлением и иконкой в системном трее | Generic Host, `net10.0` |
 
 Клиенты `EnergyGate.Apps.*` и `Steampower.*` — разные приложения. Их не следует смешивать при запуске или переносе UI: у них разные экраны, версии Avalonia и состав сценариев.
+
+`EnergyGate.Apps.Avalonia12` сохраняет сценарий мониторинга и переключения режима опроса исходного Avalonia-клиента. Он использует стандартные контролы Avalonia вместо FluentAvalonia, Ursa, Semi.Avalonia и StatusBar.Avalonia. Иерархия портов и счетчиков строится как список видимых строк внутри Avalonia `DataGrid`: вложенность показана отступами, а кнопки раскрывают и сворачивают порт. Параметры подключения задаются в `src\apps\EnergyGate.Apps.Avalonia12\appsettings.json` или локальном `appsettings.Local.json`; секреты в общий файл не помещаются.
 
 ### Возможности Steampower
 
@@ -106,6 +110,25 @@ Steampower-клиенты объединяют привязку портов в 
 - `ConnectOptions` содержит настройки последовательных и TCP-подключений;
 - `LoggerOptions` содержит параметры журналирования.
 
+### Журналирование
+
+Клиенты используют собственный `RollingFileLoggerProvider` через стандартный `Microsoft.Extensions.Logging.ILogger`. Записи выводятся в консоль и/или файл. При стандартных настройках файлы создаются в каталоге `logs` относительно рабочего каталога приложения, по одному файлу на день: например, `logs/log-20261106.txt`. По умолчанию сохраняются 14 последних файлов. Файловая запись выполняется в фоновом потоке; при завершении приложения очередь записей сбрасывается.
+
+Параметры находятся в разделе `LoggerOptions` конфигурации приложения (например, `src\apps\Steampower.Settings\appsettings.json` для Steampower):
+
+| Параметр | Назначение |
+|---|---|
+| `EnableConsole`, `EnableFile` | Включают вывод в консоль и файл. |
+| `MinimumLevel` | Минимальный уровень: `Trace`, `Debug`, `Information`, `Warning`, `Error` или `Critical`. |
+| `MinimumLevelOverrides` | Переопределяет минимальный уровень для категорий, например `Microsoft.EntityFrameworkCore`. |
+| `LogFileUrl` | Базовый путь и имя файла; суффикс периода добавляется автоматически. |
+| `FileRollingInterval` | Период ротации: `Infinite`, `Year`, `Month`, `Day`, `Hour` или `Minute`. |
+| `RetainedFileCountLimit` | Максимальное количество сохраняемых файлов; `null` отключает ограничение. |
+| `UseAsyncFile` | Выполняет запись в файл в фоновом потоке. |
+| `OutputTemplate` | Формат строки; поддерживаются `{Timestamp:yyyy-MM-dd HH:mm:ss}`, `{Level:u3}`, `{Message:lj}`, `{Exception}`, `{NewLine}`, `{SourceContext}`, `{EventId}` и `{Scope}`. |
+
+Уровень задается через `MinimumLevel`, а исключения для категорий — через `MinimumLevelOverrides`. Пример ежедневной настройки уже содержится в appsettings-файлах клиентов; обычно достаточно изменить нужный раздел `LoggerOptions`.
+
 Переменные среды связывают вложенные ключи конфигурации через двойное подчеркивание, например `AppOptions__Development`. Не фиксируйте пароли и рабочие строки подключения в README, коде или общих файлах настроек. Секреты храните вне репозитория и проверяйте целевое окружение до запуска операций записи или пересчета.
 
 Для разработки данные MySQL берутся из production-сервера `stpe` (`192.168.150.146`) и загружаются в development Docker MySQL, доступный по адресам `192.168.215.5` и `127.0.0.1`. Production — источник данных, Docker MySQL — среда разработки.
@@ -131,6 +154,7 @@ dotnet run --project src\apps\Steampower.Avalonia\Steampower.Avalonia.csproj
 dotnet run --project src\apps\Steampower.Wpf\Steampower.Wpf.csproj
 
 # Клиенты мониторинга/опроса
+dotnet run --project src\apps\EnergyGate.Apps.Avalonia12\EnergyGate.Apps.Avalonia12.Client.csproj
 dotnet run --project src\apps\EnergyGate.Apps.Avalonia\EnergyGate.Apps.Avalonia.Client.csproj
 dotnet run --project src\apps\EnergyGate.Apps.Wpf\EnergyGate.Apps.Wpf.Client.csproj
 dotnet run --project src\apps\EnergyGate.Apps.Console\EnergyGate.Apps.Console.Client.csproj

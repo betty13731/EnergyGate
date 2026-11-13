@@ -1,6 +1,10 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="using:Steampower.Avalonia.Converters">
+    <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+    <StyleInclude Source="avares://OxyPlot.Avalonia/Themes/Default.axaml" />
+
     <Styles.Resources>
         <converters:TreeLevelIndentConverter x:Key="TreeLevelIndentConverter" />
         <converters:NumberFormatConverter x:Key="NumberFormatConverter" />
@@ -9,9 +13,7 @@
         <converters:PointsViewRowFontWeightConverter x:Key="PointsViewRowFontWeightConverter" />
         <converters:PointsViewFieldFontWeightConverter x:Key="PointsViewFieldFontWeightConverter" />
         <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
-        <converters:DailyChartSeriesConverter x:Key="DailyChartSeriesConverter" />
-        <converters:DailyChartAxesConverter x:Key="DailyChartAxesConverter" />
-        <converters:DailyChartYAxesConverter x:Key="DailyChartYAxesConverter" />
+        <converters:DailyChartOxyPlotModelConverter x:Key="DailyChartOxyPlotModelConverter" />
         <SolidColorBrush x:Key="InkBrush" Color="#5E5E5E" />
         <SolidColorBrush x:Key="MutedBrush" Color="#4F4F4F" />
         <SolidColorBrush x:Key="AccentBrush" Color="#0574AF" />

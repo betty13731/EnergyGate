@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Apps.Avalonia12.Client.ViewModels"
+             xmlns:views="using:EnergyGate.Apps.Avalonia12.Client.Views"
+             x:Class="EnergyGate.Apps.Avalonia12.Client.Views.MainView"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="*,Auto" Background="{StaticResource ClientSurfaceBrush}">
+    <views:NavigationView Theme="{StaticResource NavigationViewTheme}"
+                          ItemsSource="{Binding NavigationItems}"
+                          SelectedItem="{Binding SelectedNavigationItem, Mode=TwoWay}"
+                          PageTitle="{Binding PageTitle}"
+                          PageContent="{Binding CurrentPage}" />
+    <Border Grid.Row="1"
+            Padding="12,7"
+            Background="{StaticResource ClientSidebarBrush}"
+            BorderBrush="{StaticResource ClientBorderBrush}"
+            BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding ServiceStatusText}"
+                   ToolTip.Tip="AMR Status"
+                   FontWeight="SemiBold"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1"
+                   Text="{Binding PollModeText}"
+                   Foreground="{StaticResource ClientAccentBrush}"
+                   FontWeight="SemiBold"
+                   Margin="16,0,0,0"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

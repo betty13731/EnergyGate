@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using EnergyGate.Common.Abstractions;
-using Serilog;
 namespace EnergyGate.Clients.Common.HostBuilderExtensions;
 
 /// <summary>Регистрирует рабочую и архивную базы, их контексты и сервисы данных.</summary>
@@ -46,16 +45,7 @@ public static class AddDbContextHostBuilderExtensions
         services.AddScoped<IDevicesContext, DevicesContext>();
         services.AddScoped<IPointDataContext, PointDataContext>();
 
-        // Создаём один LoggerFactory для EF, чтобы не писать в Console напрямую.
-        var loggerFactory = LoggerFactory.Create(builder =>
-        {
-            builder.AddSerilog();
-            
-            builder.SetMinimumLevel(LogLevel.Debug);
-        });
-
-        // Вспомогательное локальное действие для конфигурации DbContextOptions
-        void ConfigureDbOptions(DbContextOptionsBuilder options, string connectionString, ServerVersion serverVersion)
+        void ConfigureDbOptions(DbContextOptionsBuilder options, string connectionString, ServerVersion serverVersion, ILoggerFactory loggerFactory)
         {
             options.UseMySql(connectionString, serverVersion, mysqlOptions =>
             {
@@ -71,18 +61,18 @@ public static class AddDbContextHostBuilderExtensions
 
         var serverVersion = new MySqlServerVersion(dbOptions.ServerVersion);
         var archiveServerVersion = new MySqlServerVersion(archiveDbOptions.ServerVersion);
-        services.AddPooledDbContextFactory<ArchivesContext>(options =>
+        services.AddPooledDbContextFactory<ArchivesContext>((serviceProvider, options) =>
         {
-            ConfigureDbOptions(options, archiveDbOptions.GetConnectionString(), archiveServerVersion);
+            ConfigureDbOptions(options, archiveDbOptions.GetConnectionString(), archiveServerVersion, serviceProvider.GetRequiredService<ILoggerFactory>());
         });
-        services.AddPooledDbContextFactory<DevicesContext>(options =>
+        services.AddPooledDbContextFactory<DevicesContext>((serviceProvider, options) =>
         {
-            ConfigureDbOptions(options, dbOptions.GetConnectionString(),serverVersion);
+            ConfigureDbOptions(options, dbOptions.GetConnectionString(), serverVersion, serviceProvider.GetRequiredService<ILoggerFactory>());
             // лог уровень можно регулировать через логгер-фабрику
         })
-       .AddPooledDbContextFactory<PointDataContext>(options =>
+       .AddPooledDbContextFactory<PointDataContext>((serviceProvider, options) =>
        {
-           ConfigureDbOptions(options, dbOptions.GetConnectionString(), serverVersion);
+            ConfigureDbOptions(options, dbOptions.GetConnectionString(), serverVersion, serviceProvider.GetRequiredService<ILoggerFactory>());
            // точечные настройки для PointDataContext
            options.ConfigureWarnings(b => b.Ignore(RelationalEventId.CommandExecuted));
        });

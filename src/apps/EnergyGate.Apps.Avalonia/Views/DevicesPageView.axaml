@@ -2,19 +2,20 @@
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+       mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 			 xmlns:local="using:EnergyGate.Apps.Avalonia.Client.Converters"
 			 xmlns:vm="using:EnergyGate.Apps.Avalonia.Client.ViewModels"
-		     xmlns:cvm="using:EnergyGate.Clients.Common.ViewModels" 
+		   xmlns:cvm="using:EnergyGate.Clients.Common.ViewModels" 
 			 x:DataType="vm:DevicesPageViewModel"
-			    xmlns:u="https://irihi.tech/ursa"
-			 x:Class="EnergyGate.Apps.Avalonia.Client.Views.DevicesPageView">
+             	 x:Class="EnergyGate.Apps.Avalonia.Client.Views.DevicesPageView">
 <UserControl.Resources>
-	<local:StatusColorConverter x:Key="StatusColorConverter"/>
-	</UserControl.Resources>
-	<Design.DataContext>
-              <vm:DevicesPageViewModel/>
-    </Design.DataContext>
+			 <!--xmlns:u="https://irihi.tech/ursa" -->
+		
+	  <local:StatusColorConverter x:Key="StatusColorConverter"/>
+</UserControl.Resources>
+<Design.DataContext>
+    <vm:DevicesPageViewModel/>
+ </Design.DataContext>
 
 		<Grid  RowDefinitions="Auto, *">
 			<StackPanel>
@@ -23,9 +24,12 @@
 						   FontSize="18"/>					
 				<StackPanel Orientation="Horizontal">
 				<TextBlock Text="Poll type:" VerticalAlignment="Center" Margin="0,0,5,0" FontWeight="Bold"/>
-				  <u:EnumSelector Width="200"         
+          <ComboBox Width="220"
+                 ItemsSource="{Binding AMRContext.PollModes}"
+                 SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
+				  <!--<u:EnumSelector Width="200"         
             EnumType="{Binding AMRContext.EnumPollType}"
-            Value="{Binding AMRContext.PollType, Mode=TwoWay}" />	
+            Value="{Binding AMRContext.PollType, Mode=TwoWay}" />-->	
 			</StackPanel>		</StackPanel>
 				
 				 <TreeDataGrid Grid.Row="1"

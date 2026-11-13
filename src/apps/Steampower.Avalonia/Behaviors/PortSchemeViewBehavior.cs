@@ -52,10 +52,10 @@ public class PortSchemeViewBehavior : AvaloniaObject
     private sealed class BehaviorState(Control owner)
     {
         private readonly Control owner = owner;
-        private PortWorkspaceViewModel? viewModel;
+        private PortSchemeViewModel? viewModel;
         private Grid? pageSurface;
         private Image? schemeImage;
-        private IReadOnlyList<RenderedSchemePage>? pages;
+        private RenderedSchemePage? page;
 
         public void OnAttached(object? sender, VisualTreeAttachmentEventArgs e) => Load();
 
@@ -83,10 +83,8 @@ public class PortSchemeViewBehavior : AvaloniaObject
                 pageSurface.PointerPressed -= OnPageSurfacePointerPressed;
                 pageSurface.PointerPressed += OnPageSurfacePointerPressed;
 
-                await viewModel.LoadIfNeededCommand.ExecuteAsync(null);
-                pages ??= await Task.Run(RenderPages);
-                viewModel.SetPageCount(pages.Count);
-                ShowPage(viewModel.SelectedPageIndex);
+                page ??= await Task.Run(RenderPage);
+                ShowPage(page);
             }
             catch (Exception exception)
             {
@@ -109,31 +107,16 @@ public class PortSchemeViewBehavior : AvaloniaObject
 
         private void AttachViewModel()
         {
-            DetachViewModel();
-            viewModel = owner.DataContext as PortWorkspaceViewModel;
-            if (viewModel is not null)
-                viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            viewModel = owner.DataContext as PortSchemeViewModel;
         }
 
-        private void DetachViewModel()
-        {
-            if (viewModel is not null)
-                viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-            viewModel = null;
-        }
+        private void DetachViewModel() => viewModel = null;
 
-        private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        private void ShowPage(RenderedSchemePage page)
         {
-            if (e.PropertyName == nameof(PortWorkspaceViewModel.SelectedPageIndex))
-                ShowPage(viewModel?.SelectedPageIndex ?? 0);
-        }
-
-        private void ShowPage(int pageIndex)
-        {
-            if (viewModel is null || schemeImage is null || pages is null || pageIndex < 0 || pageIndex >= pages.Count)
+            if (viewModel is null || schemeImage is null)
                 return;
 
-            var page = pages[pageIndex];
             schemeImage.Source = page.Image;
             viewModel.SetPageSize(page.Width, page.Height);
         }
@@ -149,34 +132,29 @@ public class PortSchemeViewBehavior : AvaloniaObject
 
             var point = e.GetPosition(surface);
             viewModel.PlaceMarkerCommand.Execute(new SchemePointSelection(
-                viewModel.SelectedPageIndex,
                 point.X / viewModel.PageWidth,
                 point.Y / viewModel.PageHeight));
             e.Handled = true;
         }
 
-        private static IReadOnlyList<RenderedSchemePage> RenderPages()
+        private static RenderedSchemePage RenderPage()
         {
-            var assembly = typeof(PortWorkspaceViewModel).Assembly;
+            var assembly = typeof(PortSchemeViewModel).Assembly;
             using var stream = assembly.GetManifestResourceStream(ResourceName)
                 ?? throw new FileNotFoundException($"Embedded PDF resource '{ResourceName}' was not found.");
             using var document = PdfiumServices.DocumentFactory.Open(stream);
+            if (document.PageCount != 1)
+                throw new InvalidDataException($"The port scheme PDF must contain exactly one page; found {document.PageCount}.");
 
-            var renderedPages = new List<RenderedSchemePage>(document.PageCount);
-            for (var index = 0; index < document.PageCount; index++)
-            {
-                using var page = document.GetPage(index);
-                var width = Math.Max(1, (int)Math.Ceiling(page.WidthF * 96 / 72));
-                var height = Math.Max(1, (int)Math.Ceiling(page.HeightF * 96 / 72));
-                using var imageStream = page.RenderStream(
-                    width, height, 1, 1, default,
-                    PdfRenderFlags.ForPrinting | PdfRenderFlags.Annotations);
-                using var buffer = new MemoryStream();
-                imageStream.CopyTo(buffer);
-                renderedPages.Add(new RenderedSchemePage(buffer.ToArray(), page.WidthF * 96 / 72, page.HeightF * 96 / 72));
-            }
-
-            return renderedPages;
+            using var page = document.GetPage(0);
+            var width = Math.Max(1, (int)Math.Ceiling(page.WidthF * 96 / 72));
+            var height = Math.Max(1, (int)Math.Ceiling(page.HeightF * 96 / 72));
+            using var imageStream = page.RenderStream(
+                width, height, 1, 1, default,
+                PdfRenderFlags.ForPrinting | PdfRenderFlags.Annotations);
+            using var buffer = new MemoryStream();
+            imageStream.CopyTo(buffer);
+            return new RenderedSchemePage(buffer.ToArray(), page.WidthF * 96 / 72, page.HeightF * 96 / 72);
         }
     }
 

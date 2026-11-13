@@ -14,7 +14,6 @@ public abstract class VirtualPortDevice : IVirtualPort
     public event EventHandler<DeviceStatusChangedEventArgs>? StatusChanged;
     public Unit Unit => Unit.Port;
     public int Id => _portDto.Id;
-    public string? CoordinatesJson => _portDto.CoordinatesJson;
     public ObjectStatus UnitStatus { get; private set; } = new();
     public Status IsPoll { get; set; } = Status.Unknown;
     private readonly IPointDataService? _pointDataService;

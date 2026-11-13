@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EnergyGate.Apps.Avalonia12.Client.Views.HomePageView">
+  <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="16">
+    <StackPanel Spacing="8">
+      <TextBlock Text="Мониторинг опроса устройств"
+                 FontSize="24"
+                 FontWeight="Bold"
+                 Foreground="{StaticResource ClientAccentBrush}" />
+      <Separator Background="{StaticResource ClientBorderBrush}" />
+    </StackPanel>
+    <Border Grid.Row="1"
+            Padding="20"
+            Background="{StaticResource ClientSidebarBrush}"
+            BorderBrush="{StaticResource ClientBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Опрос устройств"
+                   FontSize="18"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource ClientParentDescriptionBrush}" />
+        <TextBlock Text="Используйте раздел «Опрос устройств», чтобы выбрать режим опроса и просматривать состояние портов и счетчиков."
+                   TextWrapping="Wrap" />
+        <TextBlock Text="В таблице нажмите стрелку рядом с портом, чтобы раскрыть или свернуть список счетчиков."
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

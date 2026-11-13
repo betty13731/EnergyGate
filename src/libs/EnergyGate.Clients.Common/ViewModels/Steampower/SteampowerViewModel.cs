@@ -8,6 +8,8 @@ using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
@@ -16,7 +18,17 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     IRecipient<SteampowerWorkflowProgressMessage>,
     IRecipient<ServiceStatusItemMessage>
 {
-    private const int PortsTabIndex = 6;
+    private enum WorkspaceTab
+    {
+        Calculation = 0,
+        SppReport = 1,
+        Totals = 2,
+        Points = 3,
+        Input = 4,
+        Templates = 5,
+        Ports = 6
+    }
+
     private readonly IMessenger messenger;
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
@@ -27,8 +39,9 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     [ObservableProperty] private string message = "Готово";
     [ObservableProperty] private DateTime selectedDate;
     
-    public bool IsCalculationTabSelected => SelectedTabIndex == 0;
-    public string RefreshButtonToolTip => SelectedTabIndex == PortsTabIndex
+    private WorkspaceTab SelectedTab => (WorkspaceTab)SelectedTabIndex;
+    public bool IsCalculationTabSelected => SelectedTab == WorkspaceTab.Calculation;
+    public string RefreshButtonToolTip => SelectedTab == WorkspaceTab.Ports
         ? "Обновить список портов и проверить доступность"
         : "Повторно проверить подключения и сформировать расчёт";
     public event EventHandler? CalculationResultApplied;
@@ -57,21 +70,21 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     public PointsViewModel Points { get; }
     public TemplatesViewModel Templates { get; }
     public SummaryViewModel Summary { get; }
-    public PortWorkspaceViewModel? PortWorkspace { get; }
+    public PortWorkspaceViewModel PortWorkspace { get; }
     public IRelayCommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
 
     /// <summary>Запускает предпросмотр отчета активной вкладки.</summary>
     [RelayCommand(CanExecute = nameof(CanPrintSelectedTab))]
     private void PrintSelectedTab()
     {
-        switch (SelectedTabIndex)
+        switch (SelectedTab)
         {
-            case 0: Calculation.PreviewReportCommand.Execute(null); break;
-            case 1: SppReport.PreviewReportCommand.Execute(null); break;
-            case 2: Summary.PreviewTotalsCommand.Execute(null); break;
-            case 3: Points.PreviewPointsCommand.Execute(null); break;
-            case 4: Summary.PreviewInputCommand.Execute(null); break;
-            case 5: Templates.PreviewSelectedTemplateCommand.Execute(null); break;
+            case WorkspaceTab.Calculation: Calculation.PreviewReportCommand.Execute(null); break;
+            case WorkspaceTab.SppReport: SppReport.PreviewReportCommand.Execute(null); break;
+            case WorkspaceTab.Totals: Summary.PreviewTotalsCommand.Execute(null); break;
+            case WorkspaceTab.Points: Points.PreviewPointsCommand.Execute(null); break;
+            case WorkspaceTab.Input: Summary.PreviewInputCommand.Execute(null); break;
+            case WorkspaceTab.Templates: Templates.PreviewSelectedTemplateCommand.Execute(null); break;
         }
     }
 
@@ -85,52 +98,53 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     [RelayCommand(CanExecute = nameof(CanExportSelectedTab))]
     private void ExportSelectedTab()
     {
-        switch (SelectedTabIndex)
+        switch (SelectedTab)
         {
-            case 0: Calculation.ExportExcelCommand.Execute(null); break;
-            case 1: SppReport.ExportExcelCommand.Execute(null); break;
-            case 2: Summary.ExportTotalsCommand.Execute(null); break;
-            case 3: Points.ExportExcelCommand.Execute(null); break;
-            case 4: Summary.ExportInputCommand.Execute(null); break;
-            case 5: Templates.ExportSelectedTemplateCommand.Execute(null); break;
+            case WorkspaceTab.Calculation: Calculation.ExportExcelCommand.Execute(null); break;
+            case WorkspaceTab.SppReport: SppReport.ExportExcelCommand.Execute(null); break;
+            case WorkspaceTab.Totals: Summary.ExportTotalsCommand.Execute(null); break;
+            case WorkspaceTab.Points: Points.ExportExcelCommand.Execute(null); break;
+            case WorkspaceTab.Input: Summary.ExportInputCommand.Execute(null); break;
+            case WorkspaceTab.Templates: Templates.ExportSelectedTemplateCommand.Execute(null); break;
         }
     }
 
-    private bool CanPrintSelectedTab() => SelectedTabIndex switch
+    private bool CanPrintSelectedTab() => SelectedTab switch
     {
-        0 => Calculation.PreviewReportCommand.CanExecute(null),
-        1 => SppReport.PreviewReportCommand.CanExecute(null),
-        2 => Summary.PreviewTotalsCommand.CanExecute(null),
-        3 => Points.PreviewPointsCommand.CanExecute(null),
-        4 => Summary.PreviewInputCommand.CanExecute(null),
-        5 => Templates.PreviewSelectedTemplateCommand.CanExecute(null),
+        WorkspaceTab.Calculation => Calculation.PreviewReportCommand.CanExecute(null),
+        WorkspaceTab.SppReport => SppReport.PreviewReportCommand.CanExecute(null),
+        WorkspaceTab.Totals => Summary.PreviewTotalsCommand.CanExecute(null),
+        WorkspaceTab.Points => Points.PreviewPointsCommand.CanExecute(null),
+        WorkspaceTab.Input => Summary.PreviewInputCommand.CanExecute(null),
+        WorkspaceTab.Templates => Templates.PreviewSelectedTemplateCommand.CanExecute(null),
         _ => false
     };
 
-    private bool CanExportSelectedTab() => SelectedTabIndex switch
+    private bool CanExportSelectedTab() => SelectedTab switch
     {
-        0 => Calculation.ExportExcelCommand.CanExecute(null),
-        1 => SppReport.ExportExcelCommand.CanExecute(null),
-        2 => Summary.ExportTotalsCommand.CanExecute(null),
-        3 => Points.ExportExcelCommand.CanExecute(null),
-        4 => Summary.ExportInputCommand.CanExecute(null),
-        5 => Templates.ExportSelectedTemplateCommand.CanExecute(null),
+        WorkspaceTab.Calculation => Calculation.ExportExcelCommand.CanExecute(null),
+        WorkspaceTab.SppReport => SppReport.ExportExcelCommand.CanExecute(null),
+        WorkspaceTab.Totals => Summary.ExportTotalsCommand.CanExecute(null),
+        WorkspaceTab.Points => Points.ExportExcelCommand.CanExecute(null),
+        WorkspaceTab.Input => Summary.ExportInputCommand.CanExecute(null),
+        WorkspaceTab.Templates => Templates.ExportSelectedTemplateCommand.CanExecute(null),
         _ => false
     };
 
     [RelayCommand(CanExecute = nameof(CanToggleActiveTree))]
     private void ToggleActiveTree()
     {
-        switch (SelectedTabIndex)
+        switch (SelectedTab)
         {
-            case 0: Calculation.ToggleTreeExpansion(); break;
-            case 1: SppReport.ToggleTreeExpansion(); break;
-            case 2: Summary.ToggleTreeExpansion(); break;
-            case 5: Templates.ToggleTreeExpansion(); break;
+            case WorkspaceTab.Calculation: Calculation.ToggleTreeExpansion(); break;
+            case WorkspaceTab.SppReport: SppReport.ToggleTreeExpansion(); break;
+            case WorkspaceTab.Totals: Summary.ToggleTreeExpansion(); break;
+            case WorkspaceTab.Templates: Templates.ToggleTreeExpansion(); break;
         }
     }
 
-    private bool CanToggleActiveTree() => SelectedTabIndex is 0 or 1 or 2 or 5;
+    private bool CanToggleActiveTree() => SelectedTab is WorkspaceTab.Calculation
+        or WorkspaceTab.SppReport or WorkspaceTab.Totals or WorkspaceTab.Templates;
 
     [RelayCommand(CanExecute = nameof(CanDeleteArchiveTreeFromToolbar))]
     private void DeleteArchiveTreeToolbar() => Calculation.DeleteArchiveTreeCommand.Execute(null);
@@ -142,7 +156,7 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         Calculation.SaveArchiveTreeCommand.CanExecute(null);
 
     private bool CanDeleteArchiveTreeFromToolbar() =>
-        SelectedTabIndex == 0 && Calculation.DeleteArchiveTreeCommand.CanExecute(null);
+        SelectedTab == WorkspaceTab.Calculation && Calculation.DeleteArchiveTreeCommand.CanExecute(null);
 
     internal void RefreshArchiveToolbarCommandState()
     {
@@ -152,20 +166,20 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
 
     public SteampowerViewModel(
         ISteampowerUiServices uiServices,
-        IReportExportWorkflow? reportExportWorkflow = null,
-        PortWorkspaceViewModel? portWorkspace = null)
+        IConfiguration configuration,
+        ILogger<PortWorkspaceViewModel> portWorkspaceLogger,
+        PortSchemeViewModel portScheme,
+        IReportExportWorkflow? reportExportWorkflow = null)
     {
+        ValidateChartProvider(configuration["Charts:Provider"]);
         ReportExportWorkflow = reportExportWorkflow;
-        PortWorkspace = portWorkspace;
-        if (PortWorkspace is not null)
-        {
-            PortWorkspace.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName == nameof(PortWorkspaceViewModel.IsBusy))
-                    RefreshCommand.NotifyCanExecuteChanged();
-            };
-        }
         this.messenger = WeakReferenceMessenger.Default;
+        PortWorkspace = new PortWorkspaceViewModel(this.messenger, portWorkspaceLogger, portScheme);
+        PortWorkspace.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(PortWorkspaceViewModel.IsBusy))
+                RefreshCommand.NotifyCanExecuteChanged();
+        };
         pointStateAuditDialogService = uiServices;
         calculationWorkflowDialogService = uiServices;
         this.messenger.RegisterAll(this);
@@ -178,6 +192,14 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         Points = new(this, uiServices, uiServices, uiServices);
         Templates = new(this, uiServices, uiServices, uiServices, uiServices);
         Summary = new(this, uiServices, uiServices, uiServices);
+    }
+
+    private static void ValidateChartProvider(string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value)
+            && !string.Equals(value, "OxyPlot", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Неизвестный Charts:Provider '{value}'. Допустимое значение: OxyPlot.");
     }
 
     internal async Task<TResponse> SendRequestAsync<TRequest, TResponse>(TRequest request)
@@ -233,10 +255,10 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync()
     {
-        if (SelectedTabIndex == PortsTabIndex)
+        if (SelectedTab == WorkspaceTab.Ports)
         {
-            if (PortWorkspace is not null)
-                await PortWorkspace.RefreshCommand.ExecuteAsync(null);
+            await PortWorkspace.RefreshCommand.ExecuteAsync(null);
+            PortWorkspace.CheckAvailabilityCommand.Execute(null);
             return;
         }
 
@@ -277,6 +299,8 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
             var available = await UpdateDatabaseAvailabilityAsync();
             if (!available)
                 return;
+
+            await PortWorkspace.RefreshCommand.ExecuteAsync(null);
 
             var period = ReportPeriod.Resolve(SelectedDate, SelectedChoice, DateTime.Today);
             SelectedChoice = period.Choice;
@@ -322,12 +346,12 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         Templates.Load(result.Templates);
         SelectedPeriod = result.Period;
         Status = status;
-        SelectedTabIndex = 0;
+        SelectedTabIndex = (int)WorkspaceTab.Calculation;
         Message = result.SummaryMessage;
         CalculationResultApplied?.Invoke(this, EventArgs.Empty);
     }
     private bool CanRefresh() => !IsBusy
-        && (SelectedTabIndex != PortsTabIndex || PortWorkspace?.RefreshCommand.CanExecute(null) == true);
+        && (SelectedTab != WorkspaceTab.Ports || PortWorkspace.RefreshCommand.CanExecute(null));
 
     partial void OnSelectedDateChanged(DateTime value)
     {         SetArchiveAvailability(false);
@@ -337,6 +361,8 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
         OnPropertyChanged(nameof(IsCalculationTabSelected));
         OnPropertyChanged(nameof(RefreshButtonToolTip));
         RefreshCommand.NotifyCanExecuteChanged();
+        if (SelectedTab == WorkspaceTab.Ports && !IsBusy)
+            PortWorkspace.CheckAvailabilityCommand.Execute(null);
     }
     partial void OnSelectedChoiceChanged(ArchivePeriod value) => SetArchiveAvailability(false);
 

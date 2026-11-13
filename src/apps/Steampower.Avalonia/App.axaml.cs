@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,14 @@ public partial class App : Application
     private ServiceProvider? services;
     public static MainWindow? MainWindow { get; private set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        Styles.Add(new StyleInclude(new Uri("avares://Steampower.Avalonia"))
+        {
+            Source = new Uri("avares://Steampower.Avalonia/Themes/Styles.axaml")
+        });
+    }
 
     /// <summary>Настраивает DI, очищает кэш и завершает запуск desktop UI.</summary>
     public override async void OnFrameworkInitializationCompleted()
@@ -37,24 +45,13 @@ public partial class App : Application
                 AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
                 var configuration = configurationBuilder.Build();
                 var serviceCollection = new ServiceCollection();
-                serviceCollection.AddSingleton<IConfiguration>(configuration);
+                serviceCollection.AddSteampowerClientServices(configuration);
 
-                AddLoggerHostBuilderExtensions.ConfigureLogger(serviceCollection, configuration);
-                AddDbContextHostBuilderExtensions.ConfigureDbContext(serviceCollection, configuration);
-                AddAutoMapperHostBuilderExtensions.ConfigureMapper(serviceCollection);
-                AddSteampowerServicesHostBuilderExtensions.ConfigureSteampowerServices(serviceCollection, configuration);
-
-                serviceCollection.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
-                serviceCollection.AddSteampowerReportServices();
-                serviceCollection.AddSingleton<PortWorkspaceViewModel>();
                 serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
-                serviceCollection.AddClientDialogServices();
                 serviceCollection.AddSingleton<AvaloniaDialogService>();
                 serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
-                serviceCollection.AddSingleton<IReportExportWorkflow, ReportExportWorkflow>();
                 serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
                 serviceCollection.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
-                serviceCollection.AddSingleton<SteampowerViewModel>();
                 serviceCollection.AddSingleton(provider => new MainWindow(provider.GetRequiredService<SteampowerViewModel>()));
 
                 services = serviceCollection.BuildServiceProvider();

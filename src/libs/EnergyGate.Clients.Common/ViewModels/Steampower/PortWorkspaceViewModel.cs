@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -7,19 +6,19 @@ using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.ViewModels;
-using EnergyGate.Core.BusinessLogic.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
-/// <summary>Объединяет выбор представления и команды привязки координат портов.</summary>
+/// <summary>Загружает порты, управляет выбором и лениво получает их счётчики.</summary>
 public partial class PortWorkspaceViewModel : ObservableObject
 {
     private readonly IMessenger messenger;
     private readonly ILogger<PortWorkspaceViewModel> logger;
     private readonly Dictionary<int, TaskCompletionSource> counterLoads = [];
-    private bool hasLoaded;
+    private bool lastRefreshSucceeded;
+    private bool hasStartedAvailabilityCheck;
+    private bool isRefreshing;
     private Guid availabilityCheckId;
     private int availabilityChecksRemaining;
 
@@ -29,134 +28,63 @@ public partial class PortWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private DeviceItemViewModel? selectedPort;
 
-    [ObservableProperty]
-    private SchemePointSelection? pendingSchematicPoint;
-
-    [ObservableProperty]
-    private int selectedPageIndex;
-
-    [ObservableProperty]
-    private int pageCount = 1;
-
-    [ObservableProperty]
-    private double pageWidth = 1;
-
-    [ObservableProperty]
-    private double pageHeight = 1;
-
-    [ObservableProperty]
-    private bool isBusy;
+    public PortSchemeViewModel Scheme { get; }
 
     public PortWorkspaceViewModel(
         IMessenger messenger,
-        ILogger<PortWorkspaceViewModel> logger)
+        ILogger<PortWorkspaceViewModel> logger,
+        PortSchemeViewModel scheme)
     {
         this.messenger = messenger;
         this.logger = logger;
+        Scheme = scheme;
+        Scheme.SelectPortHandler = SelectPortAsync;
+        Scheme.ToggleCounterPopupHandler = ToggleCounterPopupAsync;
+        Scheme.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(PortSchemeViewModel.IsBusy))
+                NotifyIsBusyChanged();
+        };
         this.messenger.Register<SteampowerPortAvailabilityChangedMessage>(this, (_, message) => Receive(message));
     }
 
-    public string PageDisplay => $"Страница {SelectedPageIndex + 1} из {PageCount}";
-    public bool HasMultiplePages => PageCount > 1;
-
-    public IReadOnlyList<PortSchemeMarker> VisibleMarkers
-    {
-        get
-        {
-            var markers = Ports
-                .Select(port => (Port: port, Coordinates: GetCoordinates(port)))
-                .Where(item => item.Coordinates.Schematic?.PageIndex == SelectedPageIndex)
-                .Select(item => new PortSchemeMarker(item.Port.Description ?? string.Empty,
-                    item.Coordinates.Schematic!.X * PageWidth,
-                    item.Coordinates.Schematic.Y * PageHeight,
-                    false,
-                    item.Port.Id,
-                    item.Port.Status,
-                    item.Port.Children.Select(counter => new CounterMarker(counter.Description ?? string.Empty,
-                        counter.Status == Status.Success)).ToArray(),
-                    item.Port.AvailableCounterCount,
-                    item.Port.UnavailableCounterCount,
-                    item.Port.IsCountersPopupOpen,
-                    item.Port.Location ?? string.Empty))
-                .ToList();
-
-            if (PendingSchematicPoint is { PageIndex: var pageIndex } pending && pageIndex == SelectedPageIndex)
-                markers.Add(new PortSchemeMarker(SelectedPort?.Description ?? "Новая позиция",
-                    pending.X * PageWidth, pending.Y * PageHeight, true, SelectedPort?.Id ?? 0,
-                    Status.Unknown, [], 0, 0));
-
-            return markers;
-        }
-    }
+    public bool IsBusy => isRefreshing || Scheme.IsBusy;
 
     partial void OnPortsChanged(ObservableCollection<DeviceItemViewModel> value)
     {
-        OnPropertyChanged(nameof(VisibleMarkers));
+        Scheme.Ports = value;
+        Scheme.NotifyMarkersChanged();
     }
 
     partial void OnSelectedPortChanged(DeviceItemViewModel? value)
     {
         foreach (var port in Ports)
             port.IsCountersPopupOpen = false;
-        PendingSchematicPoint = null;
-        SaveCoordinatesCommand.NotifyCanExecuteChanged();
-        ClearCoordinatesCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(VisibleMarkers));
+        Scheme.SelectedPort = value;
+        Scheme.NotifyMarkersChanged();
     }
 
-    partial void OnPendingSchematicPointChanged(SchemePointSelection? value)
+    private void NotifyIsBusyChanged()
     {
-        OnPropertyChanged(nameof(VisibleMarkers));
-        SaveCoordinatesCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnSelectedPageIndexChanged(int value)
-    {
-        OnPropertyChanged(nameof(PageDisplay));
-        OnPropertyChanged(nameof(VisibleMarkers));
-        PreviousPageCommand.NotifyCanExecuteChanged();
-        NextPageCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnPageCountChanged(int value)
-    {
-        OnPropertyChanged(nameof(PageDisplay));
-        OnPropertyChanged(nameof(HasMultiplePages));
-        if (SelectedPort is not null && GetCoordinates(SelectedPort).Schematic is { } coordinates && coordinates.PageIndex < value)
-            SelectedPageIndex = coordinates.PageIndex;
-        else if (SelectedPageIndex >= value)
-            SelectedPageIndex = value - 1;
-        PreviousPageCommand.NotifyCanExecuteChanged();
-        NextPageCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnPageWidthChanged(double value) => OnPropertyChanged(nameof(VisibleMarkers));
-    partial void OnPageHeightChanged(double value) => OnPropertyChanged(nameof(VisibleMarkers));
-
-    partial void OnIsBusyChanged(bool value)
-    {
+        OnPropertyChanged(nameof(IsBusy));
         RefreshCommand.NotifyCanExecuteChanged();
-        LoadIfNeededCommand.NotifyCanExecuteChanged();
-        SaveCoordinatesCommand.NotifyCanExecuteChanged();
-        ClearCoordinatesCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanLoadIfNeeded))]
-    private async Task LoadIfNeededAsync()
+    private void SetRefreshing(bool value)
     {
-        if (hasLoaded)
+        if (isRefreshing == value)
             return;
-
-        await RefreshAsync();
+        isRefreshing = value;
+        NotifyIsBusyChanged();
     }
-
-    private bool CanLoadIfNeeded() => !hasLoaded && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync()
     {
-        IsBusy = true;
-        ReportStatus("Загрузка портов и проверка сети…", Status.IsRunning);
+        lastRefreshSucceeded = false;
+        hasStartedAvailabilityCheck = false;
+        SetRefreshing(true);
+        ReportStatus("Загрузка портов…", Status.IsRunning);
         try
         {
             var request = new SteampowerGetVirtualPortsRequest();
@@ -187,18 +115,14 @@ public partial class PortWorkspaceViewModel : ObservableObject
             var selectedId = SelectedPort?.Id;
             Ports = new ObservableCollection<DeviceItemViewModel>(items.OrderBy(item => item.Description));
             SelectedPort = Ports.FirstOrDefault(port => port.Id == selectedId) ?? Ports.FirstOrDefault();
-            hasLoaded = true;
-            LoadIfNeededCommand.NotifyCanExecuteChanged();
-            availabilityCheckId = Guid.NewGuid();
-            availabilityChecksRemaining = items.Length;
-            ReportStatus($"Портов: {items.Length}; проверка доступности выполняется асинхронно.", Status.IsRunning);
+            lastRefreshSucceeded = true;
             if (items.Length == 0)
             {
                 ReportStatus("Порты не найдены.", Status.Success);
                 return;
             }
 
-            _ = CheckPortAvailabilityAsync(availabilityCheckId);
+            ReportStatus($"Загружено портов: {items.Length}.", Status.Success);
         }
         catch (Exception exception)
         {
@@ -207,11 +131,30 @@ public partial class PortWorkspaceViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            SetRefreshing(false);
         }
     }
 
     private bool CanRefresh() => !IsBusy;
+
+    [RelayCommand]
+    private void CheckAvailability()
+    {
+        if (!lastRefreshSucceeded || hasStartedAvailabilityCheck)
+            return;
+
+        hasStartedAvailabilityCheck = true;
+        availabilityCheckId = Guid.NewGuid();
+        availabilityChecksRemaining = Ports.Count;
+        if (availabilityChecksRemaining == 0)
+        {
+            ReportStatus("Порты не найдены.", Status.Success);
+            return;
+        }
+
+        ReportStatus($"Портов: {availabilityChecksRemaining}; проверка доступности выполняется асинхронно.", Status.IsRunning);
+        _ = CheckPortAvailabilityAsync(availabilityCheckId);
+    }
 
     private async Task CheckPortAvailabilityAsync(Guid checkId)
     {
@@ -242,7 +185,7 @@ public partial class PortWorkspaceViewModel : ObservableObject
             return;
 
         port.Status = message.Status;
-        OnPropertyChanged(nameof(VisibleMarkers));
+        Scheme.NotifyMarkersChanged();
 
         availabilityChecksRemaining--;
         if (availabilityChecksRemaining == 0)
@@ -286,7 +229,7 @@ public partial class PortWorkspaceViewModel : ObservableObject
         foreach (var item in Ports)
             item.IsCountersPopupOpen = false;
         port.IsCountersPopupOpen = shouldOpen;
-        OnPropertyChanged(nameof(VisibleMarkers));
+        Scheme.NotifyMarkersChanged();
         if (shouldOpen)
             await EnsureCountersLoadedAsync(port);
     }
@@ -333,7 +276,7 @@ public partial class PortWorkspaceViewModel : ObservableObject
 
             port.IsCountersLoaded = true;
             port.CounterLoadMessage = counters.Count == 0 ? "Счётчики не найдены." : string.Empty;
-            OnPropertyChanged(nameof(VisibleMarkers));
+            Scheme.NotifyMarkersChanged();
         }
         catch (Exception exception)
         {
@@ -348,170 +291,4 @@ public partial class PortWorkspaceViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void PlaceMarker(SchemePointSelection point)
-    {
-        if (IsBusy)
-            return;
-        if (SelectedPort is null)
-        {
-            ReportStatus("Сначала выберите порт.");
-            return;
-        }
-        if (point.PageIndex < 0 || point.PageIndex >= PageCount
-            || !double.IsFinite(point.X) || !double.IsFinite(point.Y)
-            || point.X is < 0 or > 1 || point.Y is < 0 or > 1)
-        {
-            ReportStatus("Не удалось определить положение на схеме.", Status.Failed);
-            return;
-        }
-
-        PendingSchematicPoint = point;
-        ReportStatus($"Положение для порта «{SelectedPort.Description}» задано. Сохраните привязку.");
-    }
-
-    private bool CanSaveCoordinates() => SelectedPort is not null && !IsBusy && PendingSchematicPoint is not null;
-
-    [RelayCommand(CanExecute = nameof(CanSaveCoordinates))]
-    private async Task SaveCoordinatesAsync()
-    {
-        if (SelectedPort is not { } selected)
-            return;
-
-        IsBusy = true;
-        try
-        {
-            if (PendingSchematicPoint is not { } pendingSchematic)
-                return;
-
-            var coordinates = new SchematicPortCoordinatesDto
-            {
-                PageIndex = pendingSchematic.PageIndex,
-                X = pendingSchematic.X,
-                Y = pendingSchematic.Y
-            };
-            await SendCoordinateRequestAsync(new SteampowerPortCoordinatesRequest(
-                selected.Id, PortCoordinatesAction.SetSchematic, schematicCoordinates: coordinates));
-
-            UpdatePortCoordinates(selected, new VirtualPortCoordinatesDto { Schematic = coordinates });
-            WeakReferenceMessenger.Default.Send(new PortCoordinatesChangedMessage(selected.Id));
-            ReportStatus($"Привязка порта «{selected.Description}» сохранена.", Status.Success);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Не удалось сохранить координаты порта {PortId}.", selected.Id);
-            ReportStatus($"Ошибка сохранения привязки: {exception.Message}", Status.Failed);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private bool CanClearCoordinates() => SelectedPort is not null && !IsBusy
-        && GetCoordinates(SelectedPort).Schematic is not null;
-
-    [RelayCommand(CanExecute = nameof(CanClearCoordinates))]
-    private async Task ClearCoordinatesAsync()
-    {
-        if (SelectedPort is not { } selected)
-            return;
-
-        IsBusy = true;
-        try
-        {
-            await SendCoordinateRequestAsync(new SteampowerPortCoordinatesRequest(
-                selected.Id, PortCoordinatesAction.ClearSchematic));
-
-            UpdatePortCoordinates(selected, new VirtualPortCoordinatesDto());
-            WeakReferenceMessenger.Default.Send(new PortCoordinatesChangedMessage(selected.Id));
-            ReportStatus($"Привязка порта «{selected.Description}» удалена.", Status.Success);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Не удалось удалить координаты порта {PortId}.", selected.Id);
-            ReportStatus($"Ошибка удаления привязки: {exception.Message}", Status.Failed);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private void UpdatePortCoordinates(DeviceItemViewModel selected, VirtualPortCoordinatesDto coordinates)
-    {
-        selected.CoordinatesJson = coordinates.Schematic is null
-            ? null
-            : VirtualPortCoordinatesJson.Serialize(coordinates);
-        PendingSchematicPoint = null;
-        OnPropertyChanged(nameof(VisibleMarkers));
-        OnPropertyChanged(nameof(Ports));
-    }
-
-    private async Task SendCoordinateRequestAsync(SteampowerPortCoordinatesRequest request)
-    {
-        messenger.Send(request);
-        if (!request.HasReceivedResponse)
-            throw new InvalidOperationException($"Обработчик {request.GetType().Name} не зарегистрирован в шине сообщений.");
-        if (!await request)
-            throw new InvalidOperationException($"Операция {request.GetType().Name} завершилась без подтверждения.");
-    }
-
-    [RelayCommand(CanExecute = nameof(CanGoToPreviousPage))]
-    private void PreviousPage() => SelectedPageIndex--;
-
-    [RelayCommand(CanExecute = nameof(CanGoToNextPage))]
-    private void NextPage() => SelectedPageIndex++;
-
-    private bool CanGoToPreviousPage() => SelectedPageIndex > 0;
-    private bool CanGoToNextPage() => SelectedPageIndex < PageCount - 1;
-
-    public void SetPageSize(double width, double height)
-    {
-        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
-            throw new ArgumentOutOfRangeException(nameof(width), "PDF page dimensions must be finite and positive.");
-
-        PageWidth = width;
-        PageHeight = height;
-    }
-
-    public void SetPageCount(int count)
-    {
-        if (count <= 0)
-            throw new ArgumentOutOfRangeException(nameof(count));
-        PageCount = count;
-    }
-
-    private VirtualPortCoordinatesDto GetCoordinates(DeviceItemViewModel port)
-    {
-        try
-        {
-            return VirtualPortCoordinatesJson.Deserialize(port.CoordinatesJson);
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
-        {
-            logger.LogWarning(exception, "У порта {PortId} некорректный JSON координат.", port.Id);
-            return new VirtualPortCoordinatesDto();
-        }
-    }
 }
-
-public record CounterMarker(string Name, bool IsAvailable);
-
-public record PortSchemeMarker(
-    string Description,
-    double X,
-    double Y,
-    bool IsPending,
-    int PortId,
-    Status Status,
-    IReadOnlyList<CounterMarker> Counters,
-    int AvailableCounterCount,
-    int UnavailableCounterCount,
-    bool IsCountersPopupOpen = false,
-    string Location = "")
-{
-    public string CounterAvailabilitySummary => $"Доступны: {AvailableCounterCount}; недоступны: {UnavailableCounterCount}";
-}
-
-public record SchemePointSelection(int PageIndex, double X, double Y);

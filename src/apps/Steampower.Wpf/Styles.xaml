@@ -11,9 +11,7 @@
     <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
     <converters:ReportRowFontWeightConverter x:Key="ReportRowFontWeightConverter" />
     <converters:PointRowForegroundConverter x:Key="PointRowForegroundConverter" />
-    <converters:DailyChartSeriesConverter x:Key="DailyChartSeriesConverter" />
-    <converters:DailyChartAxesConverter x:Key="DailyChartAxesConverter" />
-    <converters:DailyChartYAxesConverter x:Key="DailyChartYAxesConverter" />
+    <converters:DailyChartOxyPlotModelConverter x:Key="DailyChartOxyPlotModelConverter" />
     <converters:AuditBadgeBackgroundConverter x:Key="AuditBadgeBackgroundConverter" />
     <converters:AuditBadgeBorderBrushConverter x:Key="AuditBadgeBorderBrushConverter" />
     <converters:AuditBadgeForegroundConverter x:Key="AuditBadgeForegroundConverter" />

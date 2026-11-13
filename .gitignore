@@ -38,6 +38,10 @@ bld/
 /PortMapping.ini
 /STPE_Duplicates_2026.csv
 /docker/
+!/docker/
+/docker/*
+!/docker/avalonia/
+!/docker/avalonia/**
 /session-state/
 /tools/
 /artefacts/

@@ -78,35 +78,19 @@
             <Setter Property="Canvas.Top" Value="{Binding Y}" />
         </Style>
     </UserControl.Resources>
-    <Grid Margin="12">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="Следующая" Command="{Binding NextPageCommand}" Padding="10,4"
-                        Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <Button DockPanel.Dock="Right" Content="Предыдущая" Command="{Binding PreviousPageCommand}" Padding="10,4" Margin="0,0,8,0"
-                        Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <TextBlock Text="{Binding PageDisplay}" VerticalAlignment="Center"
-                           Visibility="{Binding HasMultiplePages, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            </DockPanel>
-            <Border Grid.Row="1" BorderBrush="#D0D5DD" BorderThickness="1" Background="#F2F4F7">
-                <Viewbox Stretch="Fill" Margin="8">
-                    <Grid x:Name="PageSurface" Width="{Binding PageWidth}" Height="{Binding PageHeight}" Background="White">
-                        <Image x:Name="SchemeImage" Stretch="Fill" />
-                        <ItemsControl ItemsSource="{Binding VisibleMarkers}"
-                                      Width="{Binding PageWidth}" Height="{Binding PageHeight}"
-                                      ItemTemplate="{StaticResource PortSchemeMarkerTemplate}"
-                                      ItemContainerStyle="{StaticResource SchemeMarkerContainerStyle}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </Grid>
-                </Viewbox>
-            </Border>
-        </Grid>
-    </Grid>
+    <Border Margin="12" BorderBrush="#D0D5DD" BorderThickness="1" Background="#F2F4F7">
+        <Viewbox Stretch="Fill" Margin="8">
+            <Grid x:Name="PageSurface" Width="{Binding PageWidth}" Height="{Binding PageHeight}" Background="White">
+                <Image x:Name="SchemeImage" Stretch="Fill" />
+                <ItemsControl ItemsSource="{Binding VisibleMarkers}"
+                              Width="{Binding PageWidth}" Height="{Binding PageHeight}"
+                              ItemTemplate="{StaticResource PortSchemeMarkerTemplate}"
+                              ItemContainerStyle="{StaticResource SchemeMarkerContainerStyle}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
+        </Viewbox>
+    </Border>
 </UserControl>
