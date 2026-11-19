@@ -132,7 +132,14 @@ public enum PortsFamily
     MOXA,
     USR,
     WB,
-    COM
+    MOXA1,
+    MOXA2
+}
+/// <summary>Способ доступа клиента опроса к данным устройств.</summary>
+public enum DeviceDataMode
+{
+    Direct,
+    WebApi
 }
 /// <summary>Семейство прибора учета.</summary>
 public enum PointsFamily
@@ -174,4 +181,62 @@ public enum DbCommandType
     PowerHistorySproc,
     UpdateEnergy,
     UpdatePower
+}
+
+public enum ReportProvider
+{
+    Pdf,
+    Excel
+}
+
+public enum ReportCellAlignment
+{
+    Left,
+    Center,
+    Right
+}
+
+public enum PortCoordinatesAction
+{
+    SetSchematic,
+    ClearSchematic
+}
+
+/// <summary>Вид события, публикуемого бизнес-сценарием по мере выполнения расчёта.</summary>
+public enum SteampowerCalculationProgressKind
+{
+    /// <summary>Начался новый этап.</summary>
+    StageStarted,
+    /// <summary>Этап завершён.</summary>
+    StageCompleted,
+    /// <summary>Этап завершился ошибкой.</summary>
+    StageFailed,
+    /// <summary>Информационное сообщение сценария.</summary>
+    Message,
+    /// <summary>Сценарий остановлен без результата, например после отказа пользователя.</summary>
+    Stopped
+}
+
+/// <summary>Идентификаторы страниц Avalonia-клиента.</summary>
+public enum PagesEnum
+{
+    HomePage = 1,
+    AboutPage = 2,
+    SplashPage = 3,
+    ThemeSettingsPage = 4,
+    TextInputDialogPage = 5,
+    ConverterUsagePage = 6,
+    TaskDialogPage = 7,
+    ProgressRingPage = 8
+}
+
+public enum WorkspaceTab
+{
+    Calculation = 0,
+    SppReport = 1,
+    Totals = 2,
+    Points = 3,
+    Input = 4,
+    Templates = 5,
+    Ports = 6
 }

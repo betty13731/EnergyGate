@@ -85,7 +85,7 @@ public partial class App : Application
         AddLoggerHostBuilderExtensions.ConfigureLogger(serviceCollection, configurationRoot);
         AddDbContextHostBuilderExtensions.ConfigureDbContext(serviceCollection, configurationRoot);
         AddAutoMapperHostBuilderExtensions.ConfigureMapper(serviceCollection);
-        AddServicesHostBuilderExtensions.ConfigureServices(serviceCollection);
+        AddServicesHostBuilderExtensions.ConfigureServices(serviceCollection, configurationRoot);
 
         // Hosted service ����������� ������; �� ������������ ��� ��� scoped IHostedService
         serviceCollection.AddScoped<ScopedBackgroundService>();

@@ -13,5 +13,8 @@ internal static class Program
             .UsePlatformDetect()
             .UseSkia()
             .WithInterFont()
+//#if DEBUG
+//            .WithDeveloperTools()
+//#endif
             .LogToTrace();
 }

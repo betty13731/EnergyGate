@@ -1,6 +1,7 @@
+using EnergyGate.Common.Options;
+using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using System.IO.Ports;
 using System.Net.Http.Headers;
-using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 
 namespace EnergyGate.DeviceFactory.Implementation.Helper;
 
@@ -21,6 +22,8 @@ public abstract class BaseConnectHelper : IConnectHelper
     /// <param name="options">Connection options containing TCP and serial parameters</param>
     /// <returns>True if the modification was successful, false otherwise</returns>
     public abstract Task<bool> ModifyConnect(Common.Options.ConnectOptions options);
+
+    public abstract Task<bool> TryAuthAsync(TcpOptions? options = null);
 
     /// <summary>
     /// Converts a Parity enum value to its device-specific representation.

@@ -1,7 +1,7 @@
 ﻿using EnergyGate.DeviceFactory.Implementation.Port;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Abstractions;
 
 namespace EnergyGate.DeviceFactory.Implementation.Factory;
 
@@ -10,16 +10,16 @@ public class EnergyDeviceFactory
 {
     private readonly ConnectFactory _connectFactory;
     private readonly AccPointFactory _pointFactory;
-    private readonly IPointDataService _pointDataService;
-    public EnergyDeviceFactory(ConnectFactory connectFactory, AccPointFactory pointFactory, IPointDataService pointDataService)
+    private readonly IDeviceDataGateway _deviceDataGateway;
+    public EnergyDeviceFactory(ConnectFactory connectFactory, AccPointFactory pointFactory, IDeviceDataGateway deviceDataGateway)
     {
         _connectFactory = connectFactory;
         _pointFactory = pointFactory;
-        _pointDataService = pointDataService;
+        _deviceDataGateway = deviceDataGateway;
     }
     public IVirtualPort? GetPortDevice(VirtualPortDto? portDTO)
     {
-        IVirtualPort? port = new VirtualDevice(portDTO, _connectFactory.GetConnect(portDTO), _pointDataService);
+        IVirtualPort? port = new VirtualDevice(portDTO, _connectFactory.GetConnect(portDTO), _deviceDataGateway);
       
         var points = portDTO?.AccPoints.Select(p => _pointFactory.GetPointDevice(p)).ToList();
         port?.AddPoints(points);

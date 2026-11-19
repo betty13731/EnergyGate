@@ -14,7 +14,15 @@ public class ConnectFactory
     {
         var isLinux = OperatingSystem.IsLinux();
         
-        var helper = portDto.Family == PortsFamily.MOXA ? new MoxaHelper() : null;
+        IConnectHelper? helper = portDto.Family switch
+        { 
+            PortsFamily.MOXA => new MoxaHelper(),
+            PortsFamily.MOXA1 => new MoxaHelper1(),
+            PortsFamily.MOXA2 => new MoxaHelper2(),
+            PortsFamily.USR => new UsrHelper(),
+            PortsFamily.WB => new WbHelper(),
+            _ => null
+        };
         
         IVirtualPortConnect? connect = portDto.Connect switch
         {

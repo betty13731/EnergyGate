@@ -12,6 +12,7 @@ public abstract class VirtualPortConnect : IVirtualPortConnect
     public ObjectStatus UnitStatus { get; protected set; } = new();
 
     protected IConnectHelper? _connectHelper;
+    public IConnectHelper? ConnectHelper => _connectHelper;
     protected ConnectOptions? _connectOptions;
     public ConnectOptions? Options => _connectOptions;
     protected byte[] readBuffer = new byte[256];

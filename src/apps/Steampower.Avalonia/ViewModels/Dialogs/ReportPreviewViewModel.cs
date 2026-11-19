@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using DotPdfium.Abstractions;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Common.Enums;
 using Steampower.Avalonia.Converters;
 using Steampower.Avalonia.Services;
 

@@ -3,6 +3,8 @@
 **Статус:** архитектурный анализ; реализация API не входит в этот документ.  
 **Цель:** оценить возможность повторного использования текущей бизнес-логики WPF-клиента в HTTP API и подготовить ориентиры для последующей реализации.
 
+**Выполнено после анализа:** исходники бизнес-слоя сгруппированы в `Common`, `Polling` и `Steampower`. Публичные namespace оставлены без изменений; HTTP API и отдельные API-контракты по-прежнему не реализованы.
+
 ## Краткий вывод
 
 Бизнес-логику Steampower можно использовать из API через `EnergyGate.Core.BusinessLogic`. Сам WPF-клиент для этого переносить не нужно. В проекте уже есть отдельные бизнес-контракты, DTO и сервисы без прямых зависимостей от WPF.
@@ -120,11 +122,11 @@ WPF / Avalonia / другой клиент
 
 ## Файлы для дальнейшей работы
 
-- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Abstractions\ISteampowerBusinessService.cs`
-- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Abstractions\ISteampowerCalculationWorkflowService.cs`
-- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Services\SteampowerBusinessService.cs`
-- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Services\SteampowerCalculationWorkflowService.cs`
-- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Services\TreeSchemaCrudService.cs`
+- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Steampower\Abstractions\ISteampowerBusinessService.cs`
+- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Steampower\Abstractions\ISteampowerCalculationWorkflowService.cs`
+- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Steampower\Services\SteampowerBusinessService.cs`
+- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Steampower\Services\SteampowerCalculationWorkflowService.cs`
+- `src\libs\EnergyGate.Core\EnergyGate.Core.BusinessLogic\Steampower\Services\TreeSchemaCrudService.cs`
 - `src\libs\EnergyGate.Clients.Common\Services\SteampowerWorkflowCoordinator.cs` — клиентский адаптер, не API-фасад
 - `src\libs\EnergyGate.Clients.Common\HostBuilderExtensions\AddDbContextHostBuilderExtensions.cs` — текущая регистрация контекстов, кандидат на выделение
 - `src\libs\EnergyGate.Clients.Common\HostBuilderExtensions\AddSteampowerServicesHostBuilderExtensions.cs` — текущая регистрация Steampower-сервисов

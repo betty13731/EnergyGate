@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using ClosedXML.Excel;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using SkiaSharp;
 

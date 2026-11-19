@@ -4,6 +4,9 @@ using EnergyGate.Clients.Common.Models;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
+using EnergyGate.DeviceFactory.Implementation.Connect;
+using EnergyGate.DeviceFactory.Implementation.Helper;
+using EnergyGate.DeviceFactory.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -188,6 +191,12 @@ public class
             var token = _linkedCts?.Token ?? CancellationToken.None;
 
             await pollService.Poll(ports, e.PollTime, Intervals.Timered, token);
+            if (token.IsCancellationRequested)
+            {
+                Message = "OnTimeTriggered cancelled";
+                return;
+            }
+
             Message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {_stopWatch.Elapsed:hh\\:mm\\:ss}";
         }
         catch (OperationCanceledException)
@@ -203,7 +212,7 @@ public class
             if (_stopWatch.IsRunning) _stopWatch.Stop();
         }
     }
-    private async void  CycledPoll()
+    private async Task CycledPoll(CancellationToken cancellationToken)
     {
         await using var asyncScope = _factory.CreateAsyncScope();
         var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
@@ -211,24 +220,38 @@ public class
         var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.USR && p.ReqInterval == Intervals.Cycled).ToList()
                                  ?? [];
 
-        await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
+        await pollService.Poll(portsToPoll, null, Intervals.Cycled, cancellationToken);
     }
-    private async void CycledTest()
+    private async Task CycledTest(CancellationToken cancellationToken)
     {
-        await using var asyncScope = _factory.CreateAsyncScope();
-        var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-
-        var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.MOXA && p.Id == 4).OrderBy(p => p.Id).ToList()
-                                 ?? [];
-
-        await pollService.Poll(portsToPoll, null, Intervals.Cycled, _linkedCts.Token);
+        try
+        {
+            await using var asyncScope = _factory.CreateAsyncScope();
+            var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+            var portsToPoll = _virtualPorts?.Where(p => p.Family == PortsFamily.MOXA && p.Id==4).OrderBy(p => p.Id).ToList()
+                                     ?? [];
+            await pollService.Poll(portsToPoll, null, Intervals.Cycled, cancellationToken);
+            //foreach (var port in portsToPoll)
+            //{
+            //    if (port.Connect is TcpConnect)
+            //    {
+            //        var helper = ((TcpConnect)port.Connect).ConnectHelper;
+            //        var result = await helper.TryAuthAsync(port.Connect.Options.Tcp);
+            //        port.ChangeStatus(result ? Status.Success : Status.Failed, $"Testing port: {port} Result: {result}");
+            //    }
+            //}
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Ошибка в CycledTest");
+            Message = "Ошибка в CycledTest";
+        }
     }
     /// <summary>Выполняет цикл инициализации и опроса до отмены или остановки сервиса.</summary>
     public async Task DoWorkAsync(CancellationToken token = default)
     {
         // создаём связанный CTS, чтобы передать его в OnTimeTriggered вызовы
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
-        _linkedCts = linked;
+        _linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
 
         try
         {
@@ -262,23 +285,44 @@ public class
                     switch (PollType)
                     {                        
                         case PollMode.Mercury201_ZU:
-                            CycledPoll();                   
                             StatusAMR = Status.IsRunning;
+                            var mercuryPollToken = _linkedCts.Token;
+                            await CycledPoll(mercuryPollToken);
+                            if (mercuryPollToken.IsCancellationRequested)
+                            {
+                                if (token.IsCancellationRequested) break;
+                                await ResetAfterCancellationAsync(token);
+                                break;
+                            }
+                            throw new InvalidOperationException("Cycled polling stopped without cancellation.");
                             break;
                         case PollMode.All:
                             
                             _timeService.OnTimeTriggered += OnTimeTriggered;
                             await _timeService.StartAsync(_linkedCts.Token);
 
-                            CycledPoll();
                             StatusAMR = Status.IsRunning;
-
-                            break;
+                            var allPollToken = _linkedCts.Token;
+                            await CycledPoll(allPollToken);
+                            if (allPollToken.IsCancellationRequested)
+                            {
+                                if (token.IsCancellationRequested) break;
+                                await ResetAfterCancellationAsync(token);
+                                break;
+                            }
+                            throw new InvalidOperationException("Cycled polling stopped without cancellation.");
                         case PollMode.Test:
-                         
-                            CycledTest();
-                            StatusAMR = Status.IsRunning;
 
+                            StatusAMR = Status.IsRunning;
+                            var mercuryPollToken1 = _linkedCts.Token;
+                            await CycledTest(mercuryPollToken1);
+                            if (mercuryPollToken1.IsCancellationRequested)
+                            {
+                                if (token.IsCancellationRequested) break;
+                                await ResetAfterCancellationAsync(token);
+                                break;
+                            }
+                            throw new InvalidOperationException("Cycled polling stopped without cancellation.");
                             break;
                         default:
                             StatusAMR = Status.Waited;
@@ -286,34 +330,21 @@ public class
                             break;
                     }
                 }
-                catch (AggregateException exception)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
-                    Message = "Ошибка в DoWorkAsync";
-                    // короткая пауза перед новой попыткой, чтобы не спамить в случае постоянных ошибок
-                    await Task.Delay(TimeSpan.FromSeconds(5), token);
-
+                    Message = "DevicesProcessingService stopping by cancellation token";
+                    break;
+                }
+                catch (OperationCanceledException)
+                {
+                    await ResetAfterCancellationAsync(token);
                 }
                 catch (Exception exception)
                 {
-                    if (exception is OperationCanceledException)
-                    {
-                        if (token.IsCancellationRequested)
-                        {
-                            // завершение по токену — корректно выйти из циклов
-                            Message = "DevicesProcessingService stopping by cancellation token";
-                            break;
-                        }
-                        
-                        try
-                        {
-                            _timeService.OnTimeTriggered -= OnTimeTriggered;
-                            await _timeService.StopAsync(_linkedCts.Token);
-                            _linkedCts?.Dispose();
-                            linked = CancellationTokenSource.CreateLinkedTokenSource(token);
-                            _linkedCts = linked;
-                        }
-                        catch (ObjectDisposedException) { }
-                    }
+                    _logger?.LogError(exception, "Ошибка в DoWorkAsync");
+                    _timeService.OnTimeTriggered -= OnTimeTriggered;
+                    await _timeService.StopAsync(CancellationToken.None);
+                    StatusAMR = Status.Stopped;
                     Message = "Ошибка в DoWorkAsync";
                     // короткая пауза перед новой попыткой, чтобы не спамить в случае постоянных ошибок
                     await Task.Delay(TimeSpan.FromSeconds(5), token);
@@ -347,4 +378,13 @@ public class
             StatusAMR = Status.Stopped;
         }
     }   
+
+    private async Task ResetAfterCancellationAsync(CancellationToken token)
+    {
+        _timeService.OnTimeTriggered -= OnTimeTriggered;
+        await _timeService.StopAsync(CancellationToken.None);
+        _linkedCts?.Dispose();
+        _linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        StatusAMR = Status.Stopped;
+    }
 }

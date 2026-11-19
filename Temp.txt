@@ -1,1 +1,24 @@
-﻿
+﻿MOXA Id/Addr [1/192.168.159.201 COM8] Tcp [950] Result: True
+MOXA Id/Addr [2/192.168.158.29 COM9] Tcp [950] Result: True
+MOXA Id/Addr [3/192.168.116.189 COM11] Tcp [950] Result: True
+MOXA Id/Addr [4/192.168.131.125 COM12] Tcp [950] Result: True
+MOXA Id/Addr [5/192.168.116.60 COM13] Tcp [950] Result: True
+MOXA Id/Addr [6/192.168.148.121 COM14] Tcp [950] Result: True
+MOXA Id/Addr [17/192.168.116.61 COM28] Tcp [950] Result: True
+MOXA Id/Addr [18/192.168.119.126 COM29] Tcp [950] Result: True
+MOXA Id/Addr [21/192.168.156.150 COM30] Tcp [950] Result: True
+MOXA Id/Addr [8/192.168.120.126 COM16] Tcp [950] Result: True
+MOXA Id/Addr [15/192.168.116.206 COM26] Tcp [950] Result: True
+
+MOXA Id/Addr [9/192.168.148.198 COM17] Tcp [950] Result: False
+MOXA Id/Addr [10/192.168.178.124 COM18] Tcp [950] Result: False
+MOXA Id/Addr [11/192.168.137.93 COM19] Tcp [950] Result: False
+MOXA Id/Addr [12/192.168.159.110 COM20] Tcp [950] Result: False
+MOXA Id/Addr [13/192.168.117.200 COM23] Tcp [950] Result: False
+MOXA Id/Addr [14/192.168.113.120 COM25] Tcp [950] Result: False
+MOXA Id/Addr [23/192.168.205.2 COM31] Tcp [950] Result: False
+MOXA Id/Addr [29/192.168.132.122 COM32] Tcp [950] Result: False
+MOXA Id/Addr [30/192.168.159.203 COM34] Tcp [950] Result: False
+MOXA Id/Addr [31/192.168.127.254 COM50] Tcp [950] Result: False
+MOXA Id/Addr [7/192.168.164.250 COM15] Tcp [950] Result: False
+

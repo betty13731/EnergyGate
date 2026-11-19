@@ -17,7 +17,7 @@
     <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <PackageReference Include="DotPdfium" Version="4.1.0.7" />
-    <PackageReference Include="bblanchon.PDFium.Win32" Version="159.0.8138" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="160.0.8165" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />

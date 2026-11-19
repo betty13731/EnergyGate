@@ -14,18 +14,18 @@ public class MoxaHelper : BaseConnectHelper
     private const string AuthPath = "favicon.ico";
     private const string ConfigPath = "Set.htm?";
     private const string RebootPath = "09Set.htm?Submit=Submit";
-    private static readonly CookieContainer StaticCookieContainer = new();
+    protected static readonly CookieContainer StaticCookieContainer = new();
     private static readonly HttpClientHandler StaticHttpClientHandler = new()
     {
         CookieContainer = StaticCookieContainer,
         UseCookies = true,
         AllowAutoRedirect = false
     };
-    private string BuildRebootUrl(TcpOptions options)
+    protected virtual string BuildRebootUrl(TcpOptions options)
     {
         return $"http://{options.Host}:{options.ApiPort}/{RebootPath}";
     }
-    private static readonly HttpClient StaticHttpClient = new(StaticHttpClientHandler)
+    protected static readonly HttpClient StaticHttpClient = new(StaticHttpClientHandler)
     {
         Timeout = TimeSpan.FromSeconds(30)
     };
@@ -47,15 +47,11 @@ public class MoxaHelper : BaseConnectHelper
         if (string.IsNullOrEmpty(options.Tcp.Host) || int.Parse(options.Tcp.Port) <= 0)
         {
             return false;
-        }
-        if (_hashPassword == null)
-        {
-            _hashPassword = GetHashedPassword(options.Tcp.ApiPassHashed);
-        }
-        var authUrl = BuildAuthUrl(options.Tcp);
+        }     
+       
 
         // Сначала аутентифицируемся
-        bool isAuthenticated = await TryAuthAsync(authUrl, options.Tcp);
+        bool isAuthenticated = await TryAuthAsync(options.Tcp);
       
         if (!isAuthenticated)
         {
@@ -99,7 +95,7 @@ public class MoxaHelper : BaseConnectHelper
 
         // Проверяем, что настройки изменились
         _currentParity = await TryReadSettingsAsync(currentSettingsUrl, options.Tcp);
-     
+
         return _currentParity == options.Serial.Parity;
     }
     private string GetHashedPassword(string password)
@@ -129,8 +125,15 @@ public class MoxaHelper : BaseConnectHelper
     /// 3. Extracts session_id from Set-Cookie response header
     /// 4. Stores the cookie in the static CookieContainer for subsequent requests
     /// </remarks>
-    private async Task<bool> TryAuthAsync(string url, TcpOptions? options = null)
+    public override async Task<bool> TryAuthAsync(TcpOptions? options = null)
     {
+        if (_hashPassword == null)
+        {
+            _hashPassword = GetHashedPassword(options.ApiPassHashed);
+        }
+
+        var authUrl = BuildAuthUrl(options);
+
         var cookieUri = new Uri($"http://{options?.Host}:{options?.ApiPort}");
 
         var _isCookie = false;
@@ -142,7 +145,7 @@ public class MoxaHelper : BaseConnectHelper
      
         try
         {           
-            var response = await StaticHttpClient.GetAsync(url);
+            var response = await StaticHttpClient.GetAsync(authUrl);
             response.EnsureSuccessStatusCode();
 
             if (response.Headers.TryGetValues("Set-Cookie", out var values))
@@ -297,7 +300,7 @@ public class MoxaHelper : BaseConnectHelper
     private string BuildChangeSettingsUrl(TcpOptions options, string parityValue)
     {
         return $"http://{options.Host}:{options.ApiPort}/{ConfigPath}" +
-            $"PortAlias=&BaudRate=12&DataBits=3&StopBits=0&Parity={parityValue}&FlowCtrl=0&FIFO=1&IfType=2&PortNo=1&Submit=Submit&setfunc=Serial";
+            $"PortAlias=&BaudRate=12&DataBits=3&StopBits=0&Parity={parityValue}&FlowCtrl=0&FIFO=1&IfType=2&PortNo={options.PortNumber}&Submit=Submit&setfunc=Serial";
     }
     /// <summary>
     /// Builds the settings change endpoint URL with query parameters.
@@ -366,7 +369,7 @@ public class MoxaHelper : BaseConnectHelper
     /// Failures are caught and logged but do not throw exceptions.
     /// The request uses the static HttpClient with the established session cookie.
     /// </remarks>
-    private async Task SendSettingsRequestAsync(string url, TcpOptions? options)
+    protected virtual async Task SendSettingsRequestAsync(string url, TcpOptions? options)
     {
       
         StaticHttpClient.DefaultRequestHeaders.Remove("Accept");

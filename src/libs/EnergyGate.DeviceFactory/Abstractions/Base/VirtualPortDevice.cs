@@ -1,8 +1,8 @@
 ﻿using EnergyGate.Common.Abstractions;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using System.Diagnostics;
 
@@ -16,7 +16,7 @@ public abstract class VirtualPortDevice : IVirtualPort
     public int Id => _portDto.Id;
     public ObjectStatus UnitStatus { get; private set; } = new();
     public Status IsPoll { get; set; } = Status.Unknown;
-    private readonly IPointDataService? _pointDataService;
+    private readonly IDeviceDataGateway _deviceDataGateway;
     public PortsFamily Family => _portDto.Family;
     public Intervals ReqInterval => (Intervals)_portDto.ReqInterval;
     protected VirtualPortDto _portDto;   
@@ -35,12 +35,12 @@ public abstract class VirtualPortDevice : IVirtualPort
     public IEnumerable<IAccPointDevice>? AccPoints => _points?.AsReadOnly();
     public Status GetStatus() => UnitStatus.ObjStatus;
    
-    public VirtualPortDevice(VirtualPortDto portDto, IVirtualPortConnect portConnect, IPointDataService? pointDataService)
+    public VirtualPortDevice(VirtualPortDto portDto, IVirtualPortConnect portConnect, IDeviceDataGateway deviceDataGateway)
     {
         _portDto = portDto;
         Connect = portConnect;
        
-        _pointDataService = pointDataService;
+        _deviceDataGateway = deviceDataGateway;
      }
         
     public async Task<Status> Poll(DateTime? energyDate, IEnumerable<(int, DateTime)>? powerDates, CancellationToken Cancel = default)
@@ -52,7 +52,7 @@ public abstract class VirtualPortDevice : IVirtualPort
             var polltime = DateTime.Now;
             ChangeStatus(Status.IsRunning, $"Опрос: {polltime}");        
                     
-            var queries = new List<IDbCommandContext>();
+            var results = new List<DevicePollingResult>();
       
             // Приборы упорядочиваются по parity, чтобы минимизировать перенастройку линии.
             foreach (var point in _points.OrderBy(p => p.AccPointDto.Parity))
@@ -82,32 +82,26 @@ public abstract class VirtualPortDevice : IVirtualPort
                     var result = await point.GetDataFromDevice(_virtualPortConnect, energyDate, lastPowerDate, Cancel);
                     if (result.Any())
                     {
-                        queries.AddRange(result);
+                        results.AddRange(result);
                     }
                 }
                 else if ((point.IsPoll is Status.IsPolling) && energyDate.HasValue)
                 {
-                    queries.Add(new DbCommandContext(
-                        DbCommandType.InsertError,
-                        new Dictionary<string, object>()
-                        {
-                                {"@date", energyDate},
-                                {"@message", $"{this}" },
-                                { "@id", point.Id}
-                        })
-                );
+                    results.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                        ("@id", point.Id),
+                        ("@date", energyDate.Value),
+                        ("@message", $"{this}")));
             }    
                 point.StatusChanged -= DeviceStatusChanged;
             }
             if (!Cancel.IsCancellationRequested)
             {
-                if (queries.Count > 0)
+                if (results.Count > 0)
                 {
-                    var result = await _pointDataService.ExecuteBatchCommand(queries, Cancel);
-                    if (result != queries.Count)
-                    {
-                        ChangeStatus(null, $"dbBatchCommand queries send: {queries.Count} execute: {result}");
-                    }
+                    var batch = DevicePollingBatch.Create(results);
+                    var acknowledgement = await _deviceDataGateway.SavePollingBatchAsync(batch, Cancel);
+                    var acknowledgementMessage = acknowledgement.EnsureMatches(batch);
+                    if (acknowledgementMessage is not null) ChangeStatus(null, acknowledgementMessage);
                 }
             }
             stopWatch.Stop();

@@ -1,10 +1,10 @@
 ﻿using EnergyGate.Core.BusinessLogic.Contracts;
 using System.Threading.Tasks.Dataflow;
 using System.Globalization;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 /// <summary>Получает показания точки учёта со счётчика Mercury 201.</summary>
@@ -13,12 +13,12 @@ public class Mercury201 : AccPointDevice
     public Mercury201(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury201;
     
-    protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
+    protected override async Task<IEnumerable<DevicePollingResult>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
         virtualPortConnect.Options.SleepRead = 5000;
         var result = await modelCommands.TryExecute(PointCommandType.CountsEnergy, virtualPortConnect, AccPointDto.AddrArr, null, CountsEnergy, Cancel);
         ChangeStatus(result.ResponseStatus);
-        return result.Data;
+        return result.Results;
     }
  
     public ResponseUnitResult CountsEnergy((byte[]? buffer,PointCommandType type) context)
@@ -49,33 +49,23 @@ public class Mercury201 : AccPointDevice
 
             if (result.GetStatus() is Status.Success)
             {
-                result.Data?.AddRange([
-                    new DbCommandContext(
-                    DbCommandType.InsertEnergy,
-                  new Dictionary<string, object>()
-                  {
-                      {"@date",values.date },
-                      { "@data0", values.data[0] },
-                      { "@data1", values.data[1]},
-                      { "@data2", values.data[2] },
-                      { "@data3", values.data[3]},
-                      { "@id", values.id}
-                  }),
-                new DbCommandContext(DbCommandType.PowerHistorySproc,
-                   new Dictionary<string, object>() { {"@id", values.id } })
-                ]);
+            result.Results.AddRange([
+                DevicePollingResult.Create(DbCommandType.InsertEnergy,
+                    ("@id", values.id),
+                    ("@date", values.date.Value),
+                    ("@data0", values.data[0]),
+                    ("@data1", values.data[1]),
+                    ("@data2", values.data[2]),
+                    ("@data3", values.data[3])),
+                DevicePollingResult.Create(DbCommandType.PowerHistorySproc, ("@id", values.id))
+            ]);
                 return result;
             }
              
-            result.Data?.Add(new DbCommandContext(
-               DbCommandType.InsertError,
-               new Dictionary<string, object>()
-               {
-                   { "@date", values.date },
-                   { "@message", $"TimedOut" },
-                   { "@id", values.id }
-               })
-            );        
+            result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                ("@id", values.id),
+                ("@date", values.date.Value),
+                ("@message", "TimedOut")));
             return result;
         });
         convertBytes.LinkTo(dataToQueries);      

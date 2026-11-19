@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using EnergyGate.Apps.Avalonia.Client.Models;
 using EnergyGate.Clients.Common.ViewModels;
+using EnergyGate.Common.Enums;
 namespace EnergyGate.Apps.Avalonia.Client.ViewModels;
 
 /// <summary>Предоставляет каталог демонстрационных страниц Avalonia-клиента.</summary>

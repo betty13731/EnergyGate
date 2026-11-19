@@ -1,12 +1,7 @@
 using System.Globalization;
+using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.Models;
-
-public enum ReportProvider
-{
-    Pdf,
-    Excel
-}
 
 public static class ReportProviderExtensions
 {
@@ -19,13 +14,6 @@ public static class ReportProviderExtensions
 }
 
 public sealed record ReportColumnDefinition(string Header, double Width, string? Format = null);
-
-public enum ReportCellAlignment
-{
-    Left,
-    Center,
-    Right
-}
 
 public static class ReportColumnAlignment
 {

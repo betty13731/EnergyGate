@@ -1,11 +1,10 @@
-﻿ using System.Data;
-using EnergyGate.DeviceFactory.Implementation.Command;
+﻿using EnergyGate.DeviceFactory.Implementation.Command;
 using System.Threading.Tasks.Dataflow;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
@@ -20,9 +19,9 @@ public class Mercury234 : AccPointDevice
     public Mercury234(AccPointDto accPointDto) :
         base(accPointDto) => Family = PointsFamily.Mercury234;
 
-    protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
+    protected override async Task<IEnumerable<DevicePollingResult>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
-        var response = new List<IDbCommandContext>();
+        var response = new List<DevicePollingResult>();
         lastDbExec = energyDate;
 
         var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>?>()
@@ -41,7 +40,7 @@ public class Mercury234 : AccPointDevice
                 
                 ChangeStatus(result.ResponseStatus);
                 
-                response.AddRange(result.Data);
+                response.AddRange(result.Results);
                 
                 if (GetStatus() is Status.Failed) break;
             }
@@ -58,8 +57,7 @@ public class Mercury234 : AccPointDevice
                 else
                 {
                     UnitStatus.Change(Status.Success, null);
-                    response.Add(new DbCommandContext(DbCommandType.PowerHistorySproc,
-                            new Dictionary<string, object>() {{ "@id", AccPointDto.Id } }));
+                    response.Add(DevicePollingResult.Create(DbCommandType.PowerHistorySproc, ("@id", AccPointDto.Id)));
                 }
             }
             operations.Add(PointCommandType.DisableInit, GetStatus);
@@ -67,7 +65,7 @@ public class Mercury234 : AccPointDevice
             {
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr,null, operation.Value, Cancel);
                 ChangeStatus(result.ResponseStatus);
-                response.AddRange(result.Data);
+                response.AddRange(result.Results);
                
                 if (GetStatus() is Status.Failed) break;
             }
@@ -76,15 +74,10 @@ public class Mercury234 : AccPointDevice
        
         if (energyDate.HasValue)
         {
-            response.Add(new DbCommandContext(
-                DbCommandType.InsertError,
-                new Dictionary<string, object>()
-                {
-                    { "@date", energyDate },
-                    {"@message", UnitStatus.Message },
-                    { "@id", Id }
-                })
-            );
+            response.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                ("@id", Id),
+                ("@date", energyDate.Value),
+                ("@message", UnitStatus.Message ?? string.Empty)));
         }
         
         return response;
@@ -102,14 +95,14 @@ public class Mercury234 : AccPointDevice
     private byte[]? PointerToBytes(byte[]? pointer) =>
        pointer?.Concat(new byte[] { 0x0f }).ToArray();
     
-    public async Task<IEnumerable<IDbCommandContext>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
+    public async Task<IEnumerable<DevicePollingResult>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
     {
         var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
             { PointCommandType.CurrentPointer,(GetCurrentPointer,null) },
             {PointCommandType.ReadFromMemory,(DataFromMemory,PointerToBytes)}
         };
-        var response = new List<IDbCommandContext>();
+        var response = new List<DevicePollingResult>();
         var result = await modelCommands.TryExecute(PointCommandType.CurrentPointer, virtualPortConnect, AccPointDto.AddrArr, null, operations[PointCommandType.CurrentPointer].action, Cancel);
     
         ChangeStatus(result.ResponseStatus);
@@ -196,18 +189,15 @@ public class Mercury234 : AccPointDevice
                 {
                     // признак неполного среза                  
                     var powerData = ((Mercury234Commands?)modelCommands)?.ConvertBytesToPowerData(lastData, Kt, ConstAcc ?? 1, Tintegr ?? 60);
-                    response.Add(new DbCommandContext(DbCommandType.InsertPower,
-                      new Dictionary<string, object>()
-                      {
-                          {"@date", lastDate?.AddMinutes((double)-Tintegr) },
-                          {"@data0", powerData .Value.Item1[0] },
-                          {"@data1", powerData .Value.Item1[1] },
-                          {"@data2", powerData .Value.Item1[2]},
-                          {"@data3", powerData .Value.Item1[3]},
-                          { "@id", Id },
-                          { "@pi", Tintegr },
-                          { "@bad", powerData .Value.Item2}
-                      }));
+                    response.Add(DevicePollingResult.Create(DbCommandType.InsertPower,
+                        ("@id", Id),
+                        ("@date", lastDate.Value.AddMinutes(-(double)Tintegr)),
+                        ("@pi", Tintegr ?? throw new InvalidOperationException("The device integration period is not available.")),
+                        ("@bad", powerData.Value.Item2),
+                        ("@data0", powerData.Value.Item1[0]),
+                        ("@data1", powerData.Value.Item1[1]),
+                        ("@data2", powerData.Value.Item1[2]),
+                        ("@data3", powerData.Value.Item1[3])));
                     isBad = powerData.Value.Item2;
                     ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
                 }
@@ -354,29 +344,20 @@ public class Mercury234 : AccPointDevice
 
             if (result.GetStatus() is Status.Success)
             {
-                result.Data?.Add(new DbCommandContext(
-                   DbCommandType.InsertEnergy,
-                 new Dictionary<string, object>()
-                 {
-                       { "@date", values.date },
-                       {"@data0", values.data[0]},
-                       {"@data1", values.data[1]},
-                       {"@data2", values.data[2]},
-                       {"@data3", values.data[3]},
-                       { "@id", values.id }
-                 }));
+                 result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertEnergy,
+                     ("@id", values.id),
+                     ("@date", values.date.Value),
+                     ("@data0", values.data[0]),
+                     ("@data1", values.data[1]),
+                     ("@data2", values.data[2]),
+                     ("@data3", values.data[3])));
                 return result;
             }
            
-            result.Data?.Add(new DbCommandContext(
-                DbCommandType.InsertError,
-                new Dictionary<string, object>()
-                {
-                    {"@date", values.date },
-                        {"@message", $"TimedOut" },
-                    { "@id", values.id}
-                })
-            );
+            result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                ("@id", values.id),
+                ("@date", values.date.Value),
+                ("@message", "TimedOut")));
             
             return result;
         });

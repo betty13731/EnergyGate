@@ -1,5 +1,5 @@
-﻿using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+﻿using EnergyGate.Common.Contracts.DevicePolling;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
@@ -11,7 +11,7 @@ public interface IAccPointDevice:IBaseDevice
     bool IsUpdated { get; }
     AccPointDto AccPointDto { get; }
     PointsFamily Family { get; }
-    Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
+    Task<IEnumerable<DevicePollingResult>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default);
     void AddCommands(IPCommands? mCommands);  
 }

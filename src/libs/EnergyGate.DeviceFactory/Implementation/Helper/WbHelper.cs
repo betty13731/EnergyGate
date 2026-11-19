@@ -37,12 +37,10 @@ public class WbHelper : BaseConnectHelper
         if (string.IsNullOrEmpty(options.Tcp.Host) || int.Parse(options.Tcp.Port) <= 0)
         {
             return false;
-        }
-
-        var authUrl = BuildAuthUrl(options.Tcp);
+        }     
 
         // Сначала аутентифицируемся
-        bool isAuthenticated = await TryAuthAsync(authUrl, options.Tcp);
+        bool isAuthenticated = await TryAuthAsync(options.Tcp);
         if (!isAuthenticated)
         {
             return false;
@@ -92,10 +90,12 @@ public class WbHelper : BaseConnectHelper
     /// 3. Extracts session_id from Set-Cookie response header
     /// 4. Stores the cookie in the static CookieContainer for subsequent requests
     /// </remarks>
-    private async Task<bool> TryAuthAsync(string url, TcpOptions? options = null)
+    public override async Task<bool> TryAuthAsync(TcpOptions? options = null)
     {    
         try
         {
+            var authUrl = BuildAuthUrl(options);
+
             var data = new Dictionary<string, string>
             {
                 { "login", options?.ApiUser ?? string.Empty },
@@ -105,7 +105,7 @@ public class WbHelper : BaseConnectHelper
             var json = JsonSerializer.Serialize(data);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await StaticHttpClient.PostAsync(url, content);
+            var response = await StaticHttpClient.PostAsync(authUrl, content);
             response.EnsureSuccessStatusCode();
             var responseContent = await response.Content.ReadAsStringAsync();
             using JsonDocument doc = JsonDocument.Parse(responseContent);

@@ -7,6 +7,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
     <!--<RuntimeIdentifier>linux-x64</RuntimeIdentifier>-->
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>preview</LangVersion>
@@ -37,8 +38,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />
     <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common.Avalonia\EnergyGate.Clients.Common.Avalonia.csproj" />
+    <ProjectReference Include="..\..\libs\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>

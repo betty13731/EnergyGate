@@ -3,6 +3,7 @@ using System.Windows;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Common.Enums;
 using Microsoft.Win32;
 using Steampower.Wpf.ViewModels.Dialogs;
 

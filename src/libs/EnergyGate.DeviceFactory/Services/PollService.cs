@@ -1,41 +1,41 @@
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
-using EnergyGate.Common.Options;
-using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using EnergyGate.DeviceFactory.Implementation.Factory;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace EnergyGate.DeviceFactory.Services;
 
 /// <summary>Координирует создание портов и циклический либо периодический опрос.</summary>
 public class PollService : IPollService
 {
-    private readonly IServiceScopeFactory _factory;
-    public PollService(IServiceScopeFactory factory)
+    private readonly IDeviceDataGateway _deviceDataGateway;
+    private readonly EnergyDeviceFactory _deviceFactory;
+
+    public PollService(IDeviceDataGateway deviceDataGateway, EnergyDeviceFactory deviceFactory)
     {
-        _factory = factory;
+        _deviceDataGateway = deviceDataGateway;
+        _deviceFactory = deviceFactory;
     }
     public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
     {
         var result = new List<IVirtualPort>();
-        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-
-        var dbOptions = asyncScope.ServiceProvider.GetRequiredService<DbConnectionOptions>();
-        var serverStatus = await dbOptions.GetServerStatus();
+        var serverStatus = await _deviceDataGateway.CheckDatabaseStatusAsync(Cancel);
 
         if (serverStatus.ObjStatus is Status.Success)
         {
-            var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
-            var deviceFactory = asyncScope.ServiceProvider.GetService(typeof(EnergyDeviceFactory)) as EnergyDeviceFactory;
-            var ports = await portService.GetAllPorts(Cancel);
+            var ports = await _deviceDataGateway.GetPortsAsync(Cancel);
+            if (ports is null)
+                throw new InvalidOperationException("The device-data gateway returned no port configuration.");
+
             if (ports.Any())
             {
                 ports.Where(p => p != null && !p.Family.Equals(family)).ToList()
                 .ForEach(port =>
                 {
-                    result?.Add(deviceFactory.GetPortDevice(port));
+                    var device = _deviceFactory.GetPortDevice(port);
+                    if (device is not null)
+                        result.Add(device);
                 });
             }
         }
@@ -62,9 +62,7 @@ public class PollService : IPollService
                                 var items = (from point in port.AccPoints
                                              where point.IsUpdated
                                              select point.AccPointDto).ToList();
-                                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                                var service = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
-                                await service.UpdatePoints(items, Cancel);
+                                await _deviceDataGateway.UpdatePointsAsync(items, Cancel);
                             }
                         }
                         Task.Delay(1000, Cancel);
@@ -87,9 +85,7 @@ public class PollService : IPollService
                     if (energyDate is null)
                     {
                         //опрос профилей
-                        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                        var service = asyncScope.ServiceProvider.GetRequiredService<IPointDataService>();
-                        powerDates = await service.GetLastPowerDates(Cancel);
+                        powerDates = await _deviceDataGateway.GetLastPowerDatesAsync(Cancel);
                     }
 
                     virtualPorts?.ToList().ForEach(port =>
@@ -109,22 +105,19 @@ public class PollService : IPollService
                     });
                     countdownEvent.Wait();
                     {
-                        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-
-                        var portService = asyncScope.ServiceProvider.GetRequiredService<IVirtualPortService>();
                         virtualPorts?.ToList().ForEach(async port =>
                         {
                             var items = (from point in port.AccPoints
                                          where point.IsUpdated
                                          select point.AccPointDto).ToList();
-                            await portService.UpdatePoints(items, Cancel);
+                            await _deviceDataGateway.UpdatePointsAsync(items, Cancel);
                         });
                         if (energyDate != null)
                         {
-                            var dbService = asyncScope.ServiceProvider.GetRequiredService<IPointDataService>();
-                            await dbService.ExecuteBatchCommand(new List<DbCommandContext>()
-                        { new DbCommandContext(DbCommandType.InsertInquiry,
-                          new Dictionary<string, object>() {{"@date", energyDate}})}, Cancel);
+                            var inquiryBatch = DevicePollingBatch.Create([
+                                DevicePollingResult.Create(DbCommandType.InsertInquiry, ("@date", energyDate.Value))
+                            ]);
+                            var acknowledgement = await _deviceDataGateway.SavePollingBatchAsync(inquiryBatch, Cancel);
                         }
                     }
                     countdownEvent.Dispose();

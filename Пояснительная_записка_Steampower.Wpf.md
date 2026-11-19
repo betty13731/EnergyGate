@@ -171,11 +171,11 @@ BalP = ApPPlus − ApPMinus
 - `src/libs/EnergyGate.Clients.Common/Services/SteampowerWorkflowCoordinator.cs` — клиентский адаптер Messenger/UI к бизнес-сценарию.
 - `src/libs/EnergyGate.Clients.Common/ViewModels/Steampower/PortWorkspaceViewModel.cs` — загрузка портов и счётчиков, обновление статусов и выбор порта.
 - `src/libs/EnergyGate.Clients.Common/ViewModels/Steampower/PortSchemeViewModel.cs` — состояние PDF-схемы, маркеры и команды управления координатными привязками.
-- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Services/VirtualPortService.cs` — загрузка сводок портов и потоковая проверка их доступности.
+- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Common/Services/VirtualPortService.cs` — загрузка сводок портов и потоковая проверка их доступности.
 - `src/apps/Steampower.Wpf/Views/PortWorkspaceView.xaml` и `PortSchemeView.xaml` — WPF-интерфейс списка и PDF-схемы портов.
 - `src/apps/Steampower.Avalonia/Views/PortWorkspaceView.axaml` и `PortSchemeView.axaml` — Avalonia-интерфейс списка и PDF-схемы портов.
 - `src/libs/EnergyGate.Clients.Common/ViewModels/Steampower/WorkspaceViewModels.cs` — команды и представления расчетов, СПП, точек и шаблонов; preview и Excel-экспорт шаблона используют порядок дерева и подписи `TemplatesView`.
-- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Services/SteampowerCalculationWorkflowService.cs` — последовательность действий бизнес-сценария расчёта и события прогресса.
+- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/Services/SteampowerCalculationWorkflowService.cs` — последовательность действий бизнес-сценария расчёта и события прогресса.
 - `src/apps/Steampower.Wpf/Services/TreeReportPrintService.cs` — асинхронная фиксация постраничного preview и формирование документа печати.
 - `src/apps/Steampower.Avalonia/MainWindow.axaml` — интерфейс клиента Avalonia.
 - `src/apps/Steampower.Avalonia/Services/AvaloniaDialogService.cs` — предпросмотр, сохранение PDF и платформенная печать Avalonia.
@@ -184,6 +184,6 @@ BalP = ApPPlus − ApPMinus
 - `src/apps/Steampower.Wpf/Services/WpfPdfPrintService.cs` — отображение страниц PDF в WPF и печать выбранного диапазона страниц.
 - `src/libs/EnergyGate.Clients.Common/Services/PdfReportExportService.cs` — общий PDF-рендерер с поддержкой иконок строк дерева.
 - `src/libs/EnergyGate.Clients.Common/Services/ExcelExportService.cs` — экспорт отчетов, приборов и шаблонов в Excel с встраиванием иконок.
-- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Services/SteampowerBusinessService.cs` — загрузка показаний, архивирование, аудит и дневная детализация.
+- `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/Services/SteampowerBusinessService.cs` — загрузка показаний, архивирование, аудит и дневная детализация.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/CalculationEngine.cs` — производные расчеты баланса, СПП и итогов.
 - `src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/ReportPeriod.cs` — нормализация отчетного периода.

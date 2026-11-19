@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Apps.Avalonia.Client.Models;
 

@@ -1,5 +1,6 @@
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.Services;
 

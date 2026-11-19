@@ -1,8 +1,9 @@
-﻿using EnergyGate.Core.BusinessLogic.Contracts;
+﻿using EnergyGate.Common.Contracts.DevicePolling;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Common.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions;
 /// <summary>Базовая реализация прибора точки учёта и получения его данных.</summary>
 public abstract class AccPointDevice : IAccPointDevice
 {
@@ -33,10 +34,10 @@ public abstract class AccPointDevice : IAccPointDevice
     
     public void AddCommands(IPCommands? mCommands) => modelCommands = mCommands;
 
-    public async Task<IEnumerable<IDbCommandContext>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
+    public async Task<IEnumerable<DevicePollingResult>> GetDataFromDevice(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {        
-        var response = new List<IDbCommandContext>();
+        var response = new List<DevicePollingResult>();
         ChangeStatus(IsPoll, $"Участвует в опросе: {IsPoll}");
         if (IsPoll is Status.IsPolling)
         {
@@ -45,9 +46,9 @@ public abstract class AccPointDevice : IAccPointDevice
         }
         return response;
     }
-    protected virtual async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect,
+    protected virtual async Task<IEnumerable<DevicePollingResult>> DataWork(IVirtualPortConnect virtualPortConnect,
         DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default) =>
-        new List<IDbCommandContext>();
+        new List<DevicePollingResult>();
 
     public int? BytesToAddress(byte[]? buffer)
     {

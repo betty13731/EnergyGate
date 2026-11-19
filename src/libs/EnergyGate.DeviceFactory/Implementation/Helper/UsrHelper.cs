@@ -66,7 +66,8 @@ public class UsrHelper : BaseConnectHelper
         _currentParity = await TryReadSettingsAsync(settingsUrl,_options.Tcp);
         return _currentParity == _options.Serial.Parity;
     }
-
+    public override async Task<bool> TryAuthAsync(TcpOptions? options = null) => true;
+   
     private async Task<Parity?> TryReadSettingsAsync(string url, TcpOptions options)
     {
         using var client = CreateHttpClient(options.ApiUser, options.ApiPassHashed);

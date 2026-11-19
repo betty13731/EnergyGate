@@ -28,6 +28,9 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        this.AttachDeveloperTools();
+#endif
         Styles.Add(new StyleInclude(new Uri("avares://Steampower.Avalonia"))
         {
             Source = new Uri("avares://Steampower.Avalonia/Themes/Styles.axaml")

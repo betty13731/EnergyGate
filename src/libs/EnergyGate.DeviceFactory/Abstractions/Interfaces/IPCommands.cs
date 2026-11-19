@@ -1,5 +1,5 @@
 ﻿using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions;
 
 namespace EnergyGate.DeviceFactory.Abstractions.Interfaces;
 

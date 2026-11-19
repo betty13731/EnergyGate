@@ -18,17 +18,6 @@ public partial class SteampowerViewModel : ViewModelBase,    IRecipient<Steampow
     IRecipient<SteampowerWorkflowProgressMessage>,
     IRecipient<ServiceStatusItemMessage>
 {
-    private enum WorkspaceTab
-    {
-        Calculation = 0,
-        SppReport = 1,
-        Totals = 2,
-        Points = 3,
-        Input = 4,
-        Templates = 5,
-        Ports = 6
-    }
-
     private readonly IMessenger messenger;
     private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;

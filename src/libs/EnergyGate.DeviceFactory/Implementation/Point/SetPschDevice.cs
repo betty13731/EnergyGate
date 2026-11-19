@@ -1,11 +1,10 @@
 ﻿using EnergyGate.Core.BusinessLogic.Contracts;
-using System.Data;
 using EnergyGate.DeviceFactory.Implementation.Command;
 using System.Threading.Tasks.Dataflow;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
-using EnergyGate.Core.BusinessLogic.Services;
 
 namespace EnergyGate.DeviceFactory.Implementation.Point;
 
@@ -23,9 +22,9 @@ public class SetPsch : AccPointDevice
         Family = PointsFamily.SetPsh;
     }
   
-    protected override async Task<IEnumerable<IDbCommandContext>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
+    protected override async Task<IEnumerable<DevicePollingResult>> DataWork(IVirtualPortConnect virtualPortConnect, DateTime? energyDate = null, DateTime? powerDate = null, CancellationToken Cancel = default)
     {
-        var response = new List<IDbCommandContext>();
+        var response = new List<DevicePollingResult>();
         var operations = new Dictionary<PointCommandType, Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>?>();
         lastDbExec = energyDate;
         if (AccPointDto.IsInstantValues) operations.Add(PointCommandType.InstantEnergy, EnergyInstant);
@@ -50,7 +49,7 @@ public class SetPsch : AccPointDevice
                 var result = await modelCommands.TryExecute(operation.Key, virtualPortConnect, AccPointDto.AddrArr, null, operation.Value, Cancel);
                 ChangeStatus(result.ResponseStatus);
 
-                response.AddRange(result.Data);
+                response.AddRange(result.Results);
                 if (GetStatus() is Status.Failed) break;
             }
 
@@ -68,15 +67,10 @@ public class SetPsch : AccPointDevice
         
         if (energyDate.HasValue)
         {
-            response.Add(new DbCommandContext(
-                DbCommandType.InsertError,
-                new Dictionary<string, object>()
-                {
-                    { "@date", energyDate },
-                    {"@message", UnitStatus.Message },
-                    { "@id", Id }
-                })
-            );
+            response.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                ("@id", Id),
+                ("@date", energyDate.Value),
+                ("@message", UnitStatus.Message ?? string.Empty)));
         }
         return response;
     }
@@ -84,9 +78,9 @@ public class SetPsch : AccPointDevice
     private byte[]? PointerToBytes (byte[]? pointer) =>
          pointer?.Concat(new byte[] { 0x08 }).ToArray();
         
-    public async Task<IEnumerable<IDbCommandContext>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
+    public async Task<IEnumerable<DevicePollingResult>> DoPower(IVirtualPortConnect virtualPortConnect, DateTime? date = null, CancellationToken Cancel = default)
     {
-        var response = new List<IDbCommandContext>();
+        var response = new List<DevicePollingResult>();
         if (!date.HasValue) return response;
         var operations = new Dictionary<PointCommandType, (Func<(byte[] buffer, PointCommandType type), ResponseUnitResult>? action, Func<byte[]?, byte[]?> addCommand)>()
         {
@@ -180,18 +174,15 @@ public class SetPsch : AccPointDevice
                 
                 while (lastDate < dt)
                 {
-                     response.Add(new DbCommandContext(DbCommandType.InsertPower,
-                     new Dictionary<string, object>()
-                         {
-                                { "@date", lastDate },
-                                { "@data0", 0.000000001 },
-                                {"@data1", 0.000000001},
-                                {"@data2", 0.000000001 },
-                                { "@data3", 0.000000001},
-                                { "@id", Id},
-                                { "@pi", Tintegr},
-                                { "@bad", true}
-                         }));
+                     response.Add(DevicePollingResult.Create(DbCommandType.InsertPower,
+                         ("@id", Id),
+                         ("@date", lastDate.Value),
+                         ("@pi", Tintegr ?? throw new InvalidOperationException("The device integration period is not available.")),
+                         ("@bad", true),
+                         ("@data0", 0.000000001),
+                         ("@data1", 0.000000001),
+                         ("@data2", 0.000000001),
+                         ("@data3", 0.000000001)));
                      lastDate = lastDate?.AddMinutes((double)Tintegr);
                 }
                 GetNewAddress(true); continue;
@@ -199,18 +190,15 @@ public class SetPsch : AccPointDevice
             if (lastDate > date)
             {
                 var powerData = ((SetPschCommands?)modelCommands)?.ConvertBytesToPowerData(lastData, Kt, ConstAcc ?? 1, Tintegr ?? 60);
-                response.Add(new DbCommandContext(DbCommandType.InsertPower,
-                         new Dictionary<string, object>()
-                         {
-                             {"@date", lastDate },
-                                {"@data0", powerData.Value.Item1[0] },
-                                {"@data1", powerData.Value.Item1[1] },
-                                {"@data2", powerData.Value.Item1[2] },
-                                {"@data3", powerData.Value.Item1[3] },
-                                {"@id", Id },
-                                {"@pi", Tintegr },
-                                {"@bad", powerData.Value.Item2 }
-                         }));
+                response.Add(DevicePollingResult.Create(DbCommandType.InsertPower,
+                    ("@id", Id),
+                    ("@date", lastDate.Value),
+                    ("@pi", Tintegr ?? throw new InvalidOperationException("The device integration period is not available.")),
+                    ("@bad", powerData.Value.Item2),
+                    ("@data0", powerData.Value.Item1[0]),
+                    ("@data1", powerData.Value.Item1[1]),
+                    ("@data2", powerData.Value.Item1[2]),
+                    ("@data3", powerData.Value.Item1[3])));
                 ChangeStatus(Status.Success, $"{nameof(PointCommandType.ReadFromMemory)}: Date {lastDate} Bad {(powerData.Value.Item2? 'Y': 'N')} Ap {powerData.Value.Item1[0]} An {powerData.Value.Item1[1]} Rp {powerData.Value.Item1[2]} Rp {powerData.Value.Item1[3]}");
             }
             lastDate = lastDate?.AddMinutes((double)Tintegr);
@@ -360,29 +348,20 @@ public class SetPsch : AccPointDevice
             if (!values.date.HasValue) return result;
             if (result.GetStatus() is Status.Success)
             {
-                result.Data?.Add(new DbCommandContext(
-                 DbCommandType.InsertEnergy,
-                   new Dictionary<string, object>()
-                   {
-                       { "@date", values.date },
-                       {"@data0", values.data[0]},
-                       {"@data1", values.data[1]},
-                       {"@data2", values.data[2]},
-                       {"@data3", values.data[3]},
-                       { "@id", values.id }
-                   }));
+                result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertEnergy,
+                    ("@id", values.id),
+                    ("@date", values.date.Value),
+                    ("@data0", values.data[0]),
+                    ("@data1", values.data[1]),
+                    ("@data2", values.data[2]),
+                    ("@data3", values.data[3])));
                 return result;
             }
             
-            result.Data?.Add(new DbCommandContext(
-                    DbCommandType.InsertError,
-                    new Dictionary<string, object>()
-                    {
-                    { "@date", values.date },
-                    {"@message", $"TimedOut" },
-                    { "@id", values.id }
-                    })
-                );
+            result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertError,
+                ("@id", values.id),
+                ("@date", values.date.Value),
+                ("@message", "TimedOut")));
             return result;
         });
         convertBytes.LinkTo(dataToQueries);
@@ -426,17 +405,13 @@ public class SetPsch : AccPointDevice
             
             if (result.GetStatus() is Status.Success)
             {
-                result.Data?.Add(new DbCommandContext(
-                    DbCommandType.UpdateInstant,
-                    new Dictionary<string, object>()
-                    {
-                        {"@date",values.date?? DateTime.Now },
-                       {"@data0", values.data[0]},
-                       {"@data1", values.data[1]},
-                       {"@data2", values.data[2]},
-                       {"@data3", values.data[3]},
-                        { "@id", values.id }
-                    }));
+                result.Results.Add(DevicePollingResult.Create(DbCommandType.UpdateInstant,
+                    ("@id", values.id),
+                    ("@date", values.date ?? DateTime.Now),
+                    ("@data0", values.data[0]),
+                    ("@data1", values.data[1]),
+                    ("@data2", values.data[2]),
+                    ("@data3", values.data[3])));
             }
             return result;
         });
@@ -464,14 +439,10 @@ public class SetPsch : AccPointDevice
             if (values.date is null) return result; 
             if (result.GetStatus() is Status.Success)
             {
-                result.Data?.Add(new DbCommandContext(
-                     DbCommandType.InsertVoltage,
-                       new Dictionary<string, object>()
-                       {
-                           {"@date",values.date?? DateTime.Now },
-                           {"@data1", values.data[1] },
-                           {"@id", values.id }
-                       }));
+                result.Results.Add(DevicePollingResult.Create(DbCommandType.InsertVoltage,
+                    ("@id", values.id),
+                    ("@date", values.date.Value),
+                    ("@data1", values.data[1])));
             }
             return result;
         });

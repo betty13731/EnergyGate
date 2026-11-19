@@ -21,6 +21,7 @@ public interface IVirtualPortConnect
 public interface IConnectHelper
 {
     Task<bool> ModifyConnect(ConnectOptions options);
+    Task<bool> TryAuthAsync(TcpOptions? options = null);
 }
 /// <summary>Определяет вычисление и проверку контрольной суммы кадра.</summary>
 public interface ICrc

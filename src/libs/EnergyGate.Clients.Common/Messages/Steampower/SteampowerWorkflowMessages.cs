@@ -83,12 +83,6 @@ public class SteampowerGetPortCountersRequest(int portId)
 
 public record SteampowerPortAvailabilityChangedMessage(Guid CheckId, int PortId, Status Status);
 
-public enum PortCoordinatesAction
-{
-    SetSchematic,
-    ClearSchematic
-}
-
 public class SteampowerPortCoordinatesRequest(
     int portId,
     PortCoordinatesAction action,

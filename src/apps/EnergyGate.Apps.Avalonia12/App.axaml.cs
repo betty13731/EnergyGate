@@ -30,6 +30,9 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+#if DEBUG
+        this.AttachDeveloperTools();
+#endif
         Styles.Add(new StyleInclude(new Uri("avares://EnergyGate.Apps.Avalonia12.Client"))
         {
             Source = new Uri("avares://EnergyGate.Apps.Avalonia12.Client/Themes/Styles.axaml")
@@ -140,7 +143,7 @@ public partial class App : Application
         AddLoggerHostBuilderExtensions.ConfigureLogger(services, configuration);
         AddDbContextHostBuilderExtensions.ConfigureDbContext(services, configuration);
         AddAutoMapperHostBuilderExtensions.ConfigureMapper(services);
-        AddServicesHostBuilderExtensions.ConfigureServices(services);
+        AddServicesHostBuilderExtensions.ConfigureServices(services, configuration);
         AddFactoriesHostBuilderExtensions.ConfigureFactories(services);
 
         services.TryAddSingleton<IMessenger>(WeakReferenceMessenger.Default);
