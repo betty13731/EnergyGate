@@ -20,9 +20,9 @@ public class PollService : IPollService
     public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
     {
         var result = new List<IVirtualPort>();
-        var serverStatus = await _deviceDataGateway.CheckDatabaseStatusAsync(Cancel);
+        var databaseAvailability = await _deviceDataGateway.CheckDatabaseAvailabilityAsync(Cancel);
 
-        if (serverStatus.ObjStatus is Status.Success)
+        if (databaseAvailability.IsConnectionAvailable)
         {
             var ports = await _deviceDataGateway.GetPortsAsync(Cancel);
             if (ports is null)

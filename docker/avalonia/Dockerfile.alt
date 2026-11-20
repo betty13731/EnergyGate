@@ -1,0 +1,47 @@
+FROM alt:p11
+
+RUN apt-get update \
+    && apt-get install -y \
+        dotnet-sdk-10.0 \
+        fontconfig \
+        fonts-ttf-dejavu-lgc \
+        libGLX-mesa \
+        libICE \
+        libSM \
+        libX11 \
+        libXcursor \
+        libXext \
+        libXfixes \
+        libXi \
+        libXinerama \
+        libXrandr \
+        libXrender \
+        libxkbcommon \
+        libxkbcommon-x11 \
+        openbox \
+        x11vnc \
+        xdpyinfo \
+        xorg-xvfb \
+    && apt-get clean \
+    && rm -rf /var/cache/apt/archives/* /var/lib/apt/lists/* \
+    && fc-cache -f
+
+RUN mkdir -p /var/lib/apt/lists/partial /var/cache/apt/archives/partial \
+    && apt-get update \
+    && apt-get install -y fonts-ttf-liberation \
+    && apt-get clean \
+    && rm -rf /var/cache/apt/archives/* /var/lib/apt/lists/* \
+    && fc-cache -f
+
+# NuGet uses the SDK signing roots because ALT's code-signing bundle omits NuGet.org roots.
+RUN rm -f /etc/pki/ca-trust/extracted/pem/objsign-ca-bundle.pem
+
+WORKDIR /workspace
+
+COPY docker/avalonia/entrypoint.sh /usr/local/bin/avalonia-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/avalonia-entrypoint \
+    && chmod +x /usr/local/bin/avalonia-entrypoint
+
+EXPOSE 5900
+
+ENTRYPOINT ["/usr/local/bin/avalonia-entrypoint"]

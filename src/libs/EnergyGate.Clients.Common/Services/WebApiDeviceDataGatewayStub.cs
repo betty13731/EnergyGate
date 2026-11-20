@@ -11,7 +11,7 @@ public sealed class WebApiDeviceDataGatewayStub : IDeviceDataGateway
     private static NotSupportedException CreateNotImplementedException() =>
         new("DeviceData:Mode is WebApi, but the WebAPI device-data gateway has not been implemented.");
 
-    public Task<ObjectStatus> CheckDatabaseStatusAsync(CancellationToken cancellationToken = default) =>
+    public Task<DatabaseAvailabilityDto> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
         throw CreateNotImplementedException();
 
     public Task<IEnumerable<VirtualPortDto>?> GetPortsAsync(CancellationToken cancellationToken = default) =>

@@ -13,12 +13,13 @@ using System.Diagnostics;
 
 namespace EnergyGate.Clients.Common.Services;
 /// <summary>Инициализирует устройства и координирует их опрос по выбранному режиму.</summary>
-public class 
+public class
     DevicesProcessingService : IScopedProcessingService
 {
     private readonly IMessenger _messenger;
     private readonly IServiceScopeFactory _factory;
     private readonly ITimeService _timeService;
+    private readonly IDeviceDataGateway _deviceDataGateway;
 
     private List<IVirtualPort>? _virtualPorts;
     private readonly Stopwatch _stopWatch = new();
@@ -73,14 +74,18 @@ public class
  
     private readonly ILogger<DevicesProcessingService>? _logger;
     
-    public DevicesProcessingService(IServiceScopeFactory factory, ITimeService timeService, 
+    public DevicesProcessingService(IServiceScopeFactory factory, ITimeService timeService,
+       IDeviceDataGateway deviceDataGateway,
        ILogger<DevicesProcessingService>? logger)
     {
         _logger = logger;
         _timeService = timeService;
         _factory = factory;
+        _deviceDataGateway = deviceDataGateway;
         _messenger = WeakReferenceMessenger.Default;        
         _messenger.Register<DeviceItemsRequestMessage>(this, DeviceItemsReply);
+        _messenger.Register<DatabaseAvailabilityRequestMessage>(this, (_, message) =>
+            message.Reply(_deviceDataGateway.CheckDatabaseAvailabilityAsync()));
       
         _messenger.Register<ChangePollModeMessage>(this, (r,m) => PollType = m.Item);
     }

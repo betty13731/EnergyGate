@@ -22,35 +22,28 @@ dotnet build EnergyGate.sln --no-restore
 
 Тестовых проектов в решении не найдено.
 
-## Выполнено
+## Реализовано
 
-Добавлена альтернативная реализация опроса:
+Текущая реализация опроса:
 
 - [`ReliablePollService`](src/libs/EnergyGate.DeviceFactory/Services/ReliablePollService.cs)
 
-Класс реализует тот же `IPollService`, но использует ожидаемые асинхронные операции:
+Класс реализует `IPollService`, использует ожидаемые асинхронные операции и сейчас выбран в DI вместо старого `PollService`:
 
 - `PeriodicTimer` для циклического опроса;
 - `Task.WhenAll` для параллельного опроса портов;
 - `SemaphoreSlim` для ограничения параллелизма;
 - ожидание сохранения обновлённых точек;
-- корректную передачу `CancellationToken`.
+- корректную передачу `CancellationToken`;
+- изоляцию исключений отдельных портов с продолжением остальных опросов;
+- сохранение обновлённых точек после завершения успешных опросов;
+- проверку фактического соединения с основной БД через `IDeviceDataGateway.CheckDatabaseAvailabilityAsync` перед загрузкой конфигурации.
 
-Старая реализация [`PollService`](src/libs/EnergyGate.DeviceFactory/Services/PollService.cs) и DI-регистрация не изменены. Для включения нового варианта заменить регистрацию:
+Старая реализация [`PollService`](src/libs/EnergyGate.DeviceFactory/Services/PollService.cs) оставлена в коде, но не регистрируется. Проверка доступности выполняется одним методом gateway: результат содержит сетевой статус и статус открытия соединения с БД. В Avalonia 12 ViewModel отправляет запрос через Messenger, а `DevicesProcessingService` отвечает результатом gateway.
 
-```csharp
-services.AddScoped<IPollService, PollService>();
-```
+## Осталось проверить опрос устройств
 
-на:
-
-```csharp
-services.AddScoped<IPollService, ReliablePollService>();
-```
-
-## Приоритет 1 — исправить опрос устройств
-
-Старая реализация содержит fire-and-forget и не ожидаемые async-операции:
+Хотя `ReliablePollService` выбран в DI и сборка проходит, runtime-поведение на реальных или тестовых `IVirtualPort` не подтверждено. Старый `PollService` содержит fire-and-forget и не ожидаемые async-операции:
 
 - `Task.Factory.StartNew(async ...)`;
 - `Task.Delay(...)` без `await`;
@@ -58,7 +51,7 @@ services.AddScoped<IPollService, ReliablePollService>();
 - `List.ForEach(async ...)`;
 - блокирующий `CountdownEvent.Wait()`.
 
-Перед переключением DI нужно проверить новый класс на реальных или тестовых `IVirtualPort`:
+Проверить активную реализацию на тестовых `IVirtualPort`:
 
 1. отмена циклического опроса;
 2. ошибка одного порта;
@@ -119,7 +112,7 @@ services.AddScoped<IPollService, ReliablePollService>();
 
 ## Правила продолжения работы
 
-- Не подключать `ReliablePollService` в DI без проверки сценариев отмены и ошибок.
+- Перед дальнейшим изменением `ReliablePollService` покрывать тестами отмену и ошибки отдельных портов; runtime-проверка на реальных приборах пока не подтверждена.
 - Не удалять старый `PollService`, пока новый вариант не прошёл сравнительную проверку.
 - Не изменять `AMRViewModel` без отдельного запроса.
 - Для дневной расшифровки сохранять правила из `AGENTS.md`: границы из `energy`, архивный профиль из суммы часовых `power`.

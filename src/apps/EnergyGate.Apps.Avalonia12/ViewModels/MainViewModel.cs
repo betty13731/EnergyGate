@@ -22,7 +22,7 @@ public class MainViewModel : AmrStatusViewModelBase, IRecipient<ServiceStatusIte
         ];
         selectedNavigationItem = NavigationItems[0];
         _ = selectedNavigationItem.PageViewModel;
-     
+
     }
 
     public IReadOnlyList<NavigationItem> NavigationItems { get; }

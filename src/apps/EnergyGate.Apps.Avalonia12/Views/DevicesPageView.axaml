@@ -3,8 +3,18 @@
              xmlns:vm="using:EnergyGate.Apps.Avalonia12.Client.ViewModels"
              xmlns:cvm="using:EnergyGate.Clients.Common.ViewModels"
              xmlns:conv="using:EnergyGate.Apps.Avalonia12.Client.Converters"
+             xmlns:contracts="using:EnergyGate.Core.BusinessLogic.Contracts"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
              x:Class="EnergyGate.Apps.Avalonia12.Client.Views.DevicesPageView"
              x:DataType="vm:DevicesPageViewModel">
+  <UserControl.Styles>
+    <Style Selector="Ellipse">
+      <Setter Property="Fill" Value="#F04438" />
+    </Style>
+    <Style Selector="Ellipse.available">
+      <Setter Property="Fill" Value="#12B76A" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.Resources>
     <conv:StatusColorConverter x:Key="StatusColorConverter" />
     <conv:ExpandGlyphConverter x:Key="ExpandGlyphConverter" />
@@ -15,12 +25,59 @@
             BorderBrush="{StaticResource ClientBorderBrush}"
             BorderThickness="1"
             CornerRadius="4">
-      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="Тип опроса:" FontWeight="Bold" Foreground="{StaticResource ClientParentDescriptionBrush}" VerticalAlignment="Center" />
-        <ComboBox Width="220"
-                  ItemsSource="{Binding AMRContext.PollModes}"
-                  SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="Тип опроса:" FontWeight="Bold" Foreground="{StaticResource ClientParentDescriptionBrush}" VerticalAlignment="Center" />
+          <ComboBox Width="220"
+                    ItemsSource="{Binding AMRContext.PollModes}"
+                    SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Width="36" Height="34" Padding="7"
+                  Command="{Binding AMRContext.CheckDatabaseAvailabilityCommand}"
+                  ToolTip.Tip="{Binding AMRContext.DatabaseAvailabilityMessage}">
+            <Viewbox Width="20" Height="20">
+              <Path Data="{x:Static icons:AppIcons.Database}"
+                    Fill="Transparent"
+                    Stroke="{StaticResource ClientAccentBrush}"
+                    StrokeThickness="1.5" />
+            </Viewbox>
+          </Button>
+          <ItemsControl ItemsSource="{Binding AMRContext.DatabaseAvailability}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="contracts:DatabaseAvailabilityDto">
+                <Border BorderBrush="{StaticResource ClientBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,6"
+                        Margin="0,0,8,0"
+                        Background="{StaticResource ClientSidebarBrush}"
+                        ToolTip.Tip="{Binding ConnectionStatusText}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Ellipse Width="9"
+                             Height="9"
+                             Classes.available="{Binding IsConnectionAvailable}"
+                             VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1"
+                                 Text="{Binding Endpoint}"
+                                 Foreground="{StaticResource ClientDescriptionBrush}"
+                                 FontSize="12"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Grid>
     </Border>
 
     <Border Grid.Row="1"
@@ -36,7 +93,9 @@
                 CanUserSortColumns="False"
                 GridLinesVisibility="Horizontal"
                 HeadersVisibility="Column"
-                RowDetailsVisibilityMode="Visible"
+                RowDetailsVisibilityMode="Collapsed"
+                LoadingRow="DevicesGrid_LoadingRow"
+                UnloadingRow="DevicesGrid_UnloadingRow"
                 RowHeight="36"
                 BorderThickness="0">
         <DataGrid.Styles>
@@ -68,6 +127,7 @@
                                 Padding="0"
                                 IsVisible="{Binding HasChildren}"
                                 IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                IsCheckedChanged="ExpandButton_IsCheckedChanged"
                                 Foreground="{StaticResource ClientAccentBrush}"
                                 FontWeight="Bold"
                                 Content="{Binding IsExpanded, Converter={StaticResource ExpandGlyphConverter}}" />
@@ -97,7 +157,6 @@
         <DataGrid.RowDetailsTemplate>
           <DataTemplate x:DataType="cvm:DeviceItemViewModel">
             <DataGrid ItemsSource="{Binding Children}"
-                      IsVisible="{Binding IsExpanded}"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"
                       CanUserResizeColumns="False"

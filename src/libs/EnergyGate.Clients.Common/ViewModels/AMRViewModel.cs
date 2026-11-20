@@ -1,6 +1,10 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Common.Enums;
+using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 
 namespace EnergyGate.Clients.Common.ViewModels;
@@ -30,13 +34,66 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     private readonly IMessenger _messenger;
     private readonly Action<Action> _dispatchToUi;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
-    public AMRViewModel(Action<Action> dispatchToUi)
+    private readonly ILogger<AMRViewModel> _logger;
+    private bool _hasCheckedDatabaseAvailability;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckDatabaseAvailabilityCommand))]
+    private bool isCheckingDatabaseAvailability;
+
+    [ObservableProperty]
+    private IReadOnlyList<DatabaseAvailabilityDto> databaseAvailability = [];
+
+    [ObservableProperty]
+    private string databaseAvailabilityMessage = "Проверка доступности основной базы данных не выполнялась.";
+
+    public AMRViewModel(
+        Action<Action> dispatchToUi,
+        ILogger<AMRViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(dispatchToUi);
         _dispatchToUi = dispatchToUi;
+        _logger = logger;
         _messenger = WeakReferenceMessenger.Default;
         _messenger.RegisterAll(this);
     }
+
+    [RelayCommand(CanExecute = nameof(CanCheckDatabaseAvailability))]
+    private async Task CheckDatabaseAvailabilityAsync()
+    {
+        IsCheckingDatabaseAvailability = true;
+        DatabaseAvailabilityMessage = "Проверка доступности сети и подключения к основной базе данных...";
+
+        try
+        {
+            var request = new DatabaseAvailabilityRequestMessage();
+            _messenger.Send(request);
+            if (!request.HasReceivedResponse)
+                throw new InvalidOperationException("Обработчик проверки доступности базы данных не зарегистрирован.");
+
+            var availability = await request;
+            _dispatchToUi(() =>
+            {
+                DatabaseAvailability = [availability];
+                DatabaseAvailabilityMessage = $"{availability.NetworkStatusText}; {availability.ConnectionStatusText}";
+            });
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Не удалось проверить доступность основной базы данных.");
+            _dispatchToUi(() =>
+            {
+                DatabaseAvailability = [];
+                DatabaseAvailabilityMessage = $"Ошибка проверки основной базы данных: {exception.Message}";
+            });
+        }
+        finally
+        {
+            _dispatchToUi(() => IsCheckingDatabaseAvailability = false);
+        }
+    }
+
+    private bool CanCheckDatabaseAvailability() => !IsCheckingDatabaseAvailability;
 
     public void Receive(ServiceStatusItemMessage message)
     {
@@ -45,6 +102,11 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
         {
             PollType = message.Item.PollType;
             _ = LoadDeviceItemsAsync();
+            if (!_hasCheckedDatabaseAvailability)
+            {
+                _hasCheckedDatabaseAvailability = true;
+                CheckDatabaseAvailabilityCommand.Execute(null);
+            }
         });
     }
 

@@ -7,7 +7,7 @@ namespace EnergyGate.DeviceFactory.Abstractions;
 /// <summary>Предоставляет данные и операции хранения, необходимые для опроса устройств.</summary>
 public interface IDeviceDataGateway
 {
-    Task<ObjectStatus> CheckDatabaseStatusAsync(CancellationToken cancellationToken = default);
+    Task<DatabaseAvailabilityDto> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default);
     Task<IEnumerable<VirtualPortDto>?> GetPortsAsync(CancellationToken cancellationToken = default);
     Task<IEnumerable<(int Id, DateTime Date)>> GetLastPowerDatesAsync(CancellationToken cancellationToken = default);
     Task UpdatePointsAsync(IEnumerable<AccPointDto>? points, CancellationToken cancellationToken = default);

@@ -1,7 +1,6 @@
 using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
-using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
@@ -12,22 +11,19 @@ namespace EnergyGate.Clients.Common.Services;
 /// <summary>Получает конфигурацию и сохраняет результаты опроса через бизнес-сервисы в текущем процессе.</summary>
 public sealed class DirectDeviceDataGateway : IDeviceDataGateway
 {
-    private readonly DbConnectionOptions _dbOptions;
     private readonly IVirtualPortService _virtualPortService;
     private readonly IPointDataService _pointDataService;
 
     public DirectDeviceDataGateway(
-        DbConnectionOptions dbOptions,
         IVirtualPortService virtualPortService,
         IPointDataService pointDataService)
     {
-        _dbOptions = dbOptions;
         _virtualPortService = virtualPortService;
         _pointDataService = pointDataService;
     }
 
-    public Task<ObjectStatus> CheckDatabaseStatusAsync(CancellationToken cancellationToken = default) =>
-        _dbOptions.GetServerStatus().WaitAsync(cancellationToken);
+    public Task<DatabaseAvailabilityDto> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
+        _virtualPortService.CheckAvailabilityAsync(cancellationToken);
 
     public Task<IEnumerable<VirtualPortDto>?> GetPortsAsync(CancellationToken cancellationToken = default) =>
         _virtualPortService.GetAllPorts(cancellationToken);

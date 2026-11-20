@@ -200,6 +200,7 @@ Prefer single-file or single-test runs during iteration. Full suites are for the
 When the user corrects your approach, append a one-line rule here before ending the session. Write it concretely ("Always use X for Y"), never abstractly ("be careful with Y"). If an existing line already covers the correction, tighten it instead of adding a new one. Remove lines when the underlying issue goes away (model upgrades, refactors, process changes).
 
 - Always read `AGENTS.md` before starting repository work and verify the final solution build before reporting completion.
+- Для VNC в Simply Linux запускать рабочий стол XFCE, а не Avalonia-клиент, если пользователь явно не просит приложение.
 - Do not modify `AMRViewModel` unless the user explicitly requests it.
 - Do not declare Steampower types `sealed`.
 - Для дневной расшифровки начало и конец брать только из `energy`, счётчик считать их разностью, а архивный профиль — только суммой часовых значений `power`.
@@ -208,6 +209,7 @@ When the user corrects your approach, append a one-line rule here before ending 
 - В заголовке колонки «Расчёт» дневной расшифровки показывать итог выбранного периода: сумму архивного профиля для Power или разность граничных показаний Energy.
 - Использовать шаблоны проектирования программного обеспечения (software design patterns), принятые в программировании.
 - По возможности писать платформо-независимый код; в GUI сводить code-behind UserControl к минимуму, предпочитая разметку, команды и ViewModel.
+- Регистрировать Messenger-обработчики в сервисе, владеющем операцией, а не в ViewModel конкретной страницы.
 
 ---
 

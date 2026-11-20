@@ -31,8 +31,8 @@ public sealed class ReliablePollService : IPollService
 
     public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken cancellationToken = default)
     {
-        var serverStatus = await _deviceDataGateway.CheckDatabaseStatusAsync(cancellationToken);
-        if (serverStatus.ObjStatus is not Status.Success)
+        var databaseAvailability = await _deviceDataGateway.CheckDatabaseAvailabilityAsync(cancellationToken);
+        if (!databaseAvailability.IsConnectionAvailable)
             return [];
 
         var ports = await _deviceDataGateway.GetPortsAsync(cancellationToken)

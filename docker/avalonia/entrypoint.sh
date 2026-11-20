@@ -3,6 +3,12 @@ set -eu
 
 export DISPLAY="${DISPLAY:-:0}"
 
+if ! xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then
+    display_number=${DISPLAY##*:}
+    display_number=${display_number%%.*}
+    rm -f "/tmp/.X${display_number}-lock" "/tmp/.X11-unix/X${display_number}"
+fi
+
 xvfb_pid=
 openbox_pid=
 vnc_pid=
