@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace EnergyGate.DeviceFactory.Implementation.Helper;
 
 /// <summary>Implements the Moxa web login and serial configuration flow captured from the device.</summary>
-public class MoxaHelper1 : MoxaHelper
+public class MoxaHelper1 : MoxaHelper2
 {
     private const string LoginPath = "home.htm";
     private const string SerialSettingsPath = "serial.htm?Port=";
@@ -25,9 +25,6 @@ public class MoxaHelper1 : MoxaHelper
             return false;
 
         var cookieUri = new Uri($"http://{options.Host}:{options.ApiPort}");
-        foreach (Cookie cookie in StaticCookieContainer.GetCookies(cookieUri))
-            cookie.Expired = true;
-
         _rebootTokenText = null;
 
         var password = options.ApiPassHashed ?? string.Empty;
@@ -45,7 +42,7 @@ public class MoxaHelper1 : MoxaHelper
                 @"set\([""']FakeChallenge[""']\s*,\s*[""'](?<challenge>[0-9a-fA-F]{64})[""']\)",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!challengeMatch.Success)
-                return false;
+                return IsAuthenticatedPage(loginPage, cookieUri);
 
             var challenge = challengeMatch.Groups["challenge"].Value;
             var encryptedPassword = EncodePassword(password, challenge);
@@ -54,9 +51,9 @@ public class MoxaHelper1 : MoxaHelper
 
             using var authResponse = await StaticHttpClient.GetAsync(authUrl);
             authResponse.EnsureSuccessStatusCode();
+            var authPage = await authResponse.Content.ReadAsStringAsync();
 
-            return authResponse.Headers.TryGetValues("Set-Cookie", out var cookies)
-                && cookies.Any(cookie => cookie.TrimStart().StartsWith("ChallID=", StringComparison.OrdinalIgnoreCase));
+            return IsAuthenticatedPage(authPage, cookieUri);
         }
         catch (HttpRequestException)
         {
@@ -68,6 +65,14 @@ public class MoxaHelper1 : MoxaHelper
         }
     }
 
+    private static bool IsAuthenticatedPage(string content, Uri cookieUri)
+    {
+        var cookie = StaticCookieContainer.GetCookies(cookieUri)["ChallID"];
+        return cookie is not null && !string.IsNullOrEmpty(cookie.Value)
+            && Regex.IsMatch(content, @"<frame\b[^>]*\bsrc\s*=\s*[""']?top\.htm(?:[""'\s>])",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
     protected override async Task SendSettingsRequestAsync(string url, TcpOptions? options)
     {
         StaticHttpClient.DefaultRequestHeaders.Remove("Accept");
@@ -76,6 +81,9 @@ public class MoxaHelper1 : MoxaHelper
         using var response = await StaticHttpClient.GetAsync(url);
         response.EnsureSuccessStatusCode();
         var content = await response.Content.ReadAsStringAsync();
+        if (!content.Contains("Settings OK!", StringComparison.Ordinal))
+            throw new InvalidDataException("Moxa did not confirm the serial settings change.");
+
         var tokenMatch = Regex.Match(content,
             @"set\([""']token_text[""']\s*,\s*[""'](?<token>[A-Za-z0-9]{16})[""']\)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

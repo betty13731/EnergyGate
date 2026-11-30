@@ -21,7 +21,7 @@ public static class AddServicesHostBuilderExtensions
     public static void ConfigureServices(IServiceCollection services, IConfiguration? configuration = null)
     {
        // services.AddScoped<IPollService, PollService>();
-        services.AddScoped<IPollService, ReliablePollService>();
+        services.AddScoped<IPollService, PollService>();
 
         var deviceDataOptions = configuration?.GetSection("DeviceData").Get<DeviceDataOptions>() ?? new();
         if (!Enum.IsDefined(deviceDataOptions.Mode))

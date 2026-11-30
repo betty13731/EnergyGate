@@ -30,7 +30,7 @@ DbConnectionOptions__Development__Password
 DbConnectionOptions__Development__Database
 ```
 
-Для архива используйте `ArchiveDbOptions__Server`, `ArchiveDbOptions__Port`, `ArchiveDbOptions__User`, `ArchiveDbOptions__Password` и `ArchiveDbOptions__Database`. Настройки email не требуются: отправка отчетов отключена в обоих клиентах.
+Для Development-архива используйте `ArchiveDbOptions__Development__Server`, `ArchiveDbOptions__Development__Port`, `ArchiveDbOptions__Development__User`, `ArchiveDbOptions__Development__Password` и `ArchiveDbOptions__Development__Database`. В Production параметры подключения берутся из `DbConnectionOptions__Production`; при необходимости отдельные параметры архива задаются через `ArchiveDbOptions__Production__*`. Настройки email не требуются: отправка отчетов отключена в обоих клиентах.
 
 ## Сборка
 

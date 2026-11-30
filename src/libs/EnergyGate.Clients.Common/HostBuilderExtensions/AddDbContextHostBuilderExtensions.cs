@@ -31,9 +31,11 @@ public static class AddDbContextHostBuilderExtensions
 
         var dbSection = config.GetSection($"{nameof(DbConnectionOptions)}:{(isDevelopment ? "Development" : "Production")}");
         var dbOptions = dbSection.Get<DbConnectionOptions>() ?? new DbConnectionOptions();
-        // Архив Steampower может находиться в отдельной БД с собственной кодировкой.
-        var archiveDbOptions = config.GetSection(nameof(ArchiveDbOptions)).Get<ArchiveDbOptions>()
-            ?? new ArchiveDbOptions();
+        var archiveSection = config.GetSection($"{nameof(ArchiveDbOptions)}:{(isDevelopment ? "Development" : "Production")}");
+        var archiveDbOptions = archiveSection.Get<ArchiveDbOptions>() ?? new ArchiveDbOptions();
+         
+        if (!isDevelopment)
+            archiveSection.Bind(archiveDbOptions);
 
         // Регистрация конфигурации/опций
         services.AddSingleton(dbOptions);

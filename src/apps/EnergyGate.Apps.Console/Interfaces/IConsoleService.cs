@@ -1,5 +1,5 @@
 namespace EnergyGate.Apps.Console.Client.Interfaces;
-interface IConsoleService
+public interface IConsoleService
 {
-    void Run();
+    Task RunAsync();
 }

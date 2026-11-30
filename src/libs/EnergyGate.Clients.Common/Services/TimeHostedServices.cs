@@ -6,73 +6,154 @@ using Microsoft.Extensions.Logging;
 namespace EnergyGate.Clients.Common.Services;
 public class TimeService : ITimeService
 {
+    private static readonly IReadOnlyList<TimeSpan> PollIntervals = Array.AsReadOnly(new[]
+    {
+        TimeSpan.FromMinutes((int)TimerPolling.PowerFirst),
+        TimeSpan.FromMinutes((int)TimerPolling.PowerSecond),
+        TimeSpan.FromMinutes((int)TimerPolling.PowerThird),
+        TimeSpan.FromMinutes((int)TimerPolling.Energy)
+    });
+
     private readonly ILogger<TimeService>? _logger;
-    public TimeSpan[] PollIntervals { get; } = [new (0,(int)TimerPolling.PowerFirst,0),new(0, (int)TimerPolling.PowerSecond, 0), new(0, (int)TimerPolling.PowerThird, 0), new(0, (int)TimerPolling.Energy, 0)];
-    public event EventHandler<PollTimeArgs> OnTimeTriggered;
-    private Timer? _timer;
-    public TimeService(ILogger<TimeService>? logger) { _logger = logger; }
-
-    public Task StartAsync(CancellationToken cancellationToken = default)
+    private readonly TimeProvider _timeProvider;
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private CancellationTokenSource? _scheduleCancellation;
+    private Task? _scheduleTask;
+    public event EventHandler<PollTimeArgs>? OnTimeTriggered;
+    public TimeService(ILogger<TimeService>? logger, TimeProvider? timeProvider = null)
     {
-        TimeSpan interval = TimeSpan.FromMinutes((int)Intervals.Timered);
-        //calculate time to run the first time & delay to set the timer      
-
-        Action action = ()=>
-        {
-            GetInterval();
-            //remove inactive accounts at expected time
-            TimeTrigger(null);
-            GetInterval();
-            _logger?.LogDebug($"{this} TimerStarted:{DateTime.Now}");
-            //now schedule it to be called every 15 minutes for future
-            // timer repeates call
-            _timer = new Timer(TimeTrigger, null, TimeSpan.Zero, interval);
-        };
-
-        // no need to await this call here because this task is scheduled to run much much later.
-        Task.Run(action);
-        _logger?.LogInformation($"{nameof(TimeService)} is starting.");
-        
-        return Task.CompletedTask;
+        _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
-    private void GetInterval()
-    {      
-        var curTime = DateTime.Now;
-        var nextRunTime = DateTime.Today.AddHours(curTime.Hour).AddMinutes(PollIntervals.Where(x => x.Minutes > curTime.Minute).FirstOrDefault().TotalMinutes);
-        if (curTime.Minute >= PollIntervals.Last().TotalMinutes)
+
+    public async Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
         {
-            nextRunTime = DateTime.Today.AddHours(curTime.Hour + 1).AddMinutes(PollIntervals.First().TotalMinutes);
+            if (_scheduleTask is { IsCompleted: false } && _scheduleCancellation is { IsCancellationRequested: false })
+                return;
+
+            if (_scheduleTask is not null)
+                await _scheduleTask.WaitAsync(cancellationToken);
+            _scheduleCancellation?.Dispose();
+            _scheduleCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _scheduleTask = RunScheduleAsync(_scheduleCancellation.Token);
+            _logger?.LogInformation("{Service} is starting.", nameof(TimeService));
         }
-        var taskDelay = nextRunTime.Subtract(curTime);
-        var t1 = Task.Delay(taskDelay);
-        _logger?.LogDebug($"{this} TimeBefore:{DateTime.Now} TaskDelay:{taskDelay}");
-        t1.Wait();
-        _logger?.LogDebug($"{this} TimeAfter:{DateTime.Now}");
-    }
-    public Task StopAsync(CancellationToken cancellationToken)
-    {
-
-        _timer?.Change(Timeout.Infinite, 0);
-        _logger?.LogInformation(
-           $"{nameof(TimeService)} is stopping.");
-        return Task.CompletedTask;
-    }
-
-    private void TimeTrigger(object state)
-    {
-        var pollDate = DateTime.Now;
-        _logger?.LogDebug($"{this} TimePoll:{pollDate}");
-        var ruleMinutes = PollIntervals.Where(x => x.Minutes >= pollDate.Minute).FirstOrDefault().Minutes;
-        pollDate = new(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, pollDate.Minute, 0);
-        if (ruleMinutes is not 0 && pollDate.Minute - ruleMinutes != 0)
+        finally
         {
-            var newPollDate = new DateTime(pollDate.Year, pollDate.Month, pollDate.Day, pollDate.Hour, ruleMinutes, 0);
-            _logger?.LogDebug($"{this} TimePoll:{pollDate} new TimePoll: {newPollDate}");
-            pollDate = newPollDate;
+            _lifecycleGate.Release();
         }
-        OnTimeTriggered?.Invoke(new object(), new() { PollTime = pollDate });
+    }
 
-        _logger?.LogDebug($"{this} TimePoll:{DateTime.Now}");
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_scheduleCancellation is null)
+                return;
+
+            _scheduleCancellation.Cancel();
+            try
+            {
+                if (_scheduleTask is not null)
+                    await _scheduleTask;
+            }
+            finally
+            {
+                _scheduleCancellation.Dispose();
+                _scheduleCancellation = null;
+                _scheduleTask = null;
+            }
+            _logger?.LogInformation("{Service} is stopping.", nameof(TimeService));
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    private async Task RunScheduleAsync(CancellationToken token)
+    {
+        DateTime? previousTime = null;
+        DateTime? next = null;
+        DateTime? lastDispatched = null;
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                var now = _timeProvider.GetLocalNow().DateTime;
+                if (next is null)
+                    next = GetNextPollTime(now);
+                else if (now < previousTime)
+                {
+                    _logger?.LogWarning("Системное время переведено назад с {PreviousTime} на {CurrentTime}.", previousTime, now);
+                    next = GetNextPollTime(lastDispatched is not null && lastDispatched > now ? lastDispatched.Value : now);
+                }
+                previousTime = now;
+                var delay = next.Value - now;
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay < TimeSpan.FromSeconds(5) ? delay : TimeSpan.FromSeconds(5), _timeProvider, token);
+                    continue;
+                }
+
+                var latest = GetLatestPollTime(now);
+                if (latest > next.Value)
+                    _logger?.LogWarning("Из-за задержки таймера пропущены интервалы начиная с {First}; будет обработан {Latest}.", next, latest);
+
+                lastDispatched = latest;
+                next = GetNextPollTime(latest);
+                var handlers = OnTimeTriggered;
+                if (handlers is not null)
+                {
+                    foreach (EventHandler<PollTimeArgs> handler in handlers.GetInvocationList())
+                    {
+                        token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            handler(this, new PollTimeArgs { PollTime = latest });
+                        }
+                        catch (Exception exception)
+                        {
+                            _logger?.LogError(exception, "Ошибка обработчика опроса {PollTime}.", latest);
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogError(exception, "Ошибка таймера опроса; повторная попытка через 5 секунд.");
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), _timeProvider, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    private DateTime GetNextPollTime(DateTime now)
+    {
+        var hour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0);
+        var next = PollIntervals.Select(hour.Add).FirstOrDefault(time => time > now);
+        return next == default ? hour.AddHours(1).Add(PollIntervals[0]) : next;
+    }
+
+    private DateTime GetLatestPollTime(DateTime now)
+    {
+        var hour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0);
+        var latest = PollIntervals.Select(hour.Add).LastOrDefault(time => time <= now);
+        return latest == default ? hour.AddHours(-1).Add(PollIntervals[^1]) : latest;
     }
 }
 public class PeriodicHostedService : BackgroundService

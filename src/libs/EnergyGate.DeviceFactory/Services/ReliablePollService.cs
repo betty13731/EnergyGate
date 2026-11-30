@@ -10,7 +10,7 @@ namespace EnergyGate.DeviceFactory.Services;
 /// <summary>
 /// Ожидаемая реализация опроса без fire-and-forget задач и блокирующих ожиданий.
 /// </summary>
-public sealed class ReliablePollService : IPollService
+public class ReliablePollService : IPollService
 {
     private const int MaxDegreeOfParallelism = 10;
     private static readonly TimeSpan CycledPollInterval = TimeSpan.FromSeconds(1);
@@ -31,10 +31,6 @@ public sealed class ReliablePollService : IPollService
 
     public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken cancellationToken = default)
     {
-        var databaseAvailability = await _deviceDataGateway.CheckDatabaseAvailabilityAsync(cancellationToken);
-        if (!databaseAvailability.IsConnectionAvailable)
-            return [];
-
         var ports = await _deviceDataGateway.GetPortsAsync(cancellationToken)
             ?? throw new InvalidOperationException("The device-data gateway returned no port configuration.");
 
@@ -66,10 +62,13 @@ public sealed class ReliablePollService : IPollService
                 default:
                     throw new ArgumentOutOfRangeException(nameof(interval), interval, "Unknown polling interval.");
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
             _logger.LogDebug(exception, "Polling cancelled for interval {PollingInterval}", interval);
+            throw;
         }
         catch (Exception exception)
         {

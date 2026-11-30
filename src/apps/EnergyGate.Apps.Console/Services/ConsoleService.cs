@@ -1,6 +1,7 @@
 ﻿using EnergyGate.Apps.Console.Client.Helpers;
 using EnergyGate.Apps.Console.Client.Interfaces;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Services;
 using EnergyGate.Common.Enums;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
@@ -14,15 +15,115 @@ namespace EnergyGate.Apps.Console.Client.Services;
 public class ConsoleService : IConsoleService
 {
     private readonly IServiceScopeFactory _factory;
-    private ITimeService _timeService;
-    CancellationTokenSource cs = new CancellationTokenSource();
+    private readonly ITimeService _timeService;
+    private readonly CancellationTokenSource _cancellation = new();
+    private CancellationToken Token => _cancellation.Token;
     private List<IVirtualPort> virtualPorts;
+    private readonly object _pollSync = new();
+    private readonly NonQueuingTaskGate _timedPollGate = new();
+    private bool _timedPollingEnabled;
+    private Task _cycledPollingTask = Task.CompletedTask;
+    private EventHandler<PollTimeArgs>? _timedPollingHandler;
     private const string Title = "Опрос электросчетчиков.";
 
     public ConsoleService(IServiceScopeFactory factory, ITimeService timeService)
     {
         _timeService = timeService;
         _factory = factory;
+    }
+
+    private void StartTimedPoll(PollTimeArgs args, TrayIcon trayIcon)
+    {
+        bool started;
+        lock (_pollSync)
+        {
+            if (!_timedPollingEnabled || Token.IsCancellationRequested)
+                return;
+            started = _timedPollGate.TryStart(() => RunTimedPollAsync(args.PollTime, trayIcon));
+        }
+
+        if (!started)
+            System.Console.WriteLine($"Опрос {args.PollTime} пропущен: предыдущий опрос ещё выполняется.");
+    }
+
+    private async Task RunTimedPollAsync(DateTime pollTime, TrayIcon trayIcon)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            Token.ThrowIfCancellationRequested();
+            await using var scope = _factory.CreateAsyncScope();
+            var pollService = scope.ServiceProvider.GetRequiredService<IPollService>();
+            await pollService.Poll(virtualPorts.Where(p => p.ReqInterval == Intervals.Timered).ToList(), pollTime, Intervals.Timered, Token);
+            Token.ThrowIfCancellationRequested();
+            var message = $"Start: {pollTime} Stop: {DateTime.Now} Interval: {stopwatch.Elapsed}";
+            ShowInfo(trayIcon, message);
+            System.Console.WriteLine(message);
+        }
+        catch (OperationCanceledException) when (Token.IsCancellationRequested)
+        {
+            System.Console.WriteLine($"Опрос {pollTime} отменён.");
+        }
+        catch (Exception exception)
+        {
+            System.Console.WriteLine($"Ошибка опроса {pollTime}: {exception}");
+        }
+    }
+
+    private async Task RunCycledPollAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            Token.ThrowIfCancellationRequested();
+            await using var scope = _factory.CreateAsyncScope();
+            var pollService = scope.ServiceProvider.GetRequiredService<IPollService>();
+            await pollService.Poll(virtualPorts.Where(p => p.Family is PortsFamily.USR && p.ReqInterval == Intervals.Cycled).ToList(), null, Intervals.Cycled, Token);
+        }
+        catch (OperationCanceledException) when (Token.IsCancellationRequested)
+        {
+            System.Console.WriteLine("Циклический опрос отменён.");
+        }
+        catch (Exception exception)
+        {
+            System.Console.WriteLine($"Ошибка циклического опроса: {exception}");
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
+    }
+
+    private async Task StopPollingAsync()
+    {
+        Task timedPoll;
+        Task cycledPoll;
+        EventHandler<PollTimeArgs>? handler;
+        lock (_pollSync)
+        {
+            _timedPollingEnabled = false;
+            handler = _timedPollingHandler;
+            _timedPollingHandler = null;
+            timedPoll = _timedPollGate.ActiveTask;
+            cycledPoll = _cycledPollingTask;
+        }
+        if (handler is not null)
+            _timeService.OnTimeTriggered -= handler;
+        try
+        {
+            await _cancellation.CancelAsync();
+        }
+        catch (Exception exception)
+        {
+            System.Console.WriteLine($"Ошибка отмены опроса: {exception}");
+        }
+        try
+        {
+            await _timeService.StopAsync(CancellationToken.None);
+        }
+        finally
+        {
+            await Task.WhenAll(timedPoll, cycledPoll);
+        }
     }
 
     private void DeviceStatusChanged(object? sender, EventArgs? args)
@@ -38,7 +139,7 @@ public class ConsoleService : IConsoleService
 
     }
     /// <summary>Поднимает меню управления, получает устройства и обрабатывает команды запуска.</summary>
-    public async void Run()
+    public async Task RunAsync()
     {
         using var iconStream = H.Resources.Red_ico.AsStream();
         using var icon = new Icon(iconStream);
@@ -61,10 +162,14 @@ public class ConsoleService : IConsoleService
         new PopupMenuSeparator(),
         new PopupMenuItem("Exit", async (_, _) =>
         {
-            trayIcon.Dispose();
-             await _timeService.StopAsync(cs.Token);
-            cs.Cancel();
-            Environment.Exit(0);
+            try
+            {
+                await StopPollingAsync();
+            }
+            catch (Exception exception)
+            {
+                System.Console.WriteLine($"Ошибка остановки опроса: {exception}");
+            }
         }),
     },
         };
@@ -80,17 +185,21 @@ public class ConsoleService : IConsoleService
         System.Console.WriteLine("hide            - Hides tray icon");
         System.Console.WriteLine("exit            - Closes console application and clears resources.");
 
-        Stopwatch stopWatch = new Stopwatch();
         bool _isStarted = false;
-        int _pollType = 0;
+        int pollType = 0;
 
+        try
+        {
         while (true)
         {
             try
             {
                 if (_isStarted)
                 {
-                    var line = System.Console.ReadLine() ?? string.Empty;
+                    var input = await System.Console.In.ReadLineAsync(Token);
+                    if (input is null)
+                        break;
+                    var line = input;
 
                     if (line.StartsWith("clear"))
                     {
@@ -119,8 +228,7 @@ public class ConsoleService : IConsoleService
                     else if (line.StartsWith("exit"))
                     {
                         System.Console.WriteLine($"Exit.");
-                        await _timeService.StopAsync(cs.Token);
-                        cs.Cancel();
+                        await StopPollingAsync();
                         ShowInfo(trayIcon, $"Прервано");
                         break;
                     }
@@ -132,124 +240,81 @@ public class ConsoleService : IConsoleService
                 }
                 {
                     System.Console.WriteLine($"Enter PollType [Default - All Accounts, 3 - Mercury201, 1 - Mercury201 + СЭТ/ПСЧ, 2 - Mercury230], 4 - Mercury234 ц15:");
-                    var numString = System.Console.ReadLine() ?? string.Empty;
-                    try
-                    {
-                        var result = int.TryParse(numString, out _pollType);
-                    }
-                    catch (FormatException ex)
-                    {
-                        System.Console.WriteLine(ex.Message);
-                    }
-                 
-                    ShowInfo(trayIcon, $"Enter PollType : {_pollType}");
+                    var numString = await System.Console.In.ReadLineAsync(Token);
+                    if (numString is null)
+                        break;
+                    int.TryParse(numString, out pollType);
+                    ShowInfo(trayIcon, $"Enter PollType : {pollType}");
                 }
                 {
                     await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-
-                    virtualPorts = await pollService.GetPorts(PortsFamily.UNKNOWN, cs.Token);
-                    if ((virtualPorts?.Count() ?? 0) <= 0) return;
-                    virtualPorts?.ForEach(port => { port.StatusChanged += DeviceStatusChanged; });
-                }
-                    //switch (_pollType)
-                //{                 
-                //    case 1:
-                //        {
-                //            _timeService.OnTimeTriggered += async (s,e) =>
-                //            {
-                //                var isRunning = stopWatch.IsRunning;
-                //                ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
-                //                if (isRunning)
-                //                {
-                //                    await Task.Delay(1000);
-                //                }
-                //                else
-                //                {
-                //                    stopWatch.Restart();
-                //                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                //                    var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                //                    await pollService.TimeTriggerPool(virtualPorts.Where(p => p.PortDto.TypeVirtualPort is PortsFamily.MOXA && p.PortDto.ReqInterval.Equals(15)).ToList(), e.PollTime, cs.Token)
-                //                     .ContinueWith(d =>
-                //                    {
-                //                        var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
-                //                        ShowInfo(trayIcon, poll_message);
-                //                        Console.WriteLine(poll_message);
-                //                        stopWatch.Stop();
-                //                    });
-                //                }                                   
-                //            };
-                //        }
-                //        break;
-                //    case 2:
-                //        _timeService.OnTimeTriggered += async (s, e) =>
-                //        {
-                //            var isRunning = stopWatch.IsRunning;
-                //            ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
-                //            if (isRunning)
-                //            {
-                //                await Task.Delay(1000);
-                //            }
-                //            else
-                //            {
-                //                stopWatch.Restart();
-                //                await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                //                var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                //                await pollService.TimeTriggerPool(virtualPorts.Where(p => p.PortDto.TypeVirtualPort is PortsFamily.USR && p.PortDto.ReqInterval.Equals(15)).ToList(), e.PollTime, cs.Token)
-                //                 .ContinueWith(d =>
-                //                {
-                //                    var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
-                //                    ShowInfo(trayIcon, poll_message);
-                //                    Console.WriteLine(poll_message);
-                //                    stopWatch.Stop();
-                //                });
-                //            }
-                //        };
-                //        break;
-                //    default:
-                _timeService.OnTimeTriggered += async (s, e) =>
-                {
-                    var isRunning = stopWatch.IsRunning;
-                    ShowInfo(trayIcon, $"TimeTrigger : {e.PollTime} Pool is Running {isRunning}");
-                    if (isRunning)
+                    var gateway = asyncScope.ServiceProvider.GetRequiredService<IDeviceDataGateway>();
+                    var database = await gateway.CheckDatabaseAvailabilityAsync(Token);
+                    if (!database.IsConnectionAvailable)
                     {
-                        await Task.Delay(1000);
+                        ShowError(trayIcon, $"{database.Name} ({database.Endpoint}): {database.ConnectionStatusText}");
+                        break;
                     }
-                    else
-                    {
-                        stopWatch.Restart();
-                        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                        var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                      
-                        await pollService.Poll(virtualPorts.Where(p => p.ReqInterval.Equals(Intervals.Timered)).ToList(), e.PollTime, Intervals.Timered, cs.Token)
-                        .ContinueWith(d =>
-                        {
-                            var poll_message = $"Start: {e.PollTime} Stop: {DateTime.Now} Interval: {stopWatch.Elapsed}";
-                            ShowInfo(trayIcon, poll_message);
-                            System.Console.WriteLine(poll_message);
-                            stopWatch.Stop();
-                        });
-                    }
-                };
-                //        break;
-                //}
 
-                await _timeService.StartAsync(cs.Token);
-                if (!_pollType.Equals(4))
-                {
-                    await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
                     var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-                    await pollService.Poll(virtualPorts.Where(p => p.Family is PortsFamily.USR && p.ReqInterval.Equals(Intervals.Cycled)).ToList(), null, Intervals.Cycled, cs.Token);
+                    virtualPorts = await pollService.GetPorts(PortsFamily.UNKNOWN, Token);
+                    if (virtualPorts.Count == 0)
+                    {
+                        ShowWarning(trayIcon, "Не найдены порты для опроса.");
+                        break;
+                    }
+                    virtualPorts.ForEach(port => { port.StatusChanged += DeviceStatusChanged; });
                 }
+                _timedPollingHandler = (_, e) => StartTimedPoll(e, trayIcon);
+                lock (_pollSync)
+                {
+                    _timedPollingEnabled = true;
+                    _timeService.OnTimeTriggered += _timedPollingHandler;
+                }
+
+                await _timeService.StartAsync(Token);
+                TaskCompletionSource? cycledCompletion = null;
+                lock (_pollSync)
+                {
+                    if (_timedPollingEnabled && !Token.IsCancellationRequested && pollType != 4)
+                    {
+                        cycledCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _cycledPollingTask = cycledCompletion.Task;
+                    }
+                }
+                if (cycledCompletion is not null)
+                    _ = RunCycledPollAsync(cycledCompletion);
 
                 _isStarted = true;
+            }
+            catch (OperationCanceledException) when (Token.IsCancellationRequested)
+            {
+                break;
             }
             catch (Exception exception)
             {
                 System.Console.WriteLine($"Exception: {exception}");
+                await StopPollingAsync();
+                break;
             }
         }
-        virtualPorts?.ForEach(port => { port.StatusChanged -= DeviceStatusChanged; });
+        }
+        finally
+        {
+            try
+            {
+                await StopPollingAsync();
+            }
+            catch (Exception exception)
+            {
+                System.Console.WriteLine($"Ошибка завершения опроса: {exception}");
+            }
+            finally
+            {
+                virtualPorts?.ForEach(port => { port.StatusChanged -= DeviceStatusChanged; });
+                _cancellation.Dispose();
+            }
+        }
     }
 
     void ShowMessage(TrayIcon trayIcon, string message)
@@ -284,15 +349,6 @@ public class ConsoleService : IConsoleService
             title: $"{Title} {nameof(NotificationIcon.Error)}",
             message: message,
             icon: NotificationIcon.Error);
-        System.Console.WriteLine(nameof(trayIcon.ShowNotification));
-    }
-
-    static void ShowCustom(TrayIcon trayIcon, string message, Icon icon)
-    {
-        trayIcon.ShowNotification(
-            title: "Custom",
-            message: message,
-            customIconHandle: icon.Handle);
         System.Console.WriteLine(nameof(trayIcon.ShowNotification));
     }
 

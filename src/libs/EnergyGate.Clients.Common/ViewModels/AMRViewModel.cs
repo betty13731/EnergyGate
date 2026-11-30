@@ -3,12 +3,13 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 
 namespace EnergyGate.Clients.Common.ViewModels;
-public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>, IRecipient<ServiceStatusItemMessage>
+public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>, IRecipient<ServiceStatusItemMessage>, IRecipient<DatabaseAvailabilityChangedMessage>
 {
     public Type? EnumPollType => typeof(PollMode);
     public IReadOnlyList<PollMode> PollModes { get; } = Enum.GetValues<PollMode>();
@@ -35,17 +36,9 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     private readonly Action<Action> _dispatchToUi;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly ILogger<AMRViewModel> _logger;
-    private bool _hasCheckedDatabaseAvailability;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckDatabaseAvailabilityCommand))]
-    private bool isCheckingDatabaseAvailability;
-
-    [ObservableProperty]
-    private IReadOnlyList<DatabaseAvailabilityDto> databaseAvailability = [];
-
-    [ObservableProperty]
-    private string databaseAvailabilityMessage = "Проверка доступности основной базы данных не выполнялась.";
+    private DatabaseAvailabilityDto databaseAvailability = new DatabaseAvailabilityDto();
 
     public AMRViewModel(
         Action<Action> dispatchToUi,
@@ -58,12 +51,9 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
         _messenger.RegisterAll(this);
     }
 
-    [RelayCommand(CanExecute = nameof(CanCheckDatabaseAvailability))]
+    [RelayCommand]
     private async Task CheckDatabaseAvailabilityAsync()
     {
-        IsCheckingDatabaseAvailability = true;
-        DatabaseAvailabilityMessage = "Проверка доступности сети и подключения к основной базе данных...";
-
         try
         {
             var request = new DatabaseAvailabilityRequestMessage();
@@ -71,29 +61,28 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
             if (!request.HasReceivedResponse)
                 throw new InvalidOperationException("Обработчик проверки доступности базы данных не зарегистрирован.");
 
-            var availability = await request;
-            _dispatchToUi(() =>
-            {
-                DatabaseAvailability = [availability];
-                DatabaseAvailabilityMessage = $"{availability.NetworkStatusText}; {availability.ConnectionStatusText}";
-            });
+            await request;
         }
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "Не удалось проверить доступность основной базы данных.");
-            _dispatchToUi(() =>
+            _dispatchToUi(() => DatabaseAvailability = new DatabaseAvailabilityDto
             {
-                DatabaseAvailability = [];
-                DatabaseAvailabilityMessage = $"Ошибка проверки основной базы данных: {exception.Message}";
+                Name = "Основная БД",
+                ConnectionStatus = new ObjectStatus
+                {
+                    ObjStatus = Status.Failed,
+                    Message = $"Ошибка проверки основной базы данных: {exception.Message}"
+                },
+                CheckedAt = DateTime.Now
             });
-        }
-        finally
-        {
-            _dispatchToUi(() => IsCheckingDatabaseAvailability = false);
         }
     }
 
-    private bool CanCheckDatabaseAvailability() => !IsCheckingDatabaseAvailability;
+    public void Receive(DatabaseAvailabilityChangedMessage message)
+    {
+        _dispatchToUi(() => DatabaseAvailability = message.Item);
+    }
 
     public void Receive(ServiceStatusItemMessage message)
     {
@@ -102,11 +91,6 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
         {
             PollType = message.Item.PollType;
             _ = LoadDeviceItemsAsync();
-            if (!_hasCheckedDatabaseAvailability)
-            {
-                _hasCheckedDatabaseAvailability = true;
-                CheckDatabaseAvailabilityCommand.Execute(null);
-            }
         });
     }
 

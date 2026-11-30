@@ -20,5 +20,6 @@ var app = Host.CreateDefaultBuilder()
      })     
     .Build();
 
-var console = app.Services.GetRequiredService<IConsoleService>();
-console.Run();
+await using var scope = app.Services.CreateAsyncScope();
+var console = scope.ServiceProvider.GetRequiredService<IConsoleService>();
+await console.RunAsync();

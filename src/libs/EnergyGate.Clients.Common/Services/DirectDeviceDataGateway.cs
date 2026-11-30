@@ -9,7 +9,7 @@ using EnergyGate.DeviceFactory.Abstractions;
 namespace EnergyGate.Clients.Common.Services;
 
 /// <summary>Получает конфигурацию и сохраняет результаты опроса через бизнес-сервисы в текущем процессе.</summary>
-public sealed class DirectDeviceDataGateway : IDeviceDataGateway
+public class DirectDeviceDataGateway : IDeviceDataGateway
 {
     private readonly IVirtualPortService _virtualPortService;
     private readonly IPointDataService _pointDataService;

@@ -34,9 +34,6 @@ public class VirtualPort : IEntity<int>
 
     public ConnectFamily Connect { get; set;  }
 
-    public string HelperVersion { get; set; }
-
-
     public virtual ICollection<AccPoint> AccPoints { get; set; }
-    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family}{HelperVersion} Alias:{Alias.Alias}{Connect}";
+    public override string ToString() => $"{nameof(VirtualPort)} Id:{Id} {Name} IP:{NetAddress} Family:{Family} Alias:{Alias.Alias}{Connect}";
 }

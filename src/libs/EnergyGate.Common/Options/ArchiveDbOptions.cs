@@ -15,7 +15,4 @@ public class ArchiveDbOptions : IDbOptions
 
     public string GetConnectionString() =>
         $"server={Server};port={Port};user={User};database={Database};password={Password};characterset={CharacterSet};";
-
-    public Task<ObjectStatus> GetServerStatus() =>
-        NetExtensions.GetIPStatus(Server ?? string.Empty);
 }

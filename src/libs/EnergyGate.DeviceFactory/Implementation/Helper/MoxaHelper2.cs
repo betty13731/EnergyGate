@@ -26,8 +26,6 @@ public class MoxaHelper2 : MoxaHelper
             return false;
 
         var cookieUri = new Uri($"http://{options.Host}:{options.ApiPort}");
-        foreach (Cookie cookie in StaticCookieContainer.GetCookies(cookieUri))
-            cookie.Expired = true;
 
         _rebootTokenText = null;
         var password = options.ApiPassHashed ?? string.Empty;
@@ -44,18 +42,22 @@ public class MoxaHelper2 : MoxaHelper
                 @"set\([""']FakeChallenge[""']\s*,\s*[""'](?<challenge>[0-9a-fA-F]{64})[""']\)",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!challengeMatch.Success)
-                return false;
+                return IsAuthenticatedPage(loginPage, cookieUri);
 
             var challenge = challengeMatch.Groups["challenge"].Value;
             var moxaPassword = EncodePassword(password, challenge);
-            StaticCookieContainer.Add(cookieUri, new Cookie("MoxaPass", moxaPassword, "/"));
+            var moxaPassCookie = StaticCookieContainer.GetCookies(cookieUri)["MoxaPass"];
+            if (moxaPassCookie is null)
+                StaticCookieContainer.Add(cookieUri, new Cookie("MoxaPass", moxaPassword, "/"));
+            else
+                moxaPassCookie.Value = moxaPassword;
 
             var loginQuery = $"Password={moxaPassword}&Submit=Submit&token_text=&FakeChallenge={challenge}";
             using var loginResponse = await StaticHttpClient.GetAsync(BuildUrl(options, $"{LoginPath}?{loginQuery}"));
             loginResponse.EnsureSuccessStatusCode();
+            var authenticatedPage = await loginResponse.Content.ReadAsStringAsync();
 
-            return loginResponse.Headers.TryGetValues("Set-Cookie", out var cookies)
-                && cookies.Any(cookie => cookie.TrimStart().StartsWith("ChallID=", StringComparison.OrdinalIgnoreCase));
+            return IsAuthenticatedPage(authenticatedPage, cookieUri);
         }
         catch (HttpRequestException)
         {
@@ -67,17 +69,34 @@ public class MoxaHelper2 : MoxaHelper
         }
     }
 
+    private static bool IsAuthenticatedPage(string content, Uri cookieUri)
+    {
+        var cookie = StaticCookieContainer.GetCookies(cookieUri)["ChallID"];
+        return cookie is not null && !string.IsNullOrEmpty(cookie.Value)
+            && Regex.IsMatch(content, @"<frame\b[^>]*\bsrc\s*=\s*[""']?top\.htm(?:[""'\s>])",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
     public override async Task<bool> ModifyConnect(ConnectOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        if (options.Tcp is null || string.IsNullOrWhiteSpace(options.Tcp.PortNumber))
+        if (_currentParity.HasValue && _currentParity.Value == options.Serial.Parity)
+        {
+            return true;
+        }
+        if (string.IsNullOrEmpty(options.Tcp.Host) || int.Parse(options.Tcp.Port) <= 0)
+        {
             return false;
+        }
+        // Сначала аутентифицируемся
+        bool isAuthenticated = await TryAuthAsync(options.Tcp);
 
-        if (!await TryAuthAsync(options.Tcp))
+        if (!isAuthenticated)
+        {
             return false;
+        }
 
         var settingsUrl = BuildUrl(options.Tcp,
-            $"{SettingsPathV2}{Uri.EscapeDataString(options.Tcp.PortNumber)}");
+            $"{SettingsPath}{Uri.EscapeDataString(options.Tcp.PortNumber)}");
         var settings = await ReadSettingsAsync(settingsUrl);
         if (settings is null)
             return false;
@@ -103,12 +122,14 @@ public class MoxaHelper2 : MoxaHelper
             _currentParity = MapParityValueToEnum(settings.Parity);
             return _currentParity == options.Serial.Parity;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException exception)
         {
+            System.Diagnostics.Trace.TraceError("Moxa settings request failed; HTTP status: {0}.", exception.StatusCode);
             return false;
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException exception)
         {
+            System.Diagnostics.Trace.TraceError("Moxa settings response was invalid: {0}", exception.Message);
             return false;
         }
     }
@@ -119,7 +140,8 @@ public class MoxaHelper2 : MoxaHelper
         response.EnsureSuccessStatusCode();
 
         var content = await response.Content.ReadAsStringAsync();
-        _rebootTokenText = ReadScriptValue(content, "token_text", "[A-Za-z0-9]{16}");
+        _rebootTokenText = ReadScriptValue(content, "token_text", "[A-Za-z0-9]{16}")
+            ?? throw new InvalidDataException("Moxa settings response did not contain the reboot token.");
     }
 
     protected override string BuildRebootUrl(TcpOptions options)
@@ -144,9 +166,16 @@ public class MoxaHelper2 : MoxaHelper
         var flowControl = ReadChooseValue(content, "FlowCtrl");
         var portAlias = ReadScriptValue(content, "PortAlias", @"[^""]*");
         var interfaceType = ReadScriptNumber(content, "IfType");
-        var fifoMatch = Regex.Match(content, @"setFifo\(\s*(?<value>\d+)\s*\)", RegexOptions.CultureInvariant);
+        var fifoMatch = Regex.Match(content, @"setFifo\(\s*(?<value>[01])\s*\)", RegexOptions.CultureInvariant);
+        var stopBitsValue = stopBits switch
+        {
+            "0" => "0",
+            "1" => "3",
+            "2" => "4",
+            _ => null
+        };
 
-        if (parity is null || token is null || baudRate is null || dataBits is null || stopBits is null ||
+        if (parity is null || token is null || baudRate is null || dataBits is null || stopBitsValue is null ||
             flowControl is null || portAlias is null || interfaceType is null || !fifoMatch.Success)
             return null;
 
@@ -154,10 +183,10 @@ public class MoxaHelper2 : MoxaHelper
             portAlias,
             baudRate,
             dataBits,
-            stopBits,
+            stopBitsValue,
             parity,
             flowControl,
-            fifoMatch.Groups["value"].Value,
+            fifoMatch.Groups["value"].Value == "0" ? "1" : "0",
             interfaceType,
             token);
     }

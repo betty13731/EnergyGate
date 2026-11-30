@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 namespace EnergyGate.Clients.Common.Services;
 
-public sealed class ScopedBackgroundService : BackgroundService
+public class ScopedBackgroundService : BackgroundService
 {
     private readonly ILogger<ScopedBackgroundService> _logger;
     private readonly IServiceProvider _serviceProvider;
@@ -29,13 +29,11 @@ public sealed class ScopedBackgroundService : BackgroundService
         _logger.LogInformation(
             $"{nameof(ScopedBackgroundService)} is working.");
 
-        using (IServiceScope scope = _serviceProvider.CreateAsyncScope())
-        {
-            IScopedProcessingService scopedProcessingService =
-              scope.ServiceProvider.GetRequiredService<IScopedProcessingService>();
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var scopedProcessingService =
+            scope.ServiceProvider.GetRequiredService<IScopedProcessingService>();
 
-            await scopedProcessingService.DoWorkAsync(stoppingToken);
-        }
+        await scopedProcessingService.DoWorkAsync(stoppingToken);
     }
 
     public override async Task StopAsync(CancellationToken stoppingToken)
@@ -43,7 +41,15 @@ public sealed class ScopedBackgroundService : BackgroundService
         _logger.LogInformation(
             $"{nameof(ScopedBackgroundService)} is stopping.");
 
-        await base.StopAsync(stoppingToken);
+        try
+        {
+            await base.StopAsync(stoppingToken);
+        }
+        finally
+        {
+            if (ExecuteTask is { IsCompleted: false })
+                _logger.LogWarning("Время ожидания остановки истекло: обработка опроса ещё выполняется.");
+        }
     }
 }
 

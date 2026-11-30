@@ -21,12 +21,13 @@ namespace EnergyGate.Common.Abstractions
                 {
                     IPStatus.Success => Status.Success,
                     IPStatus.TimedOut => Status.TimedOut,
+                    _ => Status.Failed,
                 };
-              
+
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is PingException or ArgumentException or InvalidOperationException)
             {
-                replyStatus.Change(null, $"{replyStatus.Message}{ex.Message}");
+                replyStatus.Change(Status.Failed, $"{replyStatus.Message}{ex.Message}");
             }
             return replyStatus;
         }

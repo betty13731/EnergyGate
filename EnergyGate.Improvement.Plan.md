@@ -39,17 +39,11 @@ dotnet build EnergyGate.sln --no-restore
 - сохранение обновлённых точек после завершения успешных опросов;
 - проверку фактического соединения с основной БД через `IDeviceDataGateway.CheckDatabaseAvailabilityAsync` перед загрузкой конфигурации.
 
-Старая реализация [`PollService`](src/libs/EnergyGate.DeviceFactory/Services/PollService.cs) оставлена в коде, но не регистрируется. Проверка доступности выполняется одним методом gateway: результат содержит сетевой статус и статус открытия соединения с БД. В Avalonia 12 ViewModel отправляет запрос через Messenger, а `DevicesProcessingService` отвечает результатом gateway.
+Старая реализация [`PollService`](src/libs/EnergyGate.DeviceFactory/Services/PollService.cs) оставлена в коде, но не регистрируется. В ней также исправлены fire-and-forget ветви, ожидание таймера и ограничение параллелизма; runtime-поведение пока не проверено. Проверка доступности выполняется одним методом gateway: результат содержит сетевой статус и статус открытия соединения с БД. В Avalonia 12 ViewModel отправляет запрос через Messenger, а `DevicesProcessingService` отвечает результатом gateway.
 
 ## Осталось проверить опрос устройств
 
-Хотя `ReliablePollService` выбран в DI и сборка проходит, runtime-поведение на реальных или тестовых `IVirtualPort` не подтверждено. Старый `PollService` содержит fire-and-forget и не ожидаемые async-операции:
-
-- `Task.Factory.StartNew(async ...)`;
-- `Task.Delay(...)` без `await`;
-- `Parallel.ForEach(... async ...)`;
-- `List.ForEach(async ...)`;
-- блокирующий `CountdownEvent.Wait()`.
+Хотя `ReliablePollService` выбран в DI и сборка проходит, runtime-поведение на реальных или тестовых `IVirtualPort` не подтверждено. Исправленный, но не регистрируемый `PollService` также следует проверить на тех же сценариях до возможного переключения DI.
 
 Проверить активную реализацию на тестовых `IVirtualPort`:
 
