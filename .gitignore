@@ -35,6 +35,7 @@ bld/
 
 # Local Steampower credentials
 /src/apps/Steampower.Settings/appsettings.Local.json
+/src/apps/Steampower.Avalonia/
 /PortMapping.ini
 /*.csv
 *.pcapng
