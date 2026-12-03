@@ -26,6 +26,7 @@ public class
     private List<IVirtualPort>? _virtualPorts;
     private string _initializationMessage = string.Empty;
     private bool _canForceLoadPorts;
+    private bool _isInitializing;
     private bool _timedPollingEnabled;
     private CancellationToken _timedPollingToken;
     private EventHandler<PollTimeArgs>? _timedPollingHandler;
@@ -37,15 +38,26 @@ public class
         get { lock (_sync) return _pollType; }
         private set
         {
+            bool isInitializing;
             bool waitingForInitialization;
             lock (_sync)
             {
                 if (_pollType == value)
                     return;
-                _pollType = value;
-                waitingForInitialization = _canForceLoadPorts;
-                if (!waitingForInitialization)
-                    RequestCancellationLocked();
+                isInitializing = _isInitializing;
+                waitingForInitialization = !isInitializing && _canForceLoadPorts;
+                if (!isInitializing)
+                {
+                    _pollType = value;
+                    if (!waitingForInitialization)
+                        RequestCancellationLocked();
+                }
+            }
+
+            if (isInitializing)
+            {
+                Message = "Режим опроса нельзя изменить во время инициализации портов.";
+                return;
             }
 
             Message = $"Poll mode changed to: {value}";
@@ -62,7 +74,7 @@ public class
         {
             _message = value;
             _logger?.LogInformation(_message);
-            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = StatusAMR, Message = _message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts }));
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = StatusAMR, Message = _message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts, CanChangePollMode = !_isInitializing }));
         }
     }
         
@@ -75,7 +87,7 @@ public class
             _statusService = value;
             _message = $"DevicesProcessingService status changed to: {value}";
             _logger?.LogInformation(_message);
-            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = value, Message = Message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts }));
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = value, Message = Message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts, CanChangePollMode = !_isInitializing }));
         } 
     }   
   
@@ -110,6 +122,7 @@ public class
                 return;
 
             _canForceLoadPorts = false;
+            _isInitializing = true;
             _manualInitializationSignal.Release();
         }
 
@@ -205,31 +218,43 @@ public class
     /// <summary>Загружает виртуальные порты и подписывается на изменение их статусов.</summary>
     public async Task<Status> InitializePortsAsync(CancellationToken token = default)
     {
-        var database = await CheckDbAvailabilityAsync(token);
-        if (!database.IsConnectionAvailable)
-        {
-            _initializationMessage = $"Опрос ожидает подключения: {database.Name} ({database.Endpoint}): {database.ConnectionStatusText}.";
-            return Status.Waited;
-        }
+        lock (_sync)
+            _isInitializing = true;
 
-        await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-        var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
-        var ports = await pollService.GetPorts(PortsFamily.UNKNOWN, token);
-        if (ports.Count == 0)
+        Message = "Инициализация портов опроса...";
+        try
         {
-            _initializationMessage = "Опрос ожидает инициализации: порты не найдены.";
-            return Status.Waited;
-        }
+            var database = await CheckDbAvailabilityAsync(token);
+            if (!database.IsConnectionAvailable)
+            {
+                _initializationMessage = $"Опрос ожидает подключения: {database.Name} ({database.Endpoint}): {database.ConnectionStatusText}.";
+                return Status.Waited;
+            }
 
-        // Подписываемся на событие изменения статуса
-        foreach (var port in ports)
+            await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
+            var pollService = asyncScope.ServiceProvider.GetRequiredService<IPollService>();
+            var ports = await pollService.GetPorts(PortsFamily.UNKNOWN, token);
+            if (ports.Count == 0)
+            {
+                _initializationMessage = "Опрос ожидает инициализации: порты не найдены.";
+                return Status.Waited;
+            }
+
+            // Подписываемся на событие изменения статуса
+            foreach (var port in ports)
+            {
+                port.StatusChanged += DeviceStatusChanged;
+            }
+
+            // Присваиваем snapshot один раз (потом можно безопасно читать)
+            _virtualPorts = ports;
+            return Status.Initialized;
+        }
+        finally
         {
-            port.StatusChanged += DeviceStatusChanged;
+            lock (_sync)
+                _isInitializing = false;
         }
-
-        // Присваиваем snapshot один раз (потом можно безопасно читать)
-        _virtualPorts = ports;
-        return Status.Initialized;
     }
 
     private async Task WaitForForceLoadPortsAsync(CancellationToken token)
@@ -505,8 +530,6 @@ public class
                 catch (OperationCanceledException)
                 {
                     await ResetAfterCancellationAsync(token);
-                    if (_virtualPorts is null && !token.IsCancellationRequested)
-                        await WaitForForceLoadPortsAsync(_linkedCts.Token);
                 }
                 catch (Exception exception)
                 {
@@ -542,6 +565,7 @@ public class
             lock (_sync)
             {
                 _canForceLoadPorts = false;
+                _isInitializing = false;
                 while (_manualInitializationSignal.Wait(0)) { }
                 _linkedCts?.Dispose();
                 _linkedCts = null;
@@ -557,6 +581,7 @@ public class
         lock (_sync)
         {
             _canForceLoadPorts = false;
+            _isInitializing = false;
             while (_manualInitializationSignal.Wait(0)) { }
             _linkedCts?.Dispose();
             _linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);

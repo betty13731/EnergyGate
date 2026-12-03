@@ -36,7 +36,8 @@ bld/
 # Local Steampower credentials
 /src/apps/Steampower.Settings/appsettings.Local.json
 /PortMapping.ini
-/STPE_Duplicates_2026.csv
+/*.csv
+*.pcapng
 /docker/
 !/docker/
 /docker/*

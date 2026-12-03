@@ -43,6 +43,9 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     [ObservableProperty]
     private bool canForceLoadPorts;
 
+    [ObservableProperty]
+    private bool canChangePollMode;
+
     public AMRViewModel(
         Action<Action> dispatchToUi,
         ILogger<AMRViewModel> logger)
@@ -95,9 +98,11 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
         _dispatchToUi(() =>
         {
             CanForceLoadPorts = message.Item.CanForceLoadPorts;
+            CanChangePollMode = message.Item.CanChangePollMode;
+            if (PollType != message.Item.PollType)
+                PollType = message.Item.PollType;
             if (message.Item.ServiceStatus != Status.Initialized) return;
 
-            PollType = message.Item.PollType;
             _ = LoadDeviceItemsAsync();
         });
     }

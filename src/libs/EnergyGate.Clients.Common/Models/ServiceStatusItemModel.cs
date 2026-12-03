@@ -6,6 +6,7 @@ public class ServiceStatusItem
     public string Message { get; set; }
     public PollMode PollType { get; set; }
     public bool CanForceLoadPorts { get; set; }
+    public bool CanChangePollMode { get; set; }
 }
 
 

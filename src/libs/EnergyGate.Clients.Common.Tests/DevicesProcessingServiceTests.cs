@@ -166,9 +166,45 @@ public class DevicesProcessingServiceTests
         }
     }
 
+    [TestMethod]
+    public async Task DoWorkAsync_ModeChangeDuringPortInitialization_IsRejected()
+    {
+        using var stop = new CancellationTokenSource();
+        var poll = new FakePoll { CancelFirstGetPorts = true, ReturnNoPorts = true };
+        using var provider = new ServiceCollection()
+            .AddSingleton<IPollService>(poll)
+            .BuildServiceProvider();
+        var gateway = new SequentialDataGateway(firstCheckFails: false);
+        var service = new DevicesProcessingService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new FakeTimer(),
+            gateway,
+            null);
+        Task work = service.DoWorkAsync(stop.Token);
+        try
+        {
+            await poll.FirstGetPortsStarted.Task.WaitAsync(Timeout);
+            WeakReferenceMessenger.Default.Send(new ChangePollModeMessage(PollMode.All));
+
+            Assert.AreEqual(PollMode.None, service.PollType);
+            Assert.IsFalse(poll.FirstGetPortsToken.IsCancellationRequested);
+            Assert.AreEqual(1, gateway.CheckCount);
+            Assert.AreEqual(1, poll.GetPortsCalls);
+        }
+        finally
+        {
+            stop.Cancel();
+            await work.WaitAsync(Timeout);
+            WeakReferenceMessenger.Default.UnregisterAll(service);
+        }
+    }
+
     private sealed class SequentialDataGateway : IDataGateway
     {
+        private readonly bool _firstCheckFails;
         private int _checkCount;
+
+        public SequentialDataGateway(bool firstCheckFails = true) => _firstCheckFails = firstCheckFails;
 
         public int CheckCount => Volatile.Read(ref _checkCount);
         public IDeviceDataGateway DeviceData => throw new NotSupportedException();
@@ -181,6 +217,7 @@ public class DevicesProcessingServiceTests
             CancellationToken cancellationToken = default)
         {
             var checkCount = Interlocked.Increment(ref _checkCount);
+            var isUnavailable = _firstCheckFails && checkCount == 1;
 
             IReadOnlyList<DatabaseAvailabilityDto> result =
             [
@@ -189,8 +226,8 @@ public class DevicesProcessingServiceTests
                     Name = "Основная БД",
                     ConnectionStatus = new ObjectStatus
                     {
-                        ObjStatus = checkCount == 1 ? Status.Failed : Status.Success,
-                        Message = checkCount == 1 ? "Недоступна" : "Подключение установлено"
+                        ObjStatus = isUnavailable ? Status.Failed : Status.Success,
+                        Message = isUnavailable ? "Недоступна" : "Подключение установлено"
                     }
                 }
             ];
@@ -246,8 +283,12 @@ public class DevicesProcessingServiceTests
         public TaskCompletionSource TimedStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource GetPortsStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource FirstGetPortsStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool CancelFirstGetPorts { get; init; }
         public bool ReturnNoPorts { get; init; }
-        public int GetPortsCalls { get; private set; }
+        private int _getPortsCalls;
+        public int GetPortsCalls => Volatile.Read(ref _getPortsCalls);
+        public CancellationToken FirstGetPortsToken { get; private set; }
         public int TimedCalls { get; private set; }
         public DateTime? ScheduledTime { get; private set; }
         public Intervals ScheduledInterval { get; private set; }
@@ -271,14 +312,22 @@ public class DevicesProcessingServiceTests
             // Simulate a non-cooperative long operation; the service must still await it.
             await Release.Task;
         }
-        public Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
+        public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
         {
-            GetPortsCalls++;
+            var call = Interlocked.Increment(ref _getPortsCalls);
+            if (call == 1)
+            {
+                FirstGetPortsToken = Cancel;
+                FirstGetPortsStarted.TrySetResult();
+                if (CancelFirstGetPorts)
+                    await Task.Delay(System.Threading.Timeout.Infinite, Cancel);
+            }
+
+            GetPortsStarted.TrySetResult();
             if (!ReturnNoPorts)
                 throw new InvalidOperationException("Port discovery is not part of this test.");
 
-            GetPortsStarted.TrySetResult();
-            return Task.FromResult(new List<IVirtualPort>());
+            return new List<IVirtualPort>();
         }
     }
 }
