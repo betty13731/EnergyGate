@@ -141,6 +141,13 @@ public enum DeviceDataMode
     Direct,
     WebApi
 }
+
+/// <summary>Выбирает набор баз данных для проверки доступности.</summary>
+public enum DatabaseAvailabilityScope
+{
+    Primary,
+    All
+}
 /// <summary>Семейство прибора учета.</summary>
 public enum PointsFamily
 {

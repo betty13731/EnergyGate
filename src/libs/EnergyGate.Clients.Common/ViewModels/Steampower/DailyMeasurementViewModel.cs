@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using EnergyGate.Clients.Common.Models;
+using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;

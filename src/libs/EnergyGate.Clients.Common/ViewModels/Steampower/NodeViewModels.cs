@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using EnergyGate.Clients.Common.Models;
+using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
 using System.Runtime.CompilerServices;
 
@@ -31,7 +31,7 @@ public abstract partial class NodeViewModel : ViewModelBase
         set
         {
             if (!SetProperty(ref isSelected, value) || !value) return;
-            WeakReferenceMessenger.Default.Send(new SteampowerNodeSelectedMessage(this));
+            WeakReferenceMessenger.Default.Send(new NodeSelectedMessage(this));
         }
     }
     private bool isExpanded;
@@ -207,4 +207,4 @@ public class WorkspaceNodeViewModel(WorkspaceNodeModel model) : NodeViewModel(mo
 }
 
 /// <summary>Сообщает о выбранном пользователем узле Steampower.</summary>
-public record SteampowerNodeSelectedMessage(NodeViewModel? Node);
+        public record NodeSelectedMessage(NodeViewModel? Node);

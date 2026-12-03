@@ -22,9 +22,6 @@ public class DirectDeviceDataGateway : IDeviceDataGateway
         _pointDataService = pointDataService;
     }
 
-    public Task<DatabaseAvailabilityDto> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
-        _virtualPortService.CheckAvailabilityAsync(cancellationToken);
-
     public Task<IEnumerable<VirtualPortDto>?> GetPortsAsync(CancellationToken cancellationToken = default) =>
         _virtualPortService.GetAllPorts(cancellationToken);
 

@@ -1,4 +1,5 @@
 ﻿using EnergyGate.Common.Options;
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.Core.DataAccess.Context;
@@ -17,8 +18,12 @@ public static class AddDbContextHostBuilderExtensions
 {
     public static IHostBuilder AddDbContext(this IHostBuilder host)
     {
-        host.ConfigureServices((context, services) =>        
-           ConfigureDbContext(services, context.Configuration));
+        host.ConfigureServices((context, services) =>
+        {
+            var mode = context.Configuration.GetSection("DeviceData").Get<DeviceDataOptions>()?.Mode ?? DeviceDataMode.Direct;
+            if (mode == DeviceDataMode.Direct)
+                ConfigureDbContext(services, context.Configuration);
+        });
 
         return host;
     }

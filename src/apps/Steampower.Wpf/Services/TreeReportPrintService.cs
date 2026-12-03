@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using EnergyGate.Clients.Common.Models;
 using Steampower.Wpf.Converters;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using Steampower.Wpf.ViewModels.Dialogs;
 
 namespace Steampower.Wpf.Services;

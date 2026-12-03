@@ -1,16 +1,18 @@
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
+using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
 using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace Steampower.Wpf.Services;
 
 /// <summary>Связывает общие экспортные и диалоговые контракты с реализациями WPF.</summary>
 public class SteampowerUiServices(
-    ISteampowerReportExportService exportService,
+    IReportExportService exportService,
     IReportPdfExportService pdfExportService,
-    IDialogService dialogService) : ISteampowerUiServices
+    IDialogService dialogService) : IUiServices
 {
     public void ExportReport(string filePath, string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows) =>
         exportService.ExportReport(filePath, sheetName, headers, rows);

@@ -5,8 +5,10 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Messages.Steampower;
-using EnergyGate.Clients.Common.Services;
+using EnergyGate.Clients.Common.HostBuilderExtensions.Steampower;
+using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using Steampower.Wpf.Services;
 using Microsoft.Extensions.Configuration;
@@ -17,7 +19,7 @@ namespace Steampower.Wpf;
 /// <summary>Конфигурирует WPF-клиент Steampower и поднимает главное окно.</summary>
 public partial class App : Application
 {
-	private SteampowerWorkflowCoordinator? workflowCoordinator;
+	private WorkflowCoordinator? workflowCoordinator;
 
 	public App()
 	{
@@ -38,11 +40,11 @@ public partial class App : Application
 		services.AddSingleton<ExcelSaveDialogService>();
 		services.AddSingleton<DialogMessageHandler>();
 		services.AddSingleton<CalculationWorkflowDialogService>();
-		services.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
+		services.AddSingleton<IUiServices, SteampowerUiServices>();
 		services.AddSingleton<IReportExportDialogService, WpfReportExportDialogService>();
 		services.AddSingleton(sp => new MainWindow
 		{
-			DataContext = sp.GetRequiredService<SteampowerViewModel>()
+			DataContext = sp.GetRequiredService<MainViewModel>()
 		});
 		return services.BuildServiceProvider();
 	}
@@ -54,7 +56,7 @@ public partial class App : Application
 		base.OnStartup(e);
 		try
 		{
-			workflowCoordinator = Ioc.Default.GetRequiredService<SteampowerWorkflowCoordinator>();
+			workflowCoordinator = Ioc.Default.GetRequiredService<WorkflowCoordinator>();
 			var request = new ClearCalculationCacheRequest();
 			Ioc.Default.GetRequiredService<IMessenger>().Send(request);
 			if (!request.HasReceivedResponse)

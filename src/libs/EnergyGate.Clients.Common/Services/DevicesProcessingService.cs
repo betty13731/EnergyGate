@@ -19,7 +19,7 @@ public class
     private readonly IMessenger _messenger;
     private readonly IServiceScopeFactory _factory;
     private readonly ITimeService _timeService;
-    private readonly IDeviceDataGateway _deviceDataGateway;
+    private readonly IDataGateway _dataGateway;
     private readonly SemaphoreSlim _databaseAvailabilityGate = new(1, 1);
 
     private List<IVirtualPort>? _virtualPorts;
@@ -81,13 +81,13 @@ public class
     private readonly ILogger<DevicesProcessingService>? _logger;
     
     public DevicesProcessingService(IServiceScopeFactory factory, ITimeService timeService,
-       IDeviceDataGateway deviceDataGateway,
+       IDataGateway dataGateway,
        ILogger<DevicesProcessingService>? logger)
     {
         _logger = logger;
         _timeService = timeService;
         _factory = factory;
-        _deviceDataGateway = deviceDataGateway;
+        _dataGateway = dataGateway;
         _messenger = WeakReferenceMessenger.Default;        
         _messenger.Register<DeviceItemsRequestMessage>(this, DeviceItemsReply);
         _messenger.Register<DatabaseAvailabilityRequestMessage>(this, DatabaseAvailabilityReply);
@@ -103,7 +103,8 @@ public class
             DatabaseAvailabilityDto database;
             try
             {
-                database = await _deviceDataGateway.CheckDatabaseAvailabilityAsync(token);
+                database = (await _dataGateway.CheckDatabaseAvailabilityAsync(
+                    DatabaseAvailabilityScope.Primary, token)).Single();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

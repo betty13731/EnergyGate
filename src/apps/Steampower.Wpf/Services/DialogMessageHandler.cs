@@ -1,7 +1,9 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Messages.Dialogs;
+using EnergyGate.Clients.Common.Messages.Steampower;
 using Steampower.Wpf.Views.Dialogs;
 
 namespace Steampower.Wpf.Services;

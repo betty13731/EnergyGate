@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
-using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
 
 namespace Steampower.Avalonia.Views.Dialogs;
 

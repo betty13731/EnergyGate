@@ -1,6 +1,7 @@
 using System.Windows.Documents;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using Steampower.Wpf.Services;
 

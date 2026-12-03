@@ -1,10 +1,24 @@
 using CommunityToolkit.Mvvm.Messaging.Messages;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Models;
+using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Clients.Common.Messages.Steampower;
+
+public class RunCalculationWorkflowRequest(
+    string title,
+    IReadOnlyList<string> stages,
+    SteampowerPeriodPrecheckResult precheck,
+    Func<ICalculationWorkflowSession, Task> workflow) : AsyncRequestMessage<bool>
+{
+    public string Title { get; } = title;
+    public IReadOnlyList<string> Stages { get; } = stages;
+    public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
+    public Func<ICalculationWorkflowSession, Task> Workflow { get; } = workflow;
+}
 
 /// <summary>
 /// Асинхронный запрос на загрузку и расчёт периода Steampower через шину сообщений.

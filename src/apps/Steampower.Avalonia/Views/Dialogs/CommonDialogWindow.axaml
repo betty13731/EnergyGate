@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:icons="using:EnergyGate.Clients.Common.Assets"
         xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Dialogs"
+        xmlns:steampowerVm="using:EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs"
         xmlns:views="using:Steampower.Avalonia.Views.Dialogs"
         xmlns:reportVm="using:Steampower.Avalonia.ViewModels.Dialogs"
         x:Class="Steampower.Avalonia.Views.Dialogs.CommonDialogWindow"
@@ -10,13 +11,13 @@
         ShowInTaskbar="False"
         Background="White">
     <Window.DataTemplates>
-        <DataTemplate DataType="{x:Type vm:TemplateNodeEditorViewModel}">
+        <DataTemplate DataType="{x:Type steampowerVm:TemplateNodeEditorViewModel}">
             <views:TemplateNodeEditorView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:PointStateAuditViewModel}">
+        <DataTemplate DataType="{x:Type steampowerVm:PointStateAuditViewModel}">
             <views:PointStateAuditView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:CalculationWorkflowViewModel}">
+        <DataTemplate DataType="{x:Type steampowerVm:CalculationWorkflowViewModel}">
             <views:CalculationWorkflowView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:MessageDialogViewModel}">

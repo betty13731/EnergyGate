@@ -1,7 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 using AutoMapper;
 using EnergyGate.Common.Enums;
-using EnergyGate.Common.Options;
 using EnergyGate.Core.Domen.Entities;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -15,23 +14,13 @@ public class VirtualPortService:IVirtualPortService
 {
     private readonly IMapper _mapper;
     protected readonly IDbContextFactory<DevicesContext> _dbContextFactory;
-    private readonly DbConnectionOptions _dbOptions;
     public VirtualPortService(
         IMapper mapper,
-        IDbContextFactory<DevicesContext> dbContextFactory,
-        DbConnectionOptions dbOptions)
+        IDbContextFactory<DevicesContext> dbContextFactory)
     { 
         _dbContextFactory = dbContextFactory;
         _mapper = mapper;
-        _dbOptions = dbOptions;
     }
-
-    public Task<DatabaseAvailabilityDto> CheckAvailabilityAsync(CancellationToken cancellationToken = default) =>
-        _dbContextFactory.CheckAvailabilityAsync(
-            "Основная БД",
-            _dbOptions.Server ?? string.Empty,
-            _dbOptions.Port,
-            cancellationToken);
 
     public async Task<IEnumerable<VirtualPortDto>?> GetAllPorts(CancellationToken Cancel = default)
     {
@@ -51,25 +40,25 @@ public class VirtualPortService:IVirtualPortService
     public async Task<IReadOnlyList<VirtualPortSummaryDto>> GetPortSummariesAsync(CancellationToken cancellationToken = default)
     {
         using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entities = await dbContext.VirtualPorts
+        var counters = dbContext.AccPoints.IgnoreQueryFilters();
+        var ports = await dbContext.VirtualPorts
             .AsNoTracking()
             .OrderByDescending(port => port.Family)
-            .ToListAsync(cancellationToken);
-        var counterCounts = await dbContext.AccPoints
-            .AsNoTracking()
-            .GroupBy(counter => counter.VirtualPortId)
-            .Select(group => new
+            .Select(port => new
             {
-                PortId = group.Key,
-                Available = group.Count(counter => counter.Active),
-                Unavailable = group.Count(counter => !counter.Active)
+                port.Id,
+                port.Name,
+                port.CoordinatesJson,
+                port.Location,
+                port.Family,
+                port.Alias,
+                port.Connect,
+                AvailableCounterCount = counters.Count(counter => counter.VirtualPortId == port.Id && counter.Active),
+                UnavailableCounterCount = counters.Count(counter => counter.VirtualPortId == port.Id && !counter.Active)
             })
-            .ToDictionaryAsync(count => count.PortId, cancellationToken);
+            .ToListAsync(cancellationToken);
 
-        return entities.Select(port =>
-        {
-            counterCounts.TryGetValue(port.Id, out var counts);
-            return new VirtualPortSummaryDto(
+        return ports.Select(port => new VirtualPortSummaryDto(
                 port.Id,
                 port.Name,
                 port.CoordinatesJson,
@@ -77,9 +66,9 @@ public class VirtualPortService:IVirtualPortService
                 port.Family,
                 port.Alias.Alias,
                 port.Connect,
-                counts?.Available ?? 0,
-                counts?.Unavailable ?? 0);
-        }).ToList();
+                port.AvailableCounterCount,
+                port.UnavailableCounterCount))
+            .ToList();
     }
 
     public async IAsyncEnumerable<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(
@@ -133,41 +122,6 @@ public class VirtualPortService:IVirtualPortService
             .ThenBy(counter => counter.Id)
             .Select(counter => new PortCounterDto(counter.Id, counter.Name, counter.Addr, counter.Active))
             .ToListAsync(cancellationToken);
-    }
-
-    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByIp(string ip = "", CancellationToken Cancel = default)
-    {
-        if (string.IsNullOrWhiteSpace(ip))
-            return await GetAllPorts(Cancel);
-
-        using var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel);
-
-        // SplitQuery предотвращает декартово умножение коллекций DevTypes и Params.
-        var entities = await dbContext.VirtualPorts
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(p => p.NetAddress.StartsWith(ip))
-                    .OrderByDescending(o => o.Family)
-                    .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes)
-                    .Include(a => a.AccPoints).ThenInclude(p => p.Params)
-                    .ToListAsync(Cancel);
-
-        return _mapper.Map<List<VirtualPortDto>>(entities);
-    }
-    public async Task<IEnumerable<VirtualPortDto>?> GetPortsByType(PortsFamily type = PortsFamily.UNKNOWN, CancellationToken Cancel = default)
-    {
-        using var dbContext = await _dbContextFactory.CreateDbContextAsync(Cancel);
-
-        var entities = await dbContext.VirtualPorts
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(p => p.Family == type)
-                    .OrderByDescending(o => o.Family)
-                    .Include(a => a.AccPoints).ThenInclude(p => p.DevTypes)
-                    .Include(a => a.AccPoints).ThenInclude(p => p.Params)
-                    .ToListAsync(Cancel);
-
-        return _mapper.Map<List<VirtualPortDto>>(entities);
     }
 
     public async Task UpdatePortSchematicCoordinates(

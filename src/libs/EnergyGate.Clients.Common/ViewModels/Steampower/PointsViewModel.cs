@@ -2,22 +2,24 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Formatting;
+using EnergyGate.Clients.Common.Models.Steampower;
+using EnergyGate.Clients.Common.Formatting.Steampower;
 using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
 /// <summary>Предоставляет список приборов, дневную расшифровку и график точки.</summary>
 public partial class PointsViewModel : WorkspaceViewModel
 {
-    private readonly ISteampowerReportExportService excelExportService;
+    private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly ISteampowerReportPreviewService reportPreviewService;
+    private readonly IReportPreviewService reportPreviewService;
     private DailyChartData? chartData;
     private bool chartDataIsCurrent;
 
-    public PointsViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
+    public PointsViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
@@ -125,17 +127,17 @@ public partial class PointsViewModel : WorkspaceViewModel
     [
         point.IdAddressDisplay,
         point.Name,
-        SteampowerNumberFormat.Format(point.StartReading, 1),
-        SteampowerNumberFormat.Format(point.EndReading, 1),
-        SteampowerNumberFormat.Format(point.MeterConsumption, 0),
-        SteampowerNumberFormat.Format(point.Klf, 1),
-        SteampowerNumberFormat.Format(point.KlfConsumption, 0),
-        SteampowerNumberFormat.Format(point.ArchiveProfile, 0),
-        SteampowerNumberFormat.Format(point.Difference, 0),
-        SteampowerNumberFormat.Format(point.ApC, 0),
-        SteampowerNumberFormat.Format(point.Cnst, 2),
-        SteampowerNumberFormat.Format(point.Coefficient, 2),
-        SteampowerNumberFormat.Format(point.CalculatedConsumption, 0),
+        NumberFormat.Format(point.StartReading, 1),
+        NumberFormat.Format(point.EndReading, 1),
+        NumberFormat.Format(point.MeterConsumption, 0),
+        NumberFormat.Format(point.Klf, 1),
+        NumberFormat.Format(point.KlfConsumption, 0),
+        NumberFormat.Format(point.ArchiveProfile, 0),
+        NumberFormat.Format(point.Difference, 0),
+        NumberFormat.Format(point.ApC, 0),
+        NumberFormat.Format(point.Cnst, 2),
+        NumberFormat.Format(point.Coefficient, 2),
+        NumberFormat.Format(point.CalculatedConsumption, 0),
         point.DataShort,
         point.ComPort
     ]);
@@ -163,7 +165,7 @@ public partial class PointsViewModel : WorkspaceViewModel
             var rows = SelectedDailyRows.Where(row => row.Date >= periodStart && row.Date <= period.Date).OrderBy(row => row.Date).ToList();
             var total = rows.FirstOrDefault()?.PeriodTotal;
             return total.HasValue
-                ? $"{(point.Data == DataType.Power ? "Σ" : "Δ")} {SteampowerNumberFormat.Format(total.Value, 0)}"
+                ? $"{(point.Data == DataType.Power ? "Σ" : "Δ")} {NumberFormat.Format(total.Value, 0)}"
                 : string.Empty;
         }
     }

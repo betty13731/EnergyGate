@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Common.Enums;

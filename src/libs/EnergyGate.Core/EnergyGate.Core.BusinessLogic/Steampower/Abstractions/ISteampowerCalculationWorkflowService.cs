@@ -18,9 +18,11 @@ public interface ISteampowerCalculationWorkflowService
     /// <param name="structureChoice">Источник структуры, выбранный пользователем до начала расчёта.</param>
     /// <param name="confirmAsync">Асинхронный запрос подтверждения; реализацию предоставляет клиент.</param>
     /// <param name="reportProgress">Получатель событий этапов и сообщений сценария.</param>
+    /// <param name="businessService">Бизнес-сервис, полученный вызывающей стороной через единый gateway.</param>
     /// <param name="cancellationToken">Токен отмены операций бизнес-сервисов.</param>
     /// <returns>Результат для отображения либо <see langword="null"/>, если пользователь отказался, сценарий остановлен или бизнес-операция завершилась ошибкой.</returns>
     Task<SteampowerCalculationWorkflowResult?> RunAsync(
+        ISteampowerBusinessService businessService,
         ReportPeriod period,
         bool forceReload,
         bool deleteArchiveAndCache,

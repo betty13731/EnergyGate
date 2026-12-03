@@ -3,9 +3,11 @@ using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Formatting;
+using EnergyGate.Clients.Common.Models.Steampower;
+using EnergyGate.Clients.Common.Formatting.Steampower;
 using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
@@ -14,13 +16,13 @@ public partial class CalculationViewModel : WorkspaceViewModel
 {
     private readonly HashSet<NodeViewModel> observedNodes = [];
     private bool updatingExpansion;
-    private readonly ISteampowerReportExportService excelExportService;
+    private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
-    private readonly ISteampowerReportPreviewService reportPreviewService;
+    private readonly IReportPreviewService reportPreviewService;
     private IReadOnlyList<WorkspaceNodeViewModel> gridRows = [];
 
-    public CalculationViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, ICalculationWorkflowDialogService calculationWorkflowDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
+    public CalculationViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, ICalculationWorkflowDialogService calculationWorkflowDialogService, IReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
@@ -153,7 +155,7 @@ public partial class CalculationViewModel : WorkspaceViewModel
     }
 
     private static string Format(double? value, string format = "F0") =>
-        SteampowerNumberFormat.Format(value, ParseDecimals(format));
+        NumberFormat.Format(value, ParseDecimals(format));
 
     private static int ParseDecimals(string format) =>
         format.Length > 1 && int.TryParse(format.AsSpan(1), out var decimals) ? decimals : 0;

@@ -2,8 +2,10 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Formatting;
+using EnergyGate.Clients.Common.Models.Steampower;
+using EnergyGate.Clients.Common.Formatting.Steampower;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
@@ -13,15 +15,15 @@ public partial class SummaryViewModel : WorkspaceViewModel
     private readonly HashSet<NodeViewModel> observedTotalNodes = [];
     private bool updatingTotalExpansion;
     private IReadOnlyList<WorkspaceNodeViewModel> totalRows = [];
-    private readonly ISteampowerReportExportService excelExportService;
+    private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly ISteampowerReportPreviewService reportPreviewService;
+    private readonly IReportPreviewService reportPreviewService;
 
     public SummaryViewModel(
-        SteampowerViewModel owner,
-        ISteampowerReportExportService excelExportService,
+        MainViewModel owner,
+        IReportExportService excelExportService,
         IReportFileDialogService saveDialogService,
-        ISteampowerReportPreviewService reportPreviewService) : base(owner)
+        IReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
@@ -113,7 +115,7 @@ public partial class SummaryViewModel : WorkspaceViewModel
                     node => node.DocId == DocumentType.BalanceTotal)
                 .Select(item => (IReadOnlyList<string>)[
                     $"{new string(' ', item.Level * 3)}{item.Node.Name}",
-                    SteampowerNumberFormat.Format(item.Node.TotalValue, 0)
+                    NumberFormat.Format(item.Node.TotalValue, 0)
                 ]).ToList();
         }
     }
@@ -127,7 +129,7 @@ public partial class SummaryViewModel : WorkspaceViewModel
             return FlattenForPrint(nodes.Where(node => !nodeIds.Contains(node.ParentId)),
                     node => node.DocId == DocumentType.BalanceTotal)
                 .Select(item => new ReportPreviewRow(
-                    [item.Node.Name, SteampowerNumberFormat.Format(item.Node.TotalValue, 0)],
+                    [item.Node.Name, NumberFormat.Format(item.Node.TotalValue, 0)],
                     item.Node.Sign,
                     item.Node.HasChildren,
                     item.Level));
@@ -138,11 +140,11 @@ public partial class SummaryViewModel : WorkspaceViewModel
         .Select(node => (IReadOnlyList<string>)[
             node.IdAddressDisplay,
             node.Name,
-            SteampowerNumberFormat.Format(node.StartReading, 1),
-            SteampowerNumberFormat.Format(node.EndReading, 1),
-            SteampowerNumberFormat.Format(node.Accounting, 1),
-            SteampowerNumberFormat.Format(node.Klf, 1),
-            SteampowerNumberFormat.Format(node.KlfConsumption, 0),
+            NumberFormat.Format(node.StartReading, 1),
+            NumberFormat.Format(node.EndReading, 1),
+            NumberFormat.Format(node.Accounting, 1),
+            NumberFormat.Format(node.Klf, 1),
+            NumberFormat.Format(node.KlfConsumption, 0),
             node.DataShort
         ])
         .ToList();

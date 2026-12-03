@@ -1,4 +1,5 @@
 ﻿using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.HostBuilderExtensions.Steampower;
 using EnergyGate.Clients.Common.Services;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Services;
@@ -6,6 +7,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace EnergyGate.Clients.Common.HostBuilderExtensions;
@@ -23,25 +25,42 @@ public static class AddServicesHostBuilderExtensions
        // services.AddScoped<IPollService, PollService>();
         services.AddScoped<IPollService, PollService>();
 
-        var deviceDataOptions = configuration?.GetSection("DeviceData").Get<DeviceDataOptions>() ?? new();
-        if (!Enum.IsDefined(deviceDataOptions.Mode))
-            throw new InvalidOperationException($"Unsupported device data mode: {deviceDataOptions.Mode}.");
-
-        services.AddSingleton(deviceDataOptions);
-        switch (deviceDataOptions.Mode)
-        {
-            case DeviceDataMode.Direct:
-                services.AddSingleton<IDeviceDataGateway, DirectDeviceDataGateway>();
-                break;
-            case DeviceDataMode.WebApi:
-                services.AddSingleton<IDeviceDataGateway, WebApiDeviceDataGatewayStub>();
-                break;
-        }
+        var deviceDataOptions = ConfigureClientDataGateway(services, configuration);
+        if (deviceDataOptions.Mode == DeviceDataMode.Direct)
+            ServicesRegistrationExtensions.ConfigureSteampowerServices(services, configuration);
 
         // Регистрируем реализацию как один синглтон, затем сопоставляем интерфейс
         // и используем тот же экземпляр как хост-сервис.
         services.AddSingleton<TimeService>()
                 .AddSingleton<ITimeService>(sp => sp.GetRequiredService<TimeService>());
               //  .AddHostedService(sp => sp.GetRequiredService<TimeService>());
+    }
+
+    public static DeviceDataOptions ConfigureClientDataGateway(IServiceCollection services, IConfiguration? configuration = null)
+    {
+        var deviceDataOptions = configuration?.GetSection("DeviceData").Get<DeviceDataOptions>() ?? new();
+        if (!Enum.IsDefined(deviceDataOptions.Mode))
+            throw new InvalidOperationException($"Unsupported device data mode: {deviceDataOptions.Mode}.");
+
+        var registeredOptions = services
+            .FirstOrDefault(descriptor => descriptor.ServiceType == typeof(DeviceDataOptions))?
+            .ImplementationInstance as DeviceDataOptions;
+        if (registeredOptions is not null && registeredOptions.Mode != deviceDataOptions.Mode)
+            throw new InvalidOperationException("All client gateway registrations must use the same DeviceData:Mode.");
+
+        services.TryAddSingleton(deviceDataOptions);
+        if (deviceDataOptions.Mode == DeviceDataMode.Direct)
+        {
+            services.TryAddSingleton<IDeviceDataGateway, DirectDeviceDataGateway>();
+            services.TryAddSingleton<IDataGateway, DirectDataGateway>();
+        }
+        else
+        {
+            services.TryAddSingleton<WebApiDataGatewayStub>();
+            services.TryAddSingleton<IDeviceDataGateway>(sp => sp.GetRequiredService<WebApiDataGatewayStub>());
+            services.TryAddSingleton<IDataGateway>(sp => sp.GetRequiredService<WebApiDataGatewayStub>());
+        }
+
+        return deviceDataOptions;
     }
 }

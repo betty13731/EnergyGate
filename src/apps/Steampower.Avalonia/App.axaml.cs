@@ -9,9 +9,11 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
+using EnergyGate.Clients.Common.HostBuilderExtensions.Steampower;
 using EnergyGate.Clients.Common.Messages.Steampower;
-using EnergyGate.Clients.Common.Services;
+using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,13 +56,13 @@ public partial class App : Application
                 serviceCollection.AddSingleton<AvaloniaDialogService>();
                 serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
                 serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
-                serviceCollection.AddSingleton<ISteampowerUiServices, SteampowerUiServices>();
-                serviceCollection.AddSingleton(provider => new MainWindow(provider.GetRequiredService<SteampowerViewModel>()));
+                serviceCollection.AddSingleton<IUiServices, SteampowerUiServices>();
+                serviceCollection.AddSingleton(provider => new MainWindow(provider.GetRequiredService<MainViewModel>()));
 
                 services = serviceCollection.BuildServiceProvider();
                 Ioc.Default.ConfigureServices(services);
                 services.GetRequiredService<AvaloniaDialogMessageHandler>();
-                services.GetRequiredService<SteampowerWorkflowCoordinator>();
+                services.GetRequiredService<WorkflowCoordinator>();
                 var clearCache = new ClearCalculationCacheRequest();
                 _ = services.GetRequiredService<IMessenger>().Send(clearCache);
                 if (!clearCache.HasReceivedResponse)

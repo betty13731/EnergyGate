@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Threading;
-using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
 
 namespace Steampower.Wpf.Views.Dialogs;
 

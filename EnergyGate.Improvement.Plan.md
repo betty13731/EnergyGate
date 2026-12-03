@@ -1,6 +1,10 @@
 # План улучшений EnergyGate
 
-Дата последнего аудита: 2026-11-18
+Исходный аудит: 2026-11-18
+
+Актуализировано: 2026-12-01
+
+Связанные решения и статусы HTTP-перехода ведутся в [едином плане клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md). Этот документ содержит остальные улучшения и тестовые задачи; не дублирует тамошний backlog.
 
 ## Контекст проекта
 
@@ -12,7 +16,7 @@
 - `src/libs/EnergyGate.Core` — доменная модель, EF Core, архив и расчёты;
 - `src/libs/EnergyGate.Clients.Common` — ViewModel, DI и общие клиентские сервисы.
 
-Сборка на момент аудита:
+Сборка на момент исходного аудита:
 
 ```text
 dotnet build EnergyGate.sln --no-restore
@@ -20,32 +24,29 @@ dotnet build EnergyGate.sln --no-restore
 Предупреждений: много; последний полный запуск показал 305 предупреждений.
 ```
 
-Тестовых проектов в решении не найдено.
+С тех пор в solution появился `EnergyGate.Clients.Common.Tests`. Набор покрывает часть планирования/остановки опроса и инфраструктуру клиентов, но тестов непосредственно для `PollService`, `PointDataService` и `CalculationEngine` в нём не найдено. Число предупреждений выше — исторический результат аудита, не текущая проверка.
 
-## Реализовано
+## Реализовано и проверено
 
-Текущая реализация опроса:
+- Физический опрос проверен на приборе; это не подтверждает все режимы и сценарии ошибок.
+- Через DI выбран `PollService`; он использует `IDeviceDataGateway`. `ReliablePollService` существует, но не зарегистрирован и не проверен как runtime-реализация.
+- `IDataGateway` объединяет клиентский доступ; `DeviceData:Mode` выбирает `Direct` или явную WebApi-заглушку. `Direct` — режим по умолчанию; HTTP-запросы пока не реализованы.
+- **Этап 2 Web-плана реализован:** драйверы формируют JSON-параметры команд, Direct-адаптер отображает их на существующий `DbCommandContext`, ответ подтверждает обработку пакета. Подробные границы и ограничения зафиксированы в [едином Web-плане](EnergyGate.WebArchitecture.Plan.md).
+- Проверка доступности БД выполняется через `IDataGateway`: polling запрашивает основную БД, Steampower — обе; запрос Avalonia 12 проходит через `DevicesProcessingService`.
 
-- [`ReliablePollService`](src/libs/EnergyGate.DeviceFactory/Services/ReliablePollService.cs)
+## Принятые решения и исключённое из текущего объёма
 
-Класс реализует `IPollService`, использует ожидаемые асинхронные операции и сейчас выбран в DI вместо старого `PollService`:
-
-- `PeriodicTimer` для циклического опроса;
-- `Task.WhenAll` для параллельного опроса портов;
-- `SemaphoreSlim` для ограничения параллелизма;
-- ожидание сохранения обновлённых точек;
-- корректную передачу `CancellationToken`;
-- изоляцию исключений отдельных портов с продолжением остальных опросов;
-- сохранение обновлённых точек после завершения успешных опросов;
-- проверку фактического соединения с основной БД через `IDeviceDataGateway.CheckDatabaseAvailabilityAsync` перед загрузкой конфигурации.
-
-Старая реализация [`PollService`](src/libs/EnergyGate.DeviceFactory/Services/PollService.cs) оставлена в коде, но не регистрируется. В ней также исправлены fire-and-forget ветви, ожидание таймера и ограничение параллелизма; runtime-поведение пока не проверено. Проверка доступности выполняется одним методом gateway: результат содержит сетевой статус и статус открытия соединения с БД. В Avalonia 12 ViewModel отправляет запрос через Messenger, а `DevicesProcessingService` отвечает результатом gateway.
+- Физический опрос, расписание, подключения и протоколы остаются в клиенте. Перенос опроса в WebService не планируется.
+- Повторная отправка пакетов и дедупликация по `BatchId` не нужны; автоматический retry и скрытый fallback с WebAPI на Direct не добавлять.
+- Этап 2 принят как реализованный без общей транзакции. Частичная запись — задокументированное ограничение, а ACK подтверждает обработку пакета, не успешную фиксацию каждой команды. Атомаризация записи не входит в текущий Web-план; возвращаться к ней только при отдельном требовании all-or-nothing.
+- `ReliablePollService` не является выбранной реализацией. Не считать его текущим путём опроса и не переключать DI без отдельного решения и проверки.
 
 ## Осталось проверить опрос устройств
 
-Хотя `ReliablePollService` выбран в DI и сборка проходит, runtime-поведение на реальных или тестовых `IVirtualPort` не подтверждено. Исправленный, но не регистрируемый `PollService` также следует проверить на тех же сценариях до возможного переключения DI.
+- Полные сценарии Direct и автоматическое покрытие активного `PollService` не завершены. Физическая проверка на приборе уже выполнена.
+- Добавлять/уточнять тесты в существующем `EnergyGate.Clients.Common.Tests`, а не создавать второй тестовый проект без необходимости.
 
-Проверить активную реализацию на тестовых `IVirtualPort`:
+Проверить активный `PollService` на подставных `IVirtualPort` и gateway:
 
 1. отмена циклического опроса;
 2. ошибка одного порта;
@@ -53,42 +54,40 @@ dotnet build EnergyGate.sln --no-restore
 4. сохранение обновлённых точек;
 5. timered-опрос с `Energy` и с `Power`.
 
-## Приоритет 2 — добавить тесты
+## Тесты бизнес-логики и опроса
 
-Создать тестовый проект и покрыть:
+Дополнить существующий тестовый проект:
 
 - [`CalculationEngine`](src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/CalculationEngine.cs): дерево баланса, знаки, коэффициенты, округление;
 - границы отчётного периода;
 - пустые, дублирующиеся и неполные измерения;
 - запись архива и откат транзакции;
-- `ReliablePollService` с mock-портами и mock-gateway.
+- активный `PollService` с mock-портами и mock-gateway.
 
-## Приоритет 3 — сделать пакетную запись атомарной
+## Отложено — атомарность пакетной записи
 
-[`PointDataService.ExecuteBatchCommand`](src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Common/Services/PointDataService.cs) сейчас перехватывает ошибки отдельных команд и выполняет несколько `SaveChangesAsync`. Нужно:
+[`PointDataService.ExecuteBatchCommand`](src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Common/Services/PointDataService.cs) выполняет несколько сохранений и логирует ошибки команд; общая транзакция не используется. Это соответствует текущему решению Web-плана: этап 2 реализован с явно задокументированным ограничением частичной записи.
 
-- использовать одну транзакцию;
-- сохранять пакет одним контролируемым вызовом;
-- возвращать ошибки по командам или пробрасывать исключение;
-- исключить состояние «частично записано, но вызов выглядит успешным».
+Не включать общую транзакцию в текущий backlog WebAPI. Возвращаться к ней только если появится отдельное требование гарантировать «всё или ничего»; тогда пересмотреть поведение ACK и ошибок вместе с критериями API.
 
-## Приоритет 4 — разделить SteampowerBusinessService
+## Отдельное улучшение — декомпозиция SteampowerBusinessService
 
-[`SteampowerBusinessService`](src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/Services/SteampowerBusinessService.cs) слишком велик и совмещает загрузку workspace, расчёты, архив, аудит, дневные данные и кэш. Разделить его на сервисы с узкими интерфейсами после появления тестов.
+**Частично выполнено:** клиентские операции устройств, Steampower и проверки БД сведены под [`IDataGateway`](src/libs/EnergyGate.Clients.Common/Abstractions/Interfaces/IDataGateway.cs). Проверка БД удалена из `IVirtualPortService`, `IArchiveDataService` и `ISteampowerBusinessService`; единая Direct-реализация поддерживает область `Primary` для опроса и `All` для Steampower. Операции портов по-прежнему используют общий `IVirtualPortService`.
 
-## Приоритет 5 — устранить предупреждения
+Остальная декомпозиция остаётся отложенной: [`SteampowerBusinessService`](src/libs/EnergyGate.Core/EnergyGate.Core.BusinessLogic/Steampower/Services/SteampowerBusinessService.cs) по-прежнему совмещает workspace, расчёты, архив, аудит, дневные данные и кэш. Разделять эти сценарии на узкие сервисы после появления соответствующих тестов.
+
+## Поддержка качества сборки
 
 В первую очередь проверить:
 
 - `async void` в сервисах и ViewModel;
-- `CS4014` в [`Steampower.Wpf/App.xaml.cs`](src/apps/Steampower.Wpf/App.xaml.cs);
-- `AVLN3001` для [`CommonDialogWindow.axaml`](src/apps/Steampower.Avalonia/Views/Dialogs/CommonDialogWindow.axaml);
+- перепроверить предупреждения `CS4014` в [`Steampower.Wpf/App.xaml.cs`](src/apps/Steampower.Wpf/App.xaml.cs) и `AVLN3001` для [`CommonDialogWindow.axaml`](src/apps/Steampower.Avalonia/Views/Dialogs/CommonDialogWindow.axaml) по актуальной сборке — коды взяты из аудита 2026-11-18;
 - nullable-предупреждения в драйверах и DTO;
 - неиспользуемые поля.
 
 ## UI и Avalonia
 
-В [`Steampower.Avalonia.csproj`](src/apps/Steampower.Avalonia/Steampower.Avalonia.csproj) compiled bindings отключены. Следует включить их и добавить корректные `x:DataType` в корни View.
+В [`Steampower.Avalonia.csproj`](src/apps/Steampower.Avalonia/Steampower.Avalonia.csproj) compiled bindings по-прежнему отключены (`AvaloniaUseCompiledBindingsByDefault=false`). Включить их и добавить корректные `x:DataType` в корни View после проверки совместимости всех разметок.
 
 Дополнительно:
 
@@ -106,7 +105,7 @@ dotnet build EnergyGate.sln --no-restore
 
 ## Правила продолжения работы
 
-- Перед дальнейшим изменением `ReliablePollService` покрывать тестами отмену и ошибки отдельных портов; runtime-проверка на реальных приборах пока не подтверждена.
-- Не удалять старый `PollService`, пока новый вариант не прошёл сравнительную проверку.
+- Текущий DI использует `PollService`; перед переключением на `ReliablePollService` покрыть кандидата тестами отмены и ошибок отдельных портов и сравнить поведение.
+- Физический опрос проверен на приборе, но это не заменяет тестирование циклических/таймерных сценариев и ошибок.
 - Не изменять `AMRViewModel` без отдельного запроса.
 - Для дневной расшифровки сохранять правила из `AGENTS.md`: границы из `energy`, архивный профиль из суммы часовых `power`.

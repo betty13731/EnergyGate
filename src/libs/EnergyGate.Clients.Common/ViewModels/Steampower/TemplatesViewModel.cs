@@ -1,23 +1,25 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
-using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
-using EnergyGate.Clients.Common.Formatting;
-using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Clients.Common.Messages.Steampower;
+using EnergyGate.Clients.Common.Models.Steampower;
+using EnergyGate.Clients.Common.Formatting.Steampower;
+using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
 /// <summary>Управляет просмотром и редактированием шаблонов баланса и СПП.</summary>
 public partial class TemplatesViewModel : WorkspaceViewModel
 {
-    private readonly ISteampowerReportExportService excelExportService;
+    private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
     private readonly ITemplateNodeEditorService templateNodeEditorDialogService;
-    private readonly ISteampowerReportPreviewService reportPreviewService;
+    private readonly IReportPreviewService reportPreviewService;
 
-    public TemplatesViewModel(SteampowerViewModel owner, ISteampowerReportExportService excelExportService, IReportFileDialogService saveDialogService, ITemplateNodeEditorService templateNodeEditorDialogService, ISteampowerReportPreviewService reportPreviewService) : base(owner)
+    public TemplatesViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, ITemplateNodeEditorService templateNodeEditorDialogService, IReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
@@ -47,7 +49,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             item.Node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
             item.Node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
             item.Node.Code1C,
-            SteampowerNumberFormat.Format(item.Node.Koe, 2)
+            NumberFormat.Format(item.Node.Koe, 2)
         ])
         .ToList();
 
@@ -124,7 +126,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             item.Node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
             item.Node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
             item.Node.Code1C,
-            SteampowerNumberFormat.Format(item.Node.Koe, 2)
+            NumberFormat.Format(item.Node.Koe, 2)
         ], item.Node.Sign, item.Node.HasChildren, item.Level, IconColumnIndex: 2,
             IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.HasChildren || item.Node.IsPoint));
 

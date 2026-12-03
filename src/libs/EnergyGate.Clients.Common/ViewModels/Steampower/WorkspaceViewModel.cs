@@ -7,8 +7,8 @@ namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 /// <summary>Общая логика представлений вкладок, связанных с деревом рабочего пространства.</summary>
 public abstract class WorkspaceViewModel : ViewModelBase
 {
-    protected WorkspaceViewModel(SteampowerViewModel owner) { Owner = owner; owner.PropertyChanged += OwnerChanged; }
-    public SteampowerViewModel Owner { get; }
+    protected WorkspaceViewModel(MainViewModel owner) { Owner = owner; owner.PropertyChanged += OwnerChanged; }
+    public MainViewModel Owner { get; }
     public NodeViewModel? SelectedNode { get => Owner.SelectedNode; set { if (Owner.SelectedNode == value) return; Owner.SelectedNode = value; OnPropertyChanged(); } }
 
     /// <summary>Передает отчет в общий workflow сохранения и предпросмотра.</summary>
@@ -56,51 +56,51 @@ public abstract class WorkspaceViewModel : ViewModelBase
 
     private void OwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SteampowerViewModel.SelectedNode))
+        if (e.PropertyName is nameof(MainViewModel.SelectedNode))
         {
             OnPropertyChanged(nameof(SelectedNode));
             if (this is PointsViewModel points) points.RefreshChartData();
         }
-        if (e.PropertyName is nameof(SteampowerViewModel.AllNodes))
+        if (e.PropertyName is nameof(MainViewModel.AllNodes))
         {
             if (this is CalculationViewModel calculation) calculation.RefreshGridRows();
         }
-        if ((e.PropertyName is nameof(SteampowerViewModel.AllNodes)
-                or nameof(SteampowerViewModel.IsBusy)
-                or nameof(SteampowerViewModel.SelectedDate)
-                or nameof(SteampowerViewModel.SelectedChoice)
-                or nameof(SteampowerViewModel.SelectedPeriod))
+        if ((e.PropertyName is nameof(MainViewModel.AllNodes)
+                or nameof(MainViewModel.IsBusy)
+                or nameof(MainViewModel.SelectedDate)
+                or nameof(MainViewModel.SelectedChoice)
+                or nameof(MainViewModel.SelectedPeriod))
             && this is CalculationViewModel calculationCommands)
             calculationCommands.RefreshArchiveCommandStates();
-        if (e.PropertyName is nameof(SteampowerViewModel.PointNodes)) OnPropertyChanged(nameof(PointsViewModel.Rows));
-        if (e.PropertyName is nameof(SteampowerViewModel.SelectedDailyMeasurements))
+        if (e.PropertyName is nameof(MainViewModel.PointNodes)) OnPropertyChanged(nameof(PointsViewModel.Rows));
+        if (e.PropertyName is nameof(MainViewModel.SelectedDailyMeasurements))
         {
             OnPropertyChanged(nameof(PointsViewModel.SelectedDailyRows));
             OnPropertyChanged(nameof(PointsViewModel.PeriodSummaryText));
             if (this is PointsViewModel points) points.RefreshChartData();
         }
-        if (e.PropertyName is nameof(SteampowerViewModel.SelectedPeriod))
+        if (e.PropertyName is nameof(MainViewModel.SelectedPeriod))
         {
             OnPropertyChanged(nameof(PointsViewModel.PeriodSummaryText));
             if (this is PointsViewModel points) points.RefreshChartData();
         }
-        if (e.PropertyName is nameof(SteampowerViewModel.ReportNodes) && this is SppReportViewModel report) report.RefreshRows();
-        if (e.PropertyName is nameof(SteampowerViewModel.TotalNodes) && this is SummaryViewModel summary)
+        if (e.PropertyName is nameof(MainViewModel.ReportNodes) && this is SppReportViewModel report) report.RefreshRows();
+        if (e.PropertyName is nameof(MainViewModel.TotalNodes) && this is SummaryViewModel summary)
         {
             summary.RefreshTotalRows();
             OnPropertyChanged(nameof(SummaryViewModel.TotalNodes));
         }
-        if (e.PropertyName is nameof(SteampowerViewModel.InputNodes)) OnPropertyChanged(nameof(SummaryViewModel.InputNodes));
-        if (e.PropertyName is nameof(SteampowerViewModel.PointOptions))
+        if (e.PropertyName is nameof(MainViewModel.InputNodes)) OnPropertyChanged(nameof(SummaryViewModel.InputNodes));
+        if (e.PropertyName is nameof(MainViewModel.PointOptions))
         {
             OnPropertyChanged(nameof(TemplatesViewModel.PointOptions));
             if (this is TemplatesViewModel templates) templates.RefreshPointNames();
         }
-        if (e.PropertyName == nameof(SteampowerViewModel.SelectedNode) && this is TemplatesViewModel selectedTemplates)
+        if (e.PropertyName == nameof(MainViewModel.SelectedNode) && this is TemplatesViewModel selectedTemplates)
         {
             selectedTemplates.OnSelectionChanged();
             selectedTemplates.RefreshCommandStates();
         }
-        if (e.PropertyName == nameof(SteampowerViewModel.IsBusy) && this is TemplatesViewModel busyTemplates) busyTemplates.RefreshCommandStates();
+        if (e.PropertyName == nameof(MainViewModel.IsBusy) && this is TemplatesViewModel busyTemplates) busyTemplates.RefreshCommandStates();
     }
 }

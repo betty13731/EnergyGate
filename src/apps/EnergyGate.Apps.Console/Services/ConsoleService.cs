@@ -248,8 +248,8 @@ public class ConsoleService : IConsoleService
                 }
                 {
                     await using AsyncServiceScope asyncScope = _factory.CreateAsyncScope();
-                    var gateway = asyncScope.ServiceProvider.GetRequiredService<IDeviceDataGateway>();
-                    var database = await gateway.CheckDatabaseAvailabilityAsync(Token);
+                    var gateway = asyncScope.ServiceProvider.GetRequiredService<IDataGateway>();
+                    var database = (await gateway.CheckDatabaseAvailabilityAsync(DatabaseAvailabilityScope.Primary, Token)).Single();
                     if (!database.IsConnectionAvailable)
                     {
                         ShowError(trayIcon, $"{database.Name} ({database.Endpoint}): {database.ConnectionStatusText}");

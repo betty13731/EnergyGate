@@ -1,7 +1,6 @@
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.Domen.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,13 +21,6 @@ public class ArchiveDataService : IArchiveDataService
         this.contextFactory = contextFactory;
         this.logger = logger;
     }
-
-    public Task<DatabaseAvailabilityDto> CheckAvailabilityAsync(
-        string name,
-        string server,
-        int port,
-        CancellationToken cancellationToken = default) =>
-        contextFactory.CheckAvailabilityAsync(name, server, port, cancellationToken, logger);
 
     public async Task<bool> ArchiveExistsAsync(
         ArchivePeriod choice,

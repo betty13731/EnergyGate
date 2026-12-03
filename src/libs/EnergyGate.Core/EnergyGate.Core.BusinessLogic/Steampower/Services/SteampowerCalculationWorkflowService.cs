@@ -6,8 +6,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 /// <summary>Выполняет сценарий расчёта периода и сообщает о ходе его этапов.</summary>
-public class SteampowerCalculationWorkflowService(
-    ISteampowerBusinessService businessService) : ISteampowerCalculationWorkflowService
+public class SteampowerCalculationWorkflowService : ISteampowerCalculationWorkflowService
 {
     public IReadOnlyList<string> Stages { get; } =
     [
@@ -22,6 +21,7 @@ public class SteampowerCalculationWorkflowService(
     ];
 
     public async Task<SteampowerCalculationWorkflowResult?> RunAsync(
+        ISteampowerBusinessService businessService,
         ReportPeriod period,
         bool forceReload,
         bool deleteArchiveAndCache,

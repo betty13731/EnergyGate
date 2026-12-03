@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Messages.Dialogs;
+using EnergyGate.Clients.Common.Messages.Steampower;
 
 namespace Steampower.Avalonia.Services;
 

@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Threading;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
+using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using Steampower.Wpf.Views.Dialogs;
 
