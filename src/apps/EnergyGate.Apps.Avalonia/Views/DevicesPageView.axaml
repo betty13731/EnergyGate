@@ -27,6 +27,9 @@
           <ComboBox Width="220"
                  ItemsSource="{Binding AMRContext.PollModes}"
                  SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
+					<Button Content="Принудительно загрузить порты"
+									Command="{Binding AMRContext.ForceLoadPortsCommand}"
+									IsEnabled="{Binding AMRContext.CanForceLoadPorts}" />
 				  <!--<u:EnumSelector Width="200"         
             EnumType="{Binding AMRContext.EnumPollType}"
             Value="{Binding AMRContext.PollType, Mode=TwoWay}" />-->	

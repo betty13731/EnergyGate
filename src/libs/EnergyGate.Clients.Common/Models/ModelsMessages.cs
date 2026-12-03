@@ -10,4 +10,5 @@ public class DatabaseAvailabilityRequestMessage : AsyncRequestMessage<bool> { }
 public record DatabaseAvailabilityChangedMessage(DatabaseAvailabilityDto Item);
 public record ServiceStatusItemMessage(ServiceStatusItem Item);
 public record ChangePollModeMessage(PollMode Item);
+public record ForceLoadPortsMessage;
 

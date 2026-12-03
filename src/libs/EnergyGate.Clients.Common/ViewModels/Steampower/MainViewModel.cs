@@ -387,13 +387,16 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             .Where(database => !database.IsConnectionAvailable)
             .Select(database => $"{database.Name} ({database.Endpoint}): {database.ConnectionStatusText}")
             .ToList();
-        if (unavailableDatabases.Count == 0)
+        if (DatabaseAvailability.Count == 2 && unavailableDatabases.Count == 0)
         {
             Message = "Подключения к серверам баз данных доступны.";
             return true;
         }
 
-        Message = $"Загрузка остановлена: нет подключения к {string.Join("; ", unavailableDatabases)}. Повторите запуск кнопкой формирования расчёта.";
+        if (DatabaseAvailability.Count != 2)
+            unavailableDatabases.Add($"Получены статусы {DatabaseAvailability.Count} из 2 баз данных.");
+
+        Message = $"Расчёт остановлен: {string.Join("; ", unavailableDatabases)}.";
         return false;
     }
 

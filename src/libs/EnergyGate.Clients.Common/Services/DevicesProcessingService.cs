@@ -21,9 +21,11 @@ public class
     private readonly ITimeService _timeService;
     private readonly IDataGateway _dataGateway;
     private readonly SemaphoreSlim _databaseAvailabilityGate = new(1, 1);
+    private readonly SemaphoreSlim _manualInitializationSignal = new(0, 1);
 
     private List<IVirtualPort>? _virtualPorts;
     private string _initializationMessage = string.Empty;
+    private bool _canForceLoadPorts;
     private bool _timedPollingEnabled;
     private CancellationToken _timedPollingToken;
     private EventHandler<PollTimeArgs>? _timedPollingHandler;
@@ -35,16 +37,20 @@ public class
         get { lock (_sync) return _pollType; }
         private set
         {
+            bool waitingForInitialization;
             lock (_sync)
             {
                 if (_pollType == value)
                     return;
                 _pollType = value;
-                RequestCancellationLocked();
+                waitingForInitialization = _canForceLoadPorts;
+                if (!waitingForInitialization)
+                    RequestCancellationLocked();
             }
 
             Message = $"Poll mode changed to: {value}";
-            StatusAMR = Status.Stopped;
+            if (!waitingForInitialization)
+                StatusAMR = Status.Stopped;
         }
     }
 
@@ -56,7 +62,7 @@ public class
         {
             _message = value;
             _logger?.LogInformation(_message);
-            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = StatusAMR, Message = _message, PollType = PollType }));
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = StatusAMR, Message = _message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts }));
         }
     }
         
@@ -69,7 +75,7 @@ public class
             _statusService = value;
             _message = $"DevicesProcessingService status changed to: {value}";
             _logger?.LogInformation(_message);
-            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = value, Message = Message, PollType = PollType }));
+            _messenger.Send(new ServiceStatusItemMessage(new ServiceStatusItem() { ServiceStatus = value, Message = Message, PollType = PollType, CanForceLoadPorts = _canForceLoadPorts }));
         } 
     }   
   
@@ -93,6 +99,21 @@ public class
         _messenger.Register<DatabaseAvailabilityRequestMessage>(this, DatabaseAvailabilityReply);
 
         _messenger.Register<ChangePollModeMessage>(this, (r,m) => PollType = m.Item);
+        _messenger.Register<ForceLoadPortsMessage>(this, ForceLoadPortsReply);
+    }
+
+    private void ForceLoadPortsReply(object sender, ForceLoadPortsMessage message)
+    {
+        lock (_sync)
+        {
+            if (!_canForceLoadPorts || _manualInitializationSignal.CurrentCount > 0)
+                return;
+
+            _canForceLoadPorts = false;
+            _manualInitializationSignal.Release();
+        }
+
+        Message = "Запущена принудительная загрузка портов.";
     }
 
     private async Task<DatabaseAvailabilityDto> CheckDbAvailabilityAsync(CancellationToken token = default)
@@ -187,7 +208,7 @@ public class
         var database = await CheckDbAvailabilityAsync(token);
         if (!database.IsConnectionAvailable)
         {
-            _initializationMessage = $"Опрос ожидает подключения: {database.Name} ({database.Endpoint}): {database.ConnectionStatusText}. Повторная попытка через 10 секунд.";
+            _initializationMessage = $"Опрос ожидает подключения: {database.Name} ({database.Endpoint}): {database.ConnectionStatusText}.";
             return Status.Waited;
         }
 
@@ -196,7 +217,7 @@ public class
         var ports = await pollService.GetPorts(PortsFamily.UNKNOWN, token);
         if (ports.Count == 0)
         {
-            _initializationMessage = "Опрос ожидает инициализации: порты не найдены. Повторная попытка через 10 секунд.";
+            _initializationMessage = "Опрос ожидает инициализации: порты не найдены.";
             return Status.Waited;
         }
 
@@ -209,6 +230,25 @@ public class
         // Присваиваем snapshot один раз (потом можно безопасно читать)
         _virtualPorts = ports;
         return Status.Initialized;
+    }
+
+    private async Task WaitForForceLoadPortsAsync(CancellationToken token)
+    {
+        lock (_sync)
+            _canForceLoadPorts = true;
+
+        StatusAMR = Status.Waited;
+        Message = $"{_initializationMessage} Нажмите «Принудительно загрузить порты», чтобы запустить инициализацию.";
+
+        try
+        {
+            await _manualInitializationSignal.WaitAsync(token);
+        }
+        finally
+        {
+            lock (_sync)
+                _canForceLoadPorts = false;
+        }
     }
     private void DeviceStatusChanged(object? sender, DeviceStatusChangedEventArgs? args)
     {
@@ -382,14 +422,13 @@ public class
                         catch (Exception exception)
                         {
                             _logger?.LogError(exception, "Не удалось инициализировать порты опроса.");
-                            _initializationMessage = $"Ошибка инициализации портов: {exception.Message}. Повторная попытка через 10 секунд.";
+                            _initializationMessage = $"Ошибка инициализации портов: {exception.Message}.";
                             StatusAMR = Status.Waited;
                         }
 
-                        if (StatusAMR is not Status.Initialized)
+                        if (StatusAMR != Status.Initialized)
                         {
-                            Message = _initializationMessage;
-                            await Task.Delay(TimeSpan.FromSeconds(10), _linkedCts.Token).ConfigureAwait(false);
+                            await WaitForForceLoadPortsAsync(_linkedCts.Token);
                             continue;
                         }
 
@@ -466,6 +505,8 @@ public class
                 catch (OperationCanceledException)
                 {
                     await ResetAfterCancellationAsync(token);
+                    if (_virtualPorts is null && !token.IsCancellationRequested)
+                        await WaitForForceLoadPortsAsync(_linkedCts.Token);
                 }
                 catch (Exception exception)
                 {
@@ -500,6 +541,8 @@ public class
 
             lock (_sync)
             {
+                _canForceLoadPorts = false;
+                while (_manualInitializationSignal.Wait(0)) { }
                 _linkedCts?.Dispose();
                 _linkedCts = null;
                 _workStarted = false;
@@ -513,6 +556,8 @@ public class
         await StopTimedPollingAsync();
         lock (_sync)
         {
+            _canForceLoadPorts = false;
+            while (_manualInitializationSignal.Wait(0)) { }
             _linkedCts?.Dispose();
             _linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
             _cancellationTask = Task.CompletedTask;

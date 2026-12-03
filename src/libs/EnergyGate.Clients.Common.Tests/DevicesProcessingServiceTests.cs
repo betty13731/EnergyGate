@@ -3,7 +3,10 @@ using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Services;
+using EnergyGate.Common.Abstractions;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Abstractions.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,6 +118,86 @@ public class DevicesProcessingServiceTests
         }
     }
 
+    [TestMethod]
+    public async Task DoWorkAsync_AfterInitializationFailureWaitsForManualPortLoad()
+    {
+        using var stop = new CancellationTokenSource();
+        var poll = new FakePoll { ReturnNoPorts = true };
+        using var provider = new ServiceCollection()
+            .AddSingleton<IPollService>(poll)
+            .BuildServiceProvider();
+        var gateway = new SequentialDataGateway();
+        var service = new DevicesProcessingService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new FakeTimer(),
+            gateway,
+            null);
+        var forceLoadAvailable = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observer = new object();
+        WeakReferenceMessenger.Default.Register<ServiceStatusItemMessage>(observer, (_, message) =>
+        {
+            if (message.Item.CanForceLoadPorts)
+                forceLoadAvailable.TrySetResult();
+        });
+
+        Task work = service.DoWorkAsync(stop.Token);
+        try
+        {
+            await forceLoadAvailable.Task.WaitAsync(Timeout);
+            Assert.AreEqual(1, gateway.CheckCount);
+
+            WeakReferenceMessenger.Default.Send(new ForceLoadPortsMessage());
+            await poll.GetPortsStarted.Task.WaitAsync(Timeout);
+            Assert.AreEqual(2, gateway.CheckCount);
+            Assert.AreEqual(1, poll.GetPortsCalls);
+        }
+        finally
+        {
+            stop.Cancel();
+            try
+            {
+                await work.WaitAsync(Timeout);
+            }
+            finally
+            {
+                WeakReferenceMessenger.Default.UnregisterAll(service);
+                WeakReferenceMessenger.Default.UnregisterAll(observer);
+            }
+        }
+    }
+
+    private sealed class SequentialDataGateway : IDataGateway
+    {
+        private int _checkCount;
+
+        public int CheckCount => Volatile.Read(ref _checkCount);
+        public IDeviceDataGateway DeviceData => throw new NotSupportedException();
+        public ISteampowerBusinessService Steampower => throw new NotSupportedException();
+        public IVirtualPortService VirtualPorts => throw new NotSupportedException();
+        public ITreeSchemaCrudService TreeSchema => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(
+            DatabaseAvailabilityScope scope,
+            CancellationToken cancellationToken = default)
+        {
+            var checkCount = Interlocked.Increment(ref _checkCount);
+
+            IReadOnlyList<DatabaseAvailabilityDto> result =
+            [
+                new DatabaseAvailabilityDto
+                {
+                    Name = "Основная БД",
+                    ConnectionStatus = new ObjectStatus
+                    {
+                        ObjStatus = checkCount == 1 ? Status.Failed : Status.Success,
+                        Message = checkCount == 1 ? "Недоступна" : "Подключение установлено"
+                    }
+                }
+            ];
+            return Task.FromResult(result);
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly ServiceProvider _provider;
@@ -162,6 +245,9 @@ public class DevicesProcessingServiceTests
         public TaskCompletionSource CycledStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource TimedStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource GetPortsStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool ReturnNoPorts { get; init; }
+        public int GetPortsCalls { get; private set; }
         public int TimedCalls { get; private set; }
         public DateTime? ScheduledTime { get; private set; }
         public Intervals ScheduledInterval { get; private set; }
@@ -185,6 +271,14 @@ public class DevicesProcessingServiceTests
             // Simulate a non-cooperative long operation; the service must still await it.
             await Release.Task;
         }
-        public Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default) => throw new InvalidOperationException("Port discovery is not part of this test.");
+        public Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken Cancel = default)
+        {
+            GetPortsCalls++;
+            if (!ReturnNoPorts)
+                throw new InvalidOperationException("Port discovery is not part of this test.");
+
+            GetPortsStarted.TrySetResult();
+            return Task.FromResult(new List<IVirtualPort>());
+        }
     }
 }

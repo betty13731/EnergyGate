@@ -33,6 +33,10 @@
                     SelectedItem="{Binding AMRContext.PollType, Mode=TwoWay}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Padding="10,6"
+                  Content="Принудительно загрузить порты"
+                  Command="{Binding AMRContext.ForceLoadPortsCommand}"
+                  IsEnabled="{Binding AMRContext.CanForceLoadPorts}" />
           <Button Width="36" Height="34" Padding="7"
                   Command="{Binding AMRContext.CheckDatabaseAvailabilityCommand}"
                   ToolTip.Tip="БД">

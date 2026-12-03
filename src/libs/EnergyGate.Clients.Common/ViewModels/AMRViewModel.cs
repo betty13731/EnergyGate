@@ -40,6 +40,9 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
     [ObservableProperty]
     private DatabaseAvailabilityDto databaseAvailability = new DatabaseAvailabilityDto();
 
+    [ObservableProperty]
+    private bool canForceLoadPorts;
+
     public AMRViewModel(
         Action<Action> dispatchToUi,
         ILogger<AMRViewModel> logger)
@@ -50,6 +53,9 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
         _messenger = WeakReferenceMessenger.Default;
         _messenger.RegisterAll(this);
     }
+
+    [RelayCommand]
+    private void ForceLoadPorts() => _messenger.Send(new ForceLoadPortsMessage());
 
     [RelayCommand]
     private async Task CheckDatabaseAvailabilityAsync()
@@ -86,9 +92,11 @@ public partial class AMRViewModel : ViewModelBase, IRecipient<DeviceItemMessage>
 
     public void Receive(ServiceStatusItemMessage message)
     {
-        if (message.Item.ServiceStatus != Status.Initialized) return;
         _dispatchToUi(() =>
         {
+            CanForceLoadPorts = message.Item.CanForceLoadPorts;
+            if (message.Item.ServiceStatus != Status.Initialized) return;
+
             PollType = message.Item.PollType;
             _ = LoadDeviceItemsAsync();
         });
