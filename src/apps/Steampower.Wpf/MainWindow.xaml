@@ -41,19 +41,19 @@
                         <Button Style="{StaticResource IconButtonStyle}" ToolTip="{Binding RefreshButtonToolTip}" Command="{Binding RefreshCommand}">
                         <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сверить точки архива с текущими данными" Command="{Binding AuditPointStateCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сверить расчет с текущими данными" Command="{Binding AuditPointStateCommand}">
                         <Viewbox><Path Data="{DynamicResource AuditIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сохранить архив за выбранный период" Command="{Binding SaveArchiveTreeToolbarCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сохранить расчет" Command="{Binding SaveArchiveTreeToolbarCommand}">
                         <Viewbox><Path Data="{DynamicResource SaveIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить архив за выбранный период" Command="{Binding DeleteArchiveTreeToolbarCommand}">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="Удалить расчет" Command="{Binding DeleteArchiveTreeToolbarCommand}">
                         <Viewbox><Path Data="{DynamicResource DeleteArchiveIcon}" Stroke="#B42318" StrokeThickness="1.4" /></Viewbox>
                     </Button>
                         <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт/Печать PDF/Excel" Command="{Binding ExportSelectedTabCommand}">
                         <Viewbox><Path Data="{DynamicResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
                     </Button>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Проверить доступность серверов и подключение к обеим базам" Command="{Binding CheckDatabaseAvailabilityCommand}">
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Подключение БД" Command="{Binding CheckDatabaseAvailabilityCommand}">
                         <Viewbox><Path Data="{DynamicResource DatabaseIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                 </StackPanel>

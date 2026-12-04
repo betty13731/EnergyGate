@@ -36,7 +36,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     public ObservableCollection<string> LogEntries { get; } = [];
     public ObservableCollection<CalculationStructureOption> StructureOptions { get; } = [];
     public CalculationStructureChoice StructureChoice => SelectedStructureChoice
-        ?? throw new InvalidOperationException("Перед запуском нужно выбрать структуру расчёта.");
+        ?? throw new InvalidOperationException("Выберите структуру расчёта.");
     public Task<bool> WorkflowCompletion => _workflowCompletion.Task;
 
     public bool CanStart => !IsStarted;

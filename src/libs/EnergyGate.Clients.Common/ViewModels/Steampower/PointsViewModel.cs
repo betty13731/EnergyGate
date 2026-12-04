@@ -13,6 +13,7 @@ namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 /// <summary>Предоставляет список приборов, дневную расшифровку и график точки.</summary>
 public partial class PointsViewModel : WorkspaceViewModel
 {
+    private const int DeviceOrderFactor = 10000;
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
     private readonly IReportPreviewService reportPreviewService;
@@ -59,7 +60,10 @@ public partial class PointsViewModel : WorkspaceViewModel
                 "CA" => rows.OrderBy(point => ParseAddress(point.Address)),
                 "Название" => rows.OrderBy(point => point.Name, StringComparer.CurrentCultureIgnoreCase),
                 "Данные" => rows.OrderBy(point => point.DataShort, StringComparer.CurrentCultureIgnoreCase),
-                _ => rows.OrderBy(point => point.DevOrder).ThenBy(point => point.Id)
+                _ => rows.OrderBy(point => point.DevOrder / DeviceOrderFactor)
+                    .ThenBy(point => point.ComPort, StringComparer.CurrentCultureIgnoreCase)
+                    .ThenBy(point => point.DevOrder % DeviceOrderFactor)
+                    .ThenBy(point => point.Id)
             };
             return (SortDescending ? orderedRows.Reverse() : orderedRows).ToList();
         }

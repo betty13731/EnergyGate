@@ -259,7 +259,7 @@ public class SteampowerWorkspaceDataService(
     {
         var orders = points.ToDictionary(
             device => device.Point.Id,
-            device => device.PortOrder * 10000 + (int)(device.Point.Order ?? 0));
+            GetDeviceOrder);
 
         foreach (var node in nodes.Where(node => node.Type == ObjectType.Point))
         {
@@ -304,7 +304,7 @@ public class SteampowerWorkspaceDataService(
         node.Data = point.Data;
         node.Auto = point.Auto ? "r" : "w";
         node.ComPort = GetComPort(device);
-        node.DevOrder = device.PortOrder * 10000;
+        node.DevOrder = GetDeviceOrder(device);
         node.Klf = point.Klf;
         node.Cnst = point.Cnst;
         if (!includeAccounting) return;
@@ -313,5 +313,8 @@ public class SteampowerWorkspaceDataService(
         node.ApC = point.Cnst;
         node.Coefficient = (double?)point.K ?? 0;
     }
+
+    private static int GetDeviceOrder(SteampowerDevicePoint device) =>
+        device.PortOrder * 10000 + (int)(device.Point.Order ?? 0);
 
 }

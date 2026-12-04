@@ -38,6 +38,10 @@ bld/
 /src/apps/Steampower.Avalonia/
 /PortMapping.ini
 /*.csv
+*.xls
+*.xlsx
+*.xlsm
+*.pdf
 *.pcapng
 /docker/
 !/docker/

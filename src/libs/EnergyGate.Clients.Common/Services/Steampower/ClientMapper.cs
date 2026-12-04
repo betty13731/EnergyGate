@@ -65,7 +65,7 @@ internal static class ClientMapper
     {
         Id = source.Id, ParentId = source.ParentId, DocId = source.DocId, Level = source.Level,
         Name = source.Name, ArchivePointName = source.ArchivePointName, Caption = source.Caption, Type = source.Type, Address = source.Address,
-        Sign = source.Sign, TypeId = source.TypeId, TypeIdT = source.TypeIdT, Code1C = source.Code1C, Data = source.Data,
+        Sign = source.Sign, TypeId = source.TypeId, TypeIdT = source.TypeIdT, DevOrder = source.DevOrder, Code1C = source.Code1C, Data = source.Data,
         Auto = source.Auto, ComPort = source.ComPort, Tag = source.Tag, Koe = source.Koe, Klf = source.Klf,
         Ap1 = source.Ap1, Ap2 = source.Ap2, Ap3 = source.Ap3, ApC = source.ApC, Cnst = source.Cnst,
         Calculated = source.Calculated, ReportValue = source.ReportValue, TotalValue = source.TotalValue,

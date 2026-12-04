@@ -103,13 +103,15 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         {
             var cacheName = structureChoice switch
             {
-                CalculationStructureChoice.CurrentTree => "current-tree-workspace-v1",
-                CalculationStructureChoice.StoredArchive => "archived-workspace-v4",
-                _ => "calculated-workspace-v4"
+                CalculationStructureChoice.CurrentTree => "current-tree-workspace-v2",
+                CalculationStructureChoice.StoredArchive => "archived-workspace-v5",
+                _ => "calculated-workspace-v5"
             };
             var cacheKey = SteampowerCacheKeys.Get(cacheName, period);
             if (!forceReload && await _calculationCache.TryGetPermanentAsync<WorkspaceCacheEntry>(cacheKey, cancellationToken) is { } cached)
             {
+                var cachedPoints = await _workspaceDataService.LoadDevicePointsAsync(cancellationToken);
+                _workspaceDataService.LoadDeviceOrder(cachedPoints, cached.Workspace);
                 CalculationEngine.PopulateSppReportValuesFromStoredValues(cached.Workspace);
                 var currentTemplates = await _workspaceDataService.LoadCurrentTreeAsync(cancellationToken, templatesOnly: true);
                 return (cached.Workspace, currentTemplates);
@@ -128,6 +130,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
             {
                 if (!recalculateArchived)
                 {
+                    _workspaceDataService.LoadDeviceOrder(points, workspace);
                     CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
                     await _calculationCache.StoreAsync(cacheKey, new WorkspaceCacheEntry(workspace), cancellationToken);
                     return (workspace, templates);
@@ -148,6 +151,9 @@ public class SteampowerBusinessService : ISteampowerBusinessService
                 _workspaceDataService.LoadDeviceMetadata(points, workspace);
                 await _workspaceDataService.LoadCurrentPointDataAsync(workspace, period, cancellationToken);
             }
+
+            if (archived)
+                _workspaceDataService.LoadDeviceOrder(points, workspace);
 
             if (!archived)
                 CalculationEngine.ApplyDerivedValues(workspace);

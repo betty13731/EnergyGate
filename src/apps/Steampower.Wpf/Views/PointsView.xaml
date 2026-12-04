@@ -14,11 +14,17 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="CalculatedConsumptionCellStyle" TargetType="TextBlock" BasedOn="{StaticResource NumericCellStyle}">
+        <Style x:Key="PointsNumericCellStyle" TargetType="TextBlock" BasedOn="{StaticResource NumericCellStyle}">
+            <Setter Property="Margin" Value="6,0,6,0" />
+        </Style>
+        <Style x:Key="PointsTextCellStyle" TargetType="TextBlock" BasedOn="{StaticResource CenteredCellStyle}">
+            <Setter Property="Margin" Value="6,0,6,0" />
+        </Style>
+        <Style x:Key="CalculatedConsumptionCellStyle" TargetType="TextBlock" BasedOn="{StaticResource PointsNumericCellStyle}">
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="Black" />
         </Style>
-        <Style x:Key="PointFieldCellStyle" TargetType="TextBlock" BasedOn="{StaticResource CenteredCellStyle}">
+        <Style x:Key="PointFieldCellStyle" TargetType="TextBlock" BasedOn="{StaticResource PointsTextCellStyle}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsPoint}" Value="True">
                     <Setter Property="FontWeight" Value="Bold" />
@@ -26,6 +32,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="PointFieldCenteredTextCellStyle" TargetType="TextBlock" BasedOn="{StaticResource CenteredTextCellStyle}">
+            <Setter Property="Margin" Value="6,0,6,0" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsPoint}" Value="True">
                     <Setter Property="FontWeight" Value="Bold" />
@@ -38,6 +45,13 @@
                 <TextBlock Text="Расчёт" HorizontalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
+        <Style x:Key="PointsColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="Padding" Value="5" />
+        </Style>
+        <Style x:Key="PointsCenteredColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource PointsColumnHeaderStyle}">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
     </UserControl.Resources>
     <Border Style="{StaticResource ViewCardStyle}">
         <DockPanel>
@@ -51,12 +65,12 @@
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*" />
-                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="1.8*" />
             </Grid.ColumnDefinitions>
-            <DataGrid x:Name="pointsGrid" Grid.Column="0" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14" RowHeight="26" RowStyle="{StaticResource PointsRowStyle}" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
+            <DataGrid x:Name="pointsGrid" Grid.Column="0" ColumnHeaderStyle="{StaticResource PointsColumnHeaderStyle}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14" RowHeight="26" RowStyle="{StaticResource PointsRowStyle}" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" Width="90" ElementStyle="{StaticResource PointFieldCenteredTextCellStyle}" HeaderStyle="{StaticResource CenteredHeaderStyle}" />
-                    <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" Width="180">
+                    <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" Width="90" ElementStyle="{StaticResource PointFieldCenteredTextCellStyle}" HeaderStyle="{StaticResource PointsCenteredColumnHeaderStyle}" />
+                    <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" Width="300">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource PointFieldCellStyle}">
                                 <Setter Property="FontSize" Value="16" />
@@ -65,19 +79,19 @@
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="Начало" Binding="{Binding StartReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="Конец" Binding="{Binding EndReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="Счётчик" Binding="{Binding MeterConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="66" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="КП" Binding="{Binding Klf, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="42" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="КП×сч." Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="Архив" Binding="{Binding ArchiveProfile, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="65" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="+/−" Binding="{Binding Difference, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="52" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="кВт/ч*24*дн." Binding="{Binding ApC, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="78" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="кВт/ч" Binding="{Binding Cnst, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="52" ElementStyle="{StaticResource NumericCellStyle}" />
-                    <DataGridTextColumn Header="К-т" Binding="{Binding Coefficient, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="45" ElementStyle="{StaticResource NumericCellStyle}" />
+                    <DataGridTextColumn Header="Начало" Binding="{Binding StartReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="Конец" Binding="{Binding EndReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="Счётчик" Binding="{Binding MeterConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="76" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="КП" Binding="{Binding Klf, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="42" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="КП×сч." Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="100" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="Архив" Binding="{Binding ArchiveProfile, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="+/−" Binding="{Binding Difference, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="90" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="кВт/ч*24*дн." Binding="{Binding ApC, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="78" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="кВт/ч" Binding="{Binding Cnst, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="52" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                    <DataGridTextColumn Header="К-т" Binding="{Binding Coefficient, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="45" ElementStyle="{StaticResource PointsNumericCellStyle}" />
                     <DataGridTextColumn Header="Расчёт" Binding="{Binding CalculatedConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource CalculatedConsumptionCellStyle}" />
-                    <DataGridTextColumn Header="Данные" Binding="{Binding DataShort}" Width="50" ElementStyle="{StaticResource PointFieldCellStyle}" />
-                    <DataGridTextColumn Header="Порт" Binding="{Binding ComPort}" Width="60" ElementStyle="{StaticResource PointFieldCellStyle}" />
+                    <DataGridTextColumn Header="Данные" Binding="{Binding DataShort}" Width="60" ElementStyle="{StaticResource PointFieldCellStyle}" />
+                    <DataGridTextColumn Header="Порт" Binding="{Binding ComPort}" Width="120" ElementStyle="{StaticResource PointFieldCellStyle}" />
                 </DataGrid.Columns>
             </DataGrid>
             <Border Grid.Column="1" Background="White" BorderBrush="#DDD8CD" BorderThickness="1" Padding="10" Margin="8,0,0,0">
@@ -88,23 +102,23 @@
                         <RowDefinition Height="2*" />
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Text="Расшифровка выбранной точки по дням" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,8" />
-                    <DataGrid x:Name="dailyRowsGrid" Grid.Row="1" ItemsSource="{Binding SelectedDailyRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14" RowHeight="26" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <DataGrid x:Name="dailyRowsGrid" Grid.Row="1" ColumnHeaderStyle="{StaticResource PointsColumnHeaderStyle}" ItemsSource="{Binding SelectedDailyRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14" RowHeight="26" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=yyyy-MM-dd}" Width="82">
+                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=yyyy-MM-dd}" Width="105">
                             <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource CenteredCellStyle}">
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource PointsTextCellStyle}">
                                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="Начало" Binding="{Binding StartValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="Конец" Binding="{Binding EndValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="Счётчик" Binding="{Binding MeterConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="66" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="КП×сч." Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="Архив" Binding="{Binding ArchiveProfile, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="65" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="+/−" Binding="{Binding Difference, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="52" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="кВт/ч*24" Binding="{Binding ConstantValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource NumericCellStyle}" />
-                        <DataGridTextColumn Header="кВт/ч" Binding="{Binding ConstantPerHour, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="52" ElementStyle="{StaticResource NumericCellStyle}" />
+                        <DataGridTextColumn Header="Начало" Binding="{Binding StartValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="Конец" Binding="{Binding EndValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="100" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="Счётчик" Binding="{Binding MeterConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="90" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="КП×сч." Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="90" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="Архив" Binding="{Binding ArchiveProfile, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="90" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="+/−" Binding="{Binding Difference, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="90" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="кВт/ч*24" Binding="{Binding ConstantValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource PointsNumericCellStyle}" />
+                        <DataGridTextColumn Header="кВт/ч" Binding="{Binding ConstantPerHour, Converter={StaticResource NumberFormatConverter}, ConverterParameter=2}" Width="55" ElementStyle="{StaticResource PointsNumericCellStyle}" />
                         <DataGridTextColumn HeaderTemplate="{StaticResource DailyCalculationHeaderTemplate}" Binding="{Binding CalculatedConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource CalculatedConsumptionCellStyle}" />
                     </DataGrid.Columns>
                     </DataGrid>

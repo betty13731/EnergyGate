@@ -64,11 +64,11 @@ public enum DataType
 /// <summary>Структура, используемая для формирования расчёта.</summary>
 public enum CalculationStructureChoice
 {
-    [Description("Текущая структура (tree_schema): пересчитать по актуальному дереву; если архива нет — создать его после подтверждения.")]
+    [Description("Текущая структура (tree_schema).")]
     CurrentTree,
-    [Description("Структура архива (arch_tree_schema): пересчитать сохранённое дерево без изменения архива.")]
+    [Description("Структура архива (arch_tree_schema)")]
     ArchivedTree,
-    [Description("Сохранённый архив: показать архивные значения без пересчёта.")]
+    [Description("Сохранённый архив:без пересчёта")]
     StoredArchive
 }
 
