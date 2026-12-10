@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              x:Class="Steampower.Avalonia.Views.Dialogs.PointStateAuditView">
+    <UserControl.Styles>
+        <Style Selector="Border.audit-badge">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="LightGray" />
+        </Style>
+        <Style Selector="Border.audit-badge.differences.active">
+            <Setter Property="Background" Value="#FEE4E2" />
+            <Setter Property="BorderBrush" Value="#FDA29B" />
+        </Style>
+        <Style Selector="Border.audit-badge.warnings.active">
+            <Setter Property="Background" Value="#FEF0C7" />
+            <Setter Property="BorderBrush" Value="#FEC84B" />
+        </Style>
+        <Style Selector="TextBlock.audit-badge-text">
+            <Setter Property="Foreground" Value="Gray" />
+        </Style>
+        <Style Selector="TextBlock.audit-badge-text.differences.active">
+            <Setter Property="Foreground" Value="#B42318" />
+        </Style>
+        <Style Selector="TextBlock.audit-badge-text.warnings.active">
+            <Setter Property="Foreground" Value="#B54708" />
+        </Style>
+        <Style Selector="Border.audit-status">
+            <Setter Property="Background" Value="#FEE4E2" />
+        </Style>
+        <Style Selector="Border.audit-status.warning">
+            <Setter Property="Background" Value="#FEF0C7" />
+        </Style>
+        <Style Selector="TextBlock.audit-status-text">
+            <Setter Property="Foreground" Value="#B42318" />
+        </Style>
+        <Style Selector="TextBlock.audit-status-text.warning">
+            <Setter Property="Foreground" Value="#B54708" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{Binding PeriodInfo}" Foreground="#667085" FontSize="13" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Classes="audit-badge differences" Classes.active="{Binding HasDifferences}"
+                        BorderThickness="1" CornerRadius="4" Padding="12,6">
+                    <TextBlock Classes="audit-badge-text differences" Classes.active="{Binding HasDifferences}"
+                               Text="{Binding DifferencesText}" FontWeight="SemiBold" />
+                </Border>
+                <Border Classes="audit-badge warnings" Classes.active="{Binding HasWarnings}"
+                        BorderThickness="1" CornerRadius="4" Padding="12,6">
+                    <TextBlock Classes="audit-badge-text warnings" Classes.active="{Binding HasWarnings}"
+                               Text="{Binding WarningsText}" FontWeight="SemiBold" />
+                </Border>
+                <Border Classes="audit-badge" BorderThickness="1" CornerRadius="4" Padding="12,6">
+                    <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Foreground="#344054" />
+                </Border>
+            </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" Background="#F9FAFB" BorderBrush="#EAECF0" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="Фильтр:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" />
+                <TextBox Grid.Column="1" VerticalContentAlignment="Center" Padding="6,4"
+                         Text="{Binding FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="2" Content="Очистить" MinWidth="75" Margin="8,0,0,0" Command="{Binding ClearFilterCommand}" />
+            </Grid>
+        </Border>
+        <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14"
+                  RowHeight="30" BorderBrush="#EAECF0" BorderThickness="1">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding PointId}" Width="65" />
+                <DataGridTextColumn Header="Точка учёта" Binding="{Binding PointName}" Width="2*" />
+                <DataGridTextColumn Header="Поле" Binding="{Binding Field}" Width="130" />
+                <DataGridTextColumn Header="В архиве" Binding="{Binding ArchivedValue}" Width="1.2*" />
+                <DataGridTextColumn Header="Сейчас" Binding="{Binding CurrentValue}" Width="1.2*" />
+                <DataGridTemplateColumn Header="Статус" Width="130">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border Classes="audit-status" Classes.warning="{Binding IsWarning}"
+                                    CornerRadius="3" Padding="6,2" HorizontalAlignment="Left">
+                                <TextBlock Classes="audit-status-text" Classes.warning="{Binding IsWarning}"
+                                           Text="{Binding Status}" FontWeight="Medium" FontSize="12" />
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10">
+            <Button Content="Копировать в буфер" MinWidth="160" Command="{Binding CopyToClipboardCommand}" />
+            <TextBlock VerticalAlignment="Center" Foreground="#0574AF" Text="{Binding CopyStatus}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

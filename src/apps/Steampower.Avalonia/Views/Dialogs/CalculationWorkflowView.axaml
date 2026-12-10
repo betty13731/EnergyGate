@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              x:Class="Steampower.Avalonia.Views.Dialogs.CalculationWorkflowView">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
+        <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" />
+        <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
+                IsVisible="{Binding IsSettingsVisible}">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
+                <ComboBox ItemsSource="{Binding StructureOptions}" HorizontalAlignment="Left"
+                          DisplayMemberBinding="{Binding Label}"
+                          SelectedValueBinding="{Binding Choice}"
+                          SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
+                          IsEnabled="{Binding CanStart}" />
+              <CheckBox Content="Удалить архив из базы и кеша"
+                 IsChecked="{Binding DeleteArchiveAndCache, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
+                 IsVisible="{Binding IsDeleteOptionVisible}" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Stages}" IsHitTestVisible="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+        <Grid Grid.Row="3">
+            <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
+                    IsVisible="{Binding IsBooleanConfirmation}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Content="Да" MinWidth="70" Command="{Binding ConfirmYesCommand}" HorizontalContentAlignment="Center"/>
+                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" HorizontalContentAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Text="{Binding FooterMessage}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       IsVisible="{Binding IsFinished}" />
+        </Grid>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Начать" IsDefault="True" MinWidth="100" Command="{Binding StartCommand}"
+                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}" HorizontalContentAlignment="Center"/>
+            <Button Content="Отмена" IsCancel="True" MinWidth="100" Command="{Binding CancelWorkflowCommand}"
+                    IsVisible="{Binding CanCancel}" HorizontalContentAlignment="Center"/>
+            <Button Content="Закрыть" IsDefault="True" MinWidth="100" Command="{Binding CloseDialogCommand}"
+                    IsVisible="{Binding IsFinished}" HorizontalContentAlignment="Center"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

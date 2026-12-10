@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             xmlns:converters="using:Steampower.Avalonia.Converters"
+             xmlns:behaviors="using:Steampower.Avalonia.Behaviors"
+             x:Class="Steampower.Avalonia.Views.PortSchemeView"
+             x:DataType="vm:PortSchemeViewModel">
+    <UserControl.Resources>
+        <converters:PortAvailabilityColorConverter x:Key="PortAvailabilityColorConverter" />
+        <DataTemplate x:Key="PortSchemeMarkerTemplate" x:DataType="vm:PortSchemeMarker">
+            <Grid>
+                <Button x:Name="MarkerButton" Classes="port-scheme-marker" Width="24" Height="26"
+                        Padding="0" Background="Transparent" BorderThickness="0"
+                        Focusable="True" Cursor="Hand" ToolTip.ShowDelay="350"
+                        Command="{Binding $parent[ItemsControl].DataContext.ToggleCounterPopupCommand}"
+                        CommandParameter="{Binding PortId}">
+                    <ToolTip.Tip>
+                        <ContentControl Content="{Binding}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:PortSchemeMarker">
+                                    <StackPanel MaxWidth="320" Spacing="4">
+                                        <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Foreground="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}" />
+                                        <TextBlock Text="{Binding Location}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ToolTip.Tip>
+                    <Grid Classes="port-marker-shape" Width="16" Height="20">
+                        <Path Classes="port-marker" Classes.pending="{Binding IsPending}"
+                              Stretch="Fill" Stroke="White" StrokeThickness="1"
+                              Data="M 12,1 C 5.9,1 1,5.9 1,12 C 1,19 8,28.5 12,31 C 16,28.5 23,19 23,12 C 23,5.9 18.1,1 12,1 Z"
+                              Fill="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}" />
+                        <Ellipse Width="5" Height="5" Fill="White" VerticalAlignment="Top" Margin="0,3" />
+                    </Grid>
+                </Button>
+                <Popup IsOpen="{Binding IsCountersPopupOpen}"
+                       PlacementTarget="{Binding #MarkerButton}" Placement="Bottom">
+                    <Border Background="White" BorderBrush="#98A2B3" BorderThickness="1" Padding="10"
+                            MaxWidth="360" MaxHeight="320">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{Binding Status, Converter={StaticResource PortAvailabilityColorConverter}}" />
+                            <TextBlock Text="{Binding Location}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding CounterAvailabilitySummary}" FontWeight="SemiBold" />
+
+                            <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Counters}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CounterMarker">
+                                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,2">
+                                                <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                                         Classes.available="{Binding IsAvailable}" />
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Path.port-marker.pending">
+            <Setter Property="Fill" Value="#F79009" />
+        </Style>
+        <Style Selector="Button.port-scheme-marker:pointerover Grid.port-marker-shape">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="22" />
+        </Style>
+        <Style Selector="Button.port-scheme-marker:focus Grid.port-marker-shape">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="22" />
+        </Style>
+        <Style Selector="Button.port-scheme-marker:pointerover Path.port-marker">
+            <Setter Property="Stroke" Value="#344054" />
+            <Setter Property="StrokeThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.port-scheme-marker:focus Path.port-marker">
+            <Setter Property="Stroke" Value="#344054" />
+            <Setter Property="StrokeThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
+    <Border BorderBrush="#D0D5DD" BorderThickness="1" Background="#F2F4F7">
+        <Viewbox Stretch="Fill" Margin="8">
+            <Grid x:Name="PageSurface" behaviors:PortSchemeViewBehavior.IsEnabled="True"
+                  Width="{Binding PageWidth}" Height="{Binding PageHeight}" Background="White">
+                <Image x:Name="SchemeImage" Stretch="Fill" />
+                <ItemsControl ItemsSource="{Binding VisibleMarkers}"
+                              ItemTemplate="{StaticResource PortSchemeMarkerTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerTheme>
+                        <ControlTheme TargetType="ContentPresenter">
+                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                        </ControlTheme>
+                    </ItemsControl.ItemContainerTheme>
+                </ItemsControl>
+            </Grid>
+        </Viewbox>
+    </Border>
+</UserControl>

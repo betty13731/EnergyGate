@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+        xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Dialogs"
+        xmlns:steampowerVm="using:EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs"
+        xmlns:views="using:Steampower.Avalonia.Views.Dialogs"
+        xmlns:reportVm="using:Steampower.Avalonia.ViewModels.Dialogs"
+        x:Class="Steampower.Avalonia.Views.Dialogs.CommonDialogWindow"
+        Title="{Binding Title}"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="White">
+    <Window.DataTemplates>
+        <DataTemplate DataType="{x:Type steampowerVm:TemplateNodeEditorViewModel}">
+            <views:TemplateNodeEditorView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type steampowerVm:PointStateAuditViewModel}">
+            <views:PointStateAuditView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type steampowerVm:CalculationWorkflowViewModel}">
+            <views:CalculationWorkflowView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MessageDialogViewModel}">
+            <views:MessageDialogView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReportExportOptionsViewModel}">
+            <views:ReportExportOptionsControl />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type reportVm:ReportPreviewViewModel}">
+            <views:ReportPreviewControl />
+        </DataTemplate>
+    </Window.DataTemplates>
+    <Grid Margin="18" RowDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Row="0" Text="{Binding Title}" FontSize="18" FontWeight="Bold"
+                   Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+        <ContentControl Grid.Row="1" Content="{Binding}" Focusable="False" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0"
+                    IsVisible="{Binding HasStandardButtons}">
+            <Button Command="{Binding AcceptCommand}" IsDefault="True" MinWidth="90"
+                    IsVisible="{Binding ShowOkButton}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{x:Static icons:AppIcons.Accept}" Stroke="{StaticResource AccentBrush}"
+                          StrokeThickness="2" Width="16" Height="16" />
+                    <TextBlock Text="{Binding OkButtonText}" />
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding CancelCommand}" IsCancel="True" MinWidth="90"
+                    IsVisible="{Binding ShowCancelButton}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{x:Static icons:AppIcons.Cancel}" Stroke="{StaticResource InkBrush}"
+                          StrokeThickness="2" Width="16" Height="16" />
+                    <TextBlock Text="{Binding CancelButtonText}" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>
