@@ -7,6 +7,7 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Extensions;
 using Microsoft.EntityFrameworkCore;
 using EnergyGate.Core.DataAccess.Context;
+using EnergyGate.Core.Domen.Contracts;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 /// <summary>Читает конфигурацию портов и вложенные точки одним набором запросов.</summary>
@@ -37,7 +38,7 @@ public class VirtualPortService:IVirtualPortService
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
 
-    public async Task<IReadOnlyList<VirtualPortSummaryDto>> GetPortSummariesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<VirtualPortDto>> GetPortsWithCounterCountsAsync(CancellationToken cancellationToken = default)
     {
         using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var counters = dbContext.AccPoints.IgnoreQueryFilters();
@@ -48,26 +49,37 @@ public class VirtualPortService:IVirtualPortService
             {
                 port.Id,
                 port.Name,
-                port.CoordinatesJson,
+                port.NetAddress,
+                port.Coordinates,
                 port.Location,
+                port.Order,
                 port.Family,
+                port.ReqInterval,
                 port.Alias,
+                port.Api,
                 port.Connect,
                 AvailableCounterCount = counters.Count(counter => counter.VirtualPortId == port.Id && counter.Active),
                 UnavailableCounterCount = counters.Count(counter => counter.VirtualPortId == port.Id && !counter.Active)
             })
             .ToListAsync(cancellationToken);
 
-        return ports.Select(port => new VirtualPortSummaryDto(
-                port.Id,
-                port.Name,
-                port.CoordinatesJson,
-                port.Location,
-                port.Family,
-                port.Alias.Alias,
-                port.Connect,
-                port.AvailableCounterCount,
-                port.UnavailableCounterCount))
+        return ports.Select(port => new VirtualPortDto
+            {
+                Id = port.Id,
+                Name = port.Name,
+                NetAddress = port.NetAddress,
+                Coordinates = port.Coordinates,
+                Location = port.Location,
+                Order = port.Order,
+                Family = port.Family,
+                ReqInterval = port.ReqInterval,
+                Alias = port.Alias,
+                Api = port.Api,
+                Connect = port.Connect,
+                AvailableCounterCount = port.AvailableCounterCount,
+                UnavailableCounterCount = port.UnavailableCounterCount,
+                AccPoints = []
+            })
             .ToList();
     }
 
@@ -126,22 +138,22 @@ public class VirtualPortService:IVirtualPortService
 
     public async Task UpdatePortSchematicCoordinates(
         int portId,
-        SchematicPortCoordinatesDto coordinates,
+        SchematicPortCoordinates coordinates,
         CancellationToken Cancel = default)
     {
         ArgumentNullException.ThrowIfNull(coordinates);
-        var validated = new VirtualPortCoordinatesDto { Schematic = coordinates };
-        VirtualPortCoordinatesJson.Validate(validated);
+        var validated = new VirtualPortCoordinates { Schematic = coordinates };
+        validated.Validate();
 
-        await UpdatePortCoordinatesAsync(portId, current => current.Schematic = coordinates, Cancel);
+        await UpdatePortCoordinatesAsync(portId, coordinates, Cancel);
     }
 
     public async Task ClearPortSchematicCoordinates(int portId, CancellationToken Cancel = default)
     {
-        await UpdatePortCoordinatesAsync(portId, coordinates => coordinates.Schematic = null, Cancel);
+        await UpdatePortCoordinatesAsync(portId, null, Cancel);
     }
 
-    private async Task UpdatePortCoordinatesAsync(int portId, Action<VirtualPortCoordinatesDto> update, CancellationToken cancel)
+    private async Task UpdatePortCoordinatesAsync(int portId, SchematicPortCoordinates? coordinates, CancellationToken cancel)
     {
         if (portId <= 0)
             throw new ArgumentOutOfRangeException(nameof(portId));
@@ -150,11 +162,7 @@ public class VirtualPortService:IVirtualPortService
         var port = await dbContext.VirtualPorts.AsTracking().SingleOrDefaultAsync(port => port.Id == portId, cancel)
             ?? throw new KeyNotFoundException($"Virtual port {portId} was not found.");
 
-        var coordinates = VirtualPortCoordinatesJson.Deserialize(port.CoordinatesJson);
-        update(coordinates);
-        port.CoordinatesJson = coordinates.Schematic is null
-            ? null
-            : VirtualPortCoordinatesJson.Serialize(coordinates);
+        port.Coordinates = coordinates is null ? null : new VirtualPortCoordinates { Schematic = coordinates };
         await dbContext.SaveChangesAsync(cancel);
     }
 

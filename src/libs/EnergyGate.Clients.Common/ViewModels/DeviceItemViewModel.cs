@@ -4,6 +4,7 @@ using EnergyGate.Clients.Common.Models;
 
 using EnergyGate.Common.Enums;
 using System.Collections.ObjectModel;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Clients.Common.ViewModels;
 
@@ -15,7 +16,7 @@ public partial class DeviceItemViewModel(DeviceItem item) : ObservableObject
     public int Id { get; private set; } = item.Id;
     public DeviceItemViewModel? Parent { get; set; }
     [ObservableProperty]
-    public partial string? CoordinatesJson { get; set; } = item.CoordinatesJson;
+    public partial VirtualPortCoordinates? Coordinates { get; set; } = item.Coordinates;
     public string? Description { get; private set; } = item.Description;
     public string? Location { get; } = item.Location;
     [ObservableProperty]

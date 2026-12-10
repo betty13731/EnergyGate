@@ -21,7 +21,7 @@ When copying this directory to another repository, follow `AGENT-ADAPTERS.md` to
 
 # Version note
 
-The source Development Plugin for Avalonia defaults to Avalonia 11.3.12 and maintains a separate Avalonia 12 migration lane. The EnergyGate Steampower Avalonia client currently uses Avalonia 12.1.4. These versions are context, not requirements: always use the target application's actual package versions. Do not copy upstream API examples without validating them against the target version and current official documentation.
+The source Development Plugin for Avalonia defaults to Avalonia 11.3.12 and maintains a separate Avalonia 12 migration lane. The EnergyGate Avalonia clients currently use Avalonia 12.1.6. These versions are context, not requirements: always use the target application's actual package versions. Do not copy upstream API examples without validating them against the target version and current official documentation.
 
 # Provenance
 

@@ -10,9 +10,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="150" />
-            <RowDefinition Height="50" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -31,31 +29,40 @@
                           SelectedValuePath="Choice"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
-                <CheckBox Grid.Row="2" Margin="0,0,0,5"
+                <CheckBox Margin="0,0,0,5"
                   Content="Сначала удалить архив из базы и кеша"
                   IsChecked="{Binding DeleteArchiveAndCache}"
                   IsEnabled="{Binding CanStart}"
                   Visibility="{Binding IsDeleteOptionVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
         </Border>
-        <ListBox Grid.Row="2" ItemsSource="{Binding Stages}" IsHitTestVisible="False"
-                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" ScrollViewer.VerticalScrollBarVisibility="Disabled"/>
-
-        <!--<ListBox x:Name="LogList" Grid.Row="3" ItemsSource="{Binding LogEntries}"
-                 BorderBrush="#DDDDDD" BorderThickness="1" Padding="6" Margin="0,0,0,0"
-                 MaxHeight="220" ScrollViewer.VerticalScrollBarVisibility="Auto" />-->
+        <Border Grid.Row="2" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Stages}" IsHitTestVisible="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
 
         <!-- Панель запроса подтверждения -->
-        <Grid Grid.Row="4">
-            <Border Grid.Row="4" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
+        <Grid Grid.Row="3">
+            <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
                 Padding="10" Margin="0,0,0,0"
                 Visibility="{Binding IsBooleanConfirmation, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid>
-                    <StackPanel>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
                         <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,12,0" />
+                        <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="Да" MinWidth="70" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
                         <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" />
                     </StackPanel>
@@ -68,7 +75,7 @@
     Visibility="{Binding IsFinished, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </Grid>
         <!-- Панель действий формирования -->
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
             <Button Content="Начать" IsDefault="True" MinWidth="100" Margin="0,0,8,0"
                     Command="{Binding StartCommand}"
                     IsEnabled="{Binding CanBegin}"

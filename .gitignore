@@ -50,6 +50,9 @@ bld/
 /docker/*
 !/docker/avalonia/
 !/docker/avalonia/**
+!/docker/webservice/
+!/docker/webservice/**
+/docker/webservice/.env
 /session-state/
 /tools/
 /artefacts/

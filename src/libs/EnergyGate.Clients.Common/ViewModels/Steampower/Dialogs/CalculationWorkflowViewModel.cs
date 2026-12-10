@@ -34,7 +34,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
 
     public ObservableCollection<string> Stages { get; }
     public ObservableCollection<string> LogEntries { get; } = [];
-    public ObservableCollection<CalculationStructureOption> StructureOptions { get; } = [];
+    public IReadOnlyList<CalculationStructureOption> StructureOptions { get; }
     public CalculationStructureChoice StructureChoice => SelectedStructureChoice
         ?? throw new InvalidOperationException("Выберите структуру расчёта.");
     public Task<bool> WorkflowCompletion => _workflowCompletion.Task;
@@ -62,8 +62,8 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
                 ? "Архива за выбранный период нет в базе, но найден кешированный снимок. Доступна текущая структура; кеш можно очистить."
                 : "Архив за выбранный период не найден в базе и кеше. Выбрана текущая структура.";
         IsStructureSelection = true;
+        StructureOptions = CreateStructureOptions();
         SelectedStructureChoice = _precheck.DefaultStructureChoice;
-        RefreshStructureOptions();
 
         WindowWidth = 780;
         WindowHeight = 540;
@@ -127,7 +127,11 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
     [RelayCommand]
     private void ConfirmNo() => ResolveConfirmation(false);
 
-    partial void OnDeleteArchiveAndCacheChanged(bool value) => RefreshStructureOptions();
+    partial void OnDeleteArchiveAndCacheChanged(bool value)
+    {
+        if (value && SelectedStructureChoice != CalculationStructureChoice.CurrentTree)
+            SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
+    }
 
     partial void OnIsStructureSelectionChanged(bool value)
     {
@@ -139,6 +143,11 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
     {
         OnPropertyChanged(nameof(CanBegin));
         if (!value.HasValue) return;
+        if (DeleteArchiveAndCache && value != CalculationStructureChoice.CurrentTree)
+        {
+            SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
+            return;
+        }
         var option = StructureOptions.FirstOrDefault(item => item.Choice == value.Value);
         var label = option?.Label ?? value.Value.GetDescription();
         AddMessage($"Выбран вариант: {label}.");
@@ -149,6 +158,7 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
         _confirmation?.TrySetResult(answer);
         _confirmation = null;
         IsConfirming = false;
+        IsBooleanConfirmation = false;
         AddMessage(answer ? "Подтверждено." : "Отклонено.");
     }
 
@@ -241,6 +251,7 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
             if (Stages[index].StartsWith("○ ", StringComparison.Ordinal))
                 Stages[index] = $"— {_stageNames[index]} — пропущено";
         IsConfirming = false;
+        IsBooleanConfirmation = false;
         FooterMessage = LogEntries.LastOrDefault() ?? string.Empty;
     }
 
@@ -255,20 +266,18 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
         _uiContext.Send(static state => ((Action)state!).Invoke(), action);
     }
 
-    private void RefreshStructureOptions()
+    private IReadOnlyList<CalculationStructureOption> CreateStructureOptions()
     {
-        StructureOptions.Clear();
-        StructureOptions.Add(new CalculationStructureOption(CalculationStructureChoice.CurrentTree, CalculationStructureChoice.CurrentTree.GetDescription()));
-        if (_precheck.CanUseArchivedStructures && !DeleteArchiveAndCache)
+        var choices = new List<CalculationStructureChoice> { CalculationStructureChoice.CurrentTree };
+        if (_precheck.CanUseArchivedStructures)
         {
-            StructureOptions.Add(new CalculationStructureOption(CalculationStructureChoice.ArchivedTree, CalculationStructureChoice.ArchivedTree.GetDescription()));
-            StructureOptions.Add(new CalculationStructureOption(CalculationStructureChoice.StoredArchive, CalculationStructureChoice.StoredArchive.GetDescription()));
+            choices.Add(CalculationStructureChoice.ArchivedTree);
+            choices.Add(CalculationStructureChoice.StoredArchive);
         }
 
-        if (SelectedStructureChoice.HasValue && !StructureOptions.Any(option => option.Choice == SelectedStructureChoice.Value))
-            SelectedStructureChoice = DeleteArchiveAndCache
-                ? CalculationStructureChoice.CurrentTree
-                : _precheck.DefaultStructureChoice;
+        return choices
+            .Select(choice => new CalculationStructureOption(choice, choice.GetDescription()))
+            .ToArray();
     }
 }
 

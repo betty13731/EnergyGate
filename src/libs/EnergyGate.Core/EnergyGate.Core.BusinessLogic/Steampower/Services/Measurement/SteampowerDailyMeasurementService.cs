@@ -1,4 +1,3 @@
-using System.Data.Common;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -18,7 +17,7 @@ public class SteampowerDailyMeasurementService(
         CancellationToken cancellationToken = default,
         bool forceReload = false)
     {
-        var cacheKey = SteampowerCacheKeys.Get("daily-v2", period);
+        var cacheKey = SteampowerCacheKeys.DailyMeasurements(period);
         if (!forceReload && await calculationCache.TryGetAsync<List<DailyMeasurementDto>>(cacheKey, CacheLifetime, cancellationToken) is { } cached)
             return cached;
 
@@ -52,10 +51,7 @@ public class SteampowerDailyMeasurementService(
                 energyRows.AddRange(previousEnergyRows);
                 energyRows.AddRange(monthlyEnergyRows);
             }
-            var powerByDevice = SteampowerPowerReadingsAggregator.AggregateByDeviceAndDay(
-                powerRows,
-                day => day.GroupBy(item => item.Date.Hour)
-                    .Sum(hour => hour.Average(item => item.Ap)));
+            var powerByDevice = SteampowerPowerReadingsAggregator.AggregateHourlyAverageSum(powerRows);
             var energyByDevice = energyRows.GroupBy(item => item.AccPointId)
                 .ToDictionary(group => group.Key, group => group.OrderBy(item => item.Date).ToList());
             var result = new List<DailyMeasurementDto>();
@@ -112,7 +108,7 @@ public class SteampowerDailyMeasurementService(
             await calculationCache.StoreAsync(cacheKey, ordered, cancellationToken);
             return ordered;
         }
-        catch (Exception exception) when (IsDatabaseException(exception))
+        catch (Exception exception) when (SteampowerDatabaseExceptionHelper.IsDatabaseException(exception))
         {
             throw new InvalidOperationException(
                 "Не удалось загрузить дневные измерения Steampower из базы данных.", exception);
@@ -143,9 +139,6 @@ public class SteampowerDailyMeasurementService(
             foreach (var row in group) row.PeriodTotal = total;
         }
     }
-
-    private static bool IsDatabaseException(Exception exception) =>
-        exception is DbException || exception.InnerException is DbException;
 
     private sealed record MeasurementDevice(int Id, string Name, int Address, DataType Data, float Constant, float Klf, float? Coefficient, string ComPort);
 }

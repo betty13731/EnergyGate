@@ -9,7 +9,9 @@ public class VirtualPortMappingsProfile: Profile
 {
     public VirtualPortMappingsProfile()
     {
-        CreateMap<VirtualPort, VirtualPortDto>();
+        CreateMap<VirtualPort, VirtualPortDto>()
+            .ForMember(destination => destination.AvailableCounterCount, options => options.Ignore())
+            .ForMember(destination => destination.UnavailableCounterCount, options => options.Ignore());
         CreateMap<VirtualPortDto, VirtualPort>()
           .ForMember(destination => destination.IsPoll, options => options.Ignore());
     }

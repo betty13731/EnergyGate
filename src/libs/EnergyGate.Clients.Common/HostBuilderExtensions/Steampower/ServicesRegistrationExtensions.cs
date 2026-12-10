@@ -6,6 +6,7 @@ using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.BusinessLogic.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,24 +22,10 @@ public static class ServicesRegistrationExtensions
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(IMessenger)))
             services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
 
-        var dbProvider = configuration?["CalculationCache:DbProvider"] ?? "SQLite";
-        services.TryAddSingleton<ISteampowerCalculationCache>(dbProvider.Trim().ToLowerInvariant() switch
-        {
-            "sqlite" => _ => new SqliteSteampowerCalculationCache(),
-            "litedb" => _ => new LiteDbSteampowerCalculationCache(),
-            _ => throw new InvalidOperationException($"Неизвестный CalculationCache:DbProvider '{dbProvider}'. Допустимые значения: SQLite, LiteDB.")
-        });
         var dataMode = configuration?.GetSection("DeviceData").Get<DeviceDataOptions>()?.Mode ?? DeviceDataMode.Direct;
         if (dataMode == DeviceDataMode.Direct)
         {
-            services.TryAddSingleton<ISteampowerDailyMeasurementService, SteampowerDailyMeasurementService>();
-            services.TryAddSingleton<ISteampowerArchiveSnapshotService, SteampowerArchiveSnapshotService>();
-            services.TryAddSingleton<ISteampowerWorkspaceDataService, SteampowerWorkspaceDataService>();
-            services.TryAddSingleton<ISteampowerArchiveComparisonService, SteampowerArchiveComparisonService>();
-            services.TryAddSingleton<ISteampowerCalculationAuditService, SteampowerCalculationAuditService>();
-            services.TryAddSingleton<ISteampowerArchivedWorkspaceRecalculationService, SteampowerArchivedWorkspaceRecalculationService>();
-            services.TryAddSingleton<ISteampowerBusinessService, SteampowerBusinessService>();
-            services.TryAddSingleton<ITreeSchemaCrudService, TreeSchemaCrudService>();
+            services.AddEnergyGateSteampowerServices(configuration);
         }
         services.TryAddSingleton<ISteampowerCalculationWorkflowService, SteampowerCalculationWorkflowService>();
         services.TryAddSingleton<IClientService, ClientService>();

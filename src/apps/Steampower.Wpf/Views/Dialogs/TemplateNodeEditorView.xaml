@@ -6,46 +6,48 @@
              xmlns:vm="clr-namespace:EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;assembly=EnergyGate.Clients.Common"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:TemplateNodeEditorViewModel}">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="280" />
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <TextBlock Text="Наименование" VerticalAlignment="Center" Margin="0,0,12,12" />
-        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" Margin="0,0,0,12" />
-        <TextBlock Grid.Row="1" Text="Тип" VerticalAlignment="Center" Margin="0,0,12,12" />
-        <ComboBox ItemsSource="{Binding Types}" DisplayMemberPath="Name" SelectedValuePath="Value" SelectedValue="{Binding SelectedType}" Grid.Row="1" Grid.Column="1" Margin="0,0,0,12" />
-        <TextBlock Grid.Row="2" Text="Знак" VerticalAlignment="Center" Margin="0,0,12,12" />
-        <ComboBox ItemsSource="{Binding Signs}" SelectedItem="{Binding SelectedSign}" Grid.Row="2" Grid.Column="1" Margin="0,0,0,12">
-            <ComboBox.ItemTemplate>
-                <DataTemplate>
-                    <Image Width="18" Height="18" Source="{Binding Converter={StaticResource TemplateNodeIconConverter}}"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
-        <TextBlock Grid.Row="3" Text="Коэффициент" VerticalAlignment="Center" Margin="0,0,12,12" />
-        <TextBox Text="{Binding KoeText, UpdateSourceTrigger=PropertyChanged}" Grid.Row="3" Grid.Column="1" Margin="0,0,0,12" />
-        <TextBlock Grid.Row="4" Text="Точка учёта (type_id)" VerticalAlignment="Center" Margin="0,0,12,12" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
-        <ComboBox ItemsSource="{Binding Points}" SelectedValue="{Binding SelectedPointId}" Grid.Row="4" Grid.Column="1" Margin="0,0,0,12"
-                  DisplayMemberPath="DisplayName" SelectedValuePath="Id" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
-        <TextBlock Grid.Row="5" Text="Точка учёта (type_id_t)" VerticalAlignment="Center" Margin="0,0,12,12" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
-        <ComboBox ItemsSource="{Binding Points}" SelectedValue="{Binding SelectedPointIdT}" Grid.Row="5" Grid.Column="1" Margin="0,0,0,12"
-                  DisplayMemberPath="DisplayName" SelectedValuePath="Id" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
-        <TextBlock Grid.Row="6" Text="Код 1С" VerticalAlignment="Center" Margin="0,0,12,12" />
-        <TextBox Text="{Binding Code1C, UpdateSourceTrigger=PropertyChanged}" Grid.Row="6" Grid.Column="1" Margin="0,0,0,12" />
-        <TextBlock Grid.Row="7" Grid.ColumnSpan="2" Text="Коэффициент должен быть числом." Foreground="Red" Margin="0,0,0,8"
-                   Visibility="{Binding IsKoeInvalid, Converter={StaticResource BooleanToVisibilityConverter}}" />
-    </Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="280" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Наименование" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" Margin="0,0,0,12" />
+            <TextBlock Grid.Row="1" Text="Тип" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <ComboBox ItemsSource="{Binding Types}" DisplayMemberPath="Name" SelectedValuePath="Value" SelectedValue="{Binding SelectedType}" Grid.Row="1" Grid.Column="1" Margin="0,0,0,12" />
+            <TextBlock Grid.Row="2" Text="Знак" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <ComboBox ItemsSource="{Binding Signs}" SelectedItem="{Binding SelectedSign}" Grid.Row="2" Grid.Column="1" Margin="0,0,0,12">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <Image Width="18" Height="18" Source="{Binding Converter={StaticResource TemplateNodeIconConverter}}"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Grid.Row="3" Text="Коэффициент" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <TextBox Text="{Binding KoeText, UpdateSourceTrigger=PropertyChanged}" Grid.Row="3" Grid.Column="1" Margin="0,0,0,12" />
+            <TextBlock Grid.Row="4" Text="Точка учёта (type_id)" VerticalAlignment="Center" Margin="0,0,12,12" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <ComboBox ItemsSource="{Binding Points}" SelectedValue="{Binding SelectedPointId}" Grid.Row="4" Grid.Column="1" Margin="0,0,0,12"
+                      DisplayMemberPath="DisplayName" SelectedValuePath="Id" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock Grid.Row="5" Text="Точка учёта (type_id_t)" VerticalAlignment="Center" Margin="0,0,12,12" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <ComboBox ItemsSource="{Binding Points}" SelectedValue="{Binding SelectedPointIdT}" Grid.Row="5" Grid.Column="1" Margin="0,0,0,12"
+                      DisplayMemberPath="DisplayName" SelectedValuePath="Id" Visibility="{Binding ShowPointFields, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock Grid.Row="6" Text="Код 1С" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <TextBox Text="{Binding Code1C, UpdateSourceTrigger=PropertyChanged}" Grid.Row="6" Grid.Column="1" Margin="0,0,0,12" />
+            <TextBlock Grid.Row="7" Grid.ColumnSpan="2" Text="Коэффициент должен быть числом." Foreground="Red" Margin="0,0,0,8"
+                       Visibility="{Binding IsKoeInvalid, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </Grid>
+    </ScrollViewer>
 </UserControl>
 

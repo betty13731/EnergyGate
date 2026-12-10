@@ -18,8 +18,16 @@ public class CalculationWorkflowDialogService : ICalculationWorkflowDialogServic
             ?? throw new InvalidOperationException("Для диалога расчёта недоступен UI Dispatcher.");
         var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, workflow, new DispatcherSynchronizationContext(dispatcher));
         var window = new CommonDialogWindow(viewModel);
-        await window.ShowAsync();
-        await viewModel.WorkflowCompletion;
+        var dialogTask = window.ShowAsync();
+        try
+        {
+            await viewModel.WorkflowCompletion;
+        }
+        finally
+        {
+            if (window.IsVisible) window.Close();
+            await dialogTask;
+        }
     }
 
     public async Task<bool> ConfirmAsync(string title, string message) =>

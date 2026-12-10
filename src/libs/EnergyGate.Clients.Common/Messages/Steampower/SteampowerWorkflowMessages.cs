@@ -5,6 +5,7 @@ using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Clients.Common.Messages.Steampower;
 
@@ -80,7 +81,7 @@ public class CheckDatabaseAvailabilityRequest
 }
 
 public class SteampowerGetVirtualPortsRequest
-    : AsyncRequestMessage<IReadOnlyList<VirtualPortSummaryDto>>
+    : AsyncRequestMessage<IReadOnlyList<VirtualPortDto>>
 {
 }
 
@@ -100,12 +101,12 @@ public record SteampowerPortAvailabilityChangedMessage(Guid CheckId, int PortId,
 public class SteampowerPortCoordinatesRequest(
     int portId,
     PortCoordinatesAction action,
-    SchematicPortCoordinatesDto? schematicCoordinates = null)
+    SchematicPortCoordinates? schematicCoordinates = null)
     : AsyncRequestMessage<bool>
 {
     public int PortId { get; } = portId;
     public PortCoordinatesAction Action { get; } = action;
-    public SchematicPortCoordinatesDto? SchematicCoordinates { get; } = schematicCoordinates;
+    public SchematicPortCoordinates? SchematicCoordinates { get; } = schematicCoordinates;
 }
 
 public class ClearCalculationCacheRequest : AsyncRequestMessage<bool>

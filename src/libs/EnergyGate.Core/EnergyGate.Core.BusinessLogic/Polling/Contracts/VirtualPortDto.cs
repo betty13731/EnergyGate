@@ -1,5 +1,6 @@
 ﻿ using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
@@ -9,6 +10,7 @@ public class VirtualPortDto
     public int Id { get; set; }
     public string Name { get; set; }
     public string NetAddress { get; set; }
+    public VirtualPortCoordinates? Coordinates { get; set; }
     public string Location { get; set; }
     public int Order { get; set; }
     public PortsFamily Family { get; set; }
@@ -19,7 +21,8 @@ public class VirtualPortDto
     public PortApiOptions? Api { get; set; } = new();
     public ConnectFamily Connect { get; set; }
 
-    public string HelperVersion { get; set; }
+    public int AvailableCounterCount { get; set; }
+    public int UnavailableCounterCount { get; set; }
 
     public virtual ICollection<AccPointDto> AccPoints { get; set; } = [];
     public override string ToString() => $"{Family} Id/Addr [{Id}/{NetAddress} {Name}]";

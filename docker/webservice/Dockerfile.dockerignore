@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+**/artifacts/
+.git/
+docker/
+*.sln
+*.sln.DotSettings.user

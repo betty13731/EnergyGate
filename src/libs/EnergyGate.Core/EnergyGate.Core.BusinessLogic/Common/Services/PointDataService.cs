@@ -130,7 +130,7 @@ public class PointDataService : IPointDataService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Не удалось выполнить пакет команд.");
-            return 0;
+            throw;
         }
     }
 
@@ -146,8 +146,6 @@ public class PointDataService : IPointDataService
         {
             foreach (var commandType in _commands.Keys)
             {
-                try
-                {
                     var matchingCommands = commands.Where(p => p.CommandType.Equals(commandType)).ToArray();
                     if (matchingCommands.Length == 0) continue;
                     var entities = matchingCommands.Select(p => p.Parameters!.First()).ToList();
@@ -207,11 +205,6 @@ public class PointDataService : IPointDataService
                             }
                             break;
                     }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Ошибка выполнения пакетной команды {CommandType}.", commandType);                   
-                }
             }
 
         }

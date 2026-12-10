@@ -41,7 +41,7 @@ public class SteampowerArchiveComparisonService(
     }
 
     public Dictionary<string, double?> CaptureAuditValues(MeasurementNodeDto node) =>
-        GetStoredAuditValues(node).ToDictionary(item => item.Field, item => item.Value);
+        GetAuditValues(node, asStoredSnapshot: true).ToDictionary(item => item.Field, item => item.Value);
 
     public bool HasArchiveCalculationChanges(
         IEnumerable<MeasurementNodeDto> recalculated,
@@ -52,7 +52,7 @@ public class SteampowerArchiveComparisonService(
             if (!archivedValues.TryGetValue(node.Id, out var oldValues)) continue;
             var isPoint = node.Type == ObjectType.Point
                 && node.DocId is DocumentType.Points or DocumentType.None;
-            foreach (var (field, current) in GetAuditValues(node))
+            foreach (var (field, current) in GetAuditValues(node, asStoredSnapshot: false))
             {
                 if (isPoint && field != "Accounting" && !CalculationAuditRow.IsPointPeriodMeasurementField(field)) continue;
                 if (!oldValues.TryGetValue(field, out var saved)) continue;
@@ -73,7 +73,7 @@ public class SteampowerArchiveComparisonService(
             && node.DocId is DocumentType.Points or DocumentType.None))
         {
             if (!archivedValues.TryGetValue(node.Id, out var savedValues)) continue;
-            foreach (var (field, currentValue) in GetAuditValues(node))
+            foreach (var (field, currentValue) in GetAuditValues(node, asStoredSnapshot: false))
             {
                 var row = new CalculationAuditRow(node.Id, node.Name, node.DocId.ToString(), field, null, currentValue, null);
                 if (!row.IsPointPeriodMeasurement || !savedValues.TryGetValue(field, out var archivedValue)) continue;
@@ -95,7 +95,7 @@ public class SteampowerArchiveComparisonService(
         foreach (var node in nodes)
         {
             if (!archivedValues.TryGetValue(node.Id, out var oldValues)) continue;
-            foreach (var (field, newValue) in GetAuditValues(node))
+            foreach (var (field, newValue) in GetAuditValues(node, asStoredSnapshot: false))
             {
                 if (!oldValues.TryGetValue(field, out var saved)) continue;
                 var row = new CalculationAuditRow(
@@ -137,52 +137,26 @@ public class SteampowerArchiveComparisonService(
             archived.Id,
             archived.Name,
             field,
-            FormatAuditValue(archivedValue),
-            FormatAuditValue(currentValue)));
+            SteampowerAuditValueFormatter.FormatAuditValue(archivedValue),
+            SteampowerAuditValueFormatter.FormatAuditValue(currentValue)));
     }
 
-    private static IEnumerable<(string Field, double? Value)> GetStoredAuditValues(MeasurementNodeDto node)
+    /// <summary>
+    /// Возвращает поля узла для сверки архива/расчёта. <paramref name="asStoredSnapshot"/> = true — значения,
+    /// которые сохраняются как архивный baseline; false — заново пересчитанные значения для сравнения с baseline.
+    /// </summary>
+    private static IEnumerable<(string Field, double? Value)> GetAuditValues(MeasurementNodeDto node, bool asStoredSnapshot)
     {
         if (node.Type == ObjectType.Point && node.DocId is DocumentType.Points or DocumentType.None)
         {
             if (node.Data == DataType.Power)
             {
-                yield return ("PowerProfile", node.Accounting.HasValue ? node.Accounting.Value - node.ApC.GetValueOrDefault() : null);
+                yield return ("PowerProfile", asStoredSnapshot
+                    ? node.Accounting.HasValue ? node.Accounting.Value - node.ApC.GetValueOrDefault() : null
+                    : node.Ap1.GetValueOrDefault());
                 yield return ("PowerStart", node.Ap2);
                 yield return ("PowerEnd", node.Ap3);
-                yield return ("ApC", node.ApC);
-            }
-            else
-            {
-                yield return ("EnergyStart", node.Ap1);
-                yield return ("EnergyEnd", node.Ap2);
-            }
-            yield return ("Accounting", node.Accounting);
-        }
-        else if (node.DocId == DocumentType.BalanceTemplate)
-        {
-            if (node.Type == ObjectType.Point) yield return ("Ap", node.Ap);
-            yield return ("ApP", node.ApP);
-            yield return ("ApPPlus", node.ApPPlus);
-            yield return ("ApPMinus", node.ApPMinus);
-            yield return ("BalP", node.BalP);
-        }
-        else if (node.DocId == DocumentType.SppTemplate)
-            yield return ("ApP", node.ApP);
-        else if (node.DocId == DocumentType.BalanceTotal)
-            yield return ("ApP", node.ApP);
-    }
-
-    private static IEnumerable<(string Field, double? Value)> GetAuditValues(MeasurementNodeDto node)
-    {
-        if (node.Type == ObjectType.Point && node.DocId is DocumentType.Points or DocumentType.None)
-        {
-            if (node.Data == DataType.Power)
-            {
-                yield return ("PowerProfile", node.Ap1.GetValueOrDefault());
-                yield return ("PowerStart", node.Ap2);
-                yield return ("PowerEnd", node.Ap3);
-                yield return ("ApC", node.ApC ?? 0);
+                yield return ("ApC", asStoredSnapshot ? node.ApC : node.ApC ?? 0);
             }
             else
             {
@@ -201,13 +175,11 @@ public class SteampowerArchiveComparisonService(
         }
         else if (node.DocId == DocumentType.SppTemplate)
         {
-            if (node.Type == ObjectType.Point) yield return ("Ap", node.Ap);
+            if (!asStoredSnapshot && node.Type == ObjectType.Point) yield return ("Ap", node.Ap);
             yield return ("ApP", node.ApP);
         }
         else if (node.DocId == DocumentType.BalanceTotal)
-            yield return ("ApP", node.TotalValue);
+            yield return ("ApP", asStoredSnapshot ? node.ApP : node.TotalValue);
     }
 
-    private static string FormatAuditValue(double? value) =>
-        value?.ToString("0.########", CultureInfo.InvariantCulture) ?? "∅";
-}
+    }

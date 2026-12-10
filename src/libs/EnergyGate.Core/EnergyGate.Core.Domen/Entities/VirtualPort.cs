@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.Domen.Entities.Abstractions;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Core.Domen.Entities;
 
@@ -20,7 +21,7 @@ public class VirtualPort : IEntity<int>
     public string NetAddress { get; set; }
     /// <summary>Географические и схемные координаты порта в JSON.</summary>
     [Column("Coordinates", TypeName = "json")]
-    public string? CoordinatesJson { get; set; }
+    public VirtualPortCoordinates? Coordinates { get; set; }
     public string Location { get; set; }
     public int Order { get; set; }
     [Column("TypeVirtualPort")]

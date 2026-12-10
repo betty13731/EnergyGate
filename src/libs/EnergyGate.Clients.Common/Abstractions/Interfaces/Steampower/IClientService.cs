@@ -4,6 +4,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models.Steampower;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 
@@ -12,10 +13,10 @@ public interface IClientService
 {
     SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage);
     Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<VirtualPortSummaryDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<VirtualPortDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default);
     IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
-    Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default);
+    Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinates coordinates, CancellationToken cancellationToken = default);
     Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default);
     Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);

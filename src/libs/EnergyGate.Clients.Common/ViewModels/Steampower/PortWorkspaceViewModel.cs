@@ -106,7 +106,7 @@ public partial class PortWorkspaceViewModel : ObservableObject
                     Description = $"{port.Family} Id:{port.Id} {port.Name} {connectionDescription}",
                     Location = port.Location,
                     Status = new ObjectStatus { Message = "Проверка доступности…" },
-                    CoordinatesJson = port.CoordinatesJson,
+                    Coordinates = port.Coordinates,
                     AvailableCounterCount = port.AvailableCounterCount,
                     UnavailableCounterCount = port.UnavailableCounterCount
                 });

@@ -62,14 +62,6 @@ public class SteampowerCalculationWorkflowService : ISteampowerCalculationWorkfl
             StartStage(1);
             if (deleteArchiveAndCache)
             {
-                if (!await confirmAsync(
-                        "Удаление архива и кеша",
-                        $"Удалить строки arch_tree_schema, запись периода из archs и локальный кеш за {period.Label} {period.Date:yyyy-MM-dd}?"))
-                {
-                    Stop("Формирование отменено: удаление архива не подтверждено.");
-                    return null;
-                }
-
                 deletedArchiveRows = await businessService.DeleteArchiveTreeDataAsync(period, cancellationToken);
                 AddMessage($"Удалено строк архива: {deletedArchiveRows}; запись периода из archs удалена.");
                 CompleteStage($"Удалено строк архива: {deletedArchiveRows}; запись периода из archs удалена.");

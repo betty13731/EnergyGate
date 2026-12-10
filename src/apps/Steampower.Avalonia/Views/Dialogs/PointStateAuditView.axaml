@@ -66,7 +66,7 @@
             </Grid>
         </Border>
         <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredRows}" AutoGenerateColumns="False" IsReadOnly="True"
-                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" FontSize="14"
                   RowHeight="30" BorderBrush="#EAECF0" BorderThickness="1">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="ID" Binding="{Binding PointId}" Width="65" />

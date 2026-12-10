@@ -5,6 +5,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.Domen.Contracts;
 using EnergyGate.Clients.Common.Messages.Steampower;
 
 namespace EnergyGate.Clients.Common.Services.Steampower;
@@ -21,8 +22,8 @@ public class ClientService(IDataGateway gateway) : IClientService
     public Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
         gateway.CheckDatabaseAvailabilityAsync(DatabaseAvailabilityScope.All, cancellationToken);
 
-    public async Task<IReadOnlyList<VirtualPortSummaryDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
-        await gateway.VirtualPorts.GetPortSummariesAsync(cancellationToken);
+    public async Task<IReadOnlyList<VirtualPortDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
+        await gateway.VirtualPorts.GetPortsWithCounterCountsAsync(cancellationToken);
 
     public IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.CheckPortAvailabilityAsync(cancellationToken);
@@ -30,7 +31,7 @@ public class ClientService(IDataGateway gateway) : IClientService
     public Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.GetPortCountersAsync(portId, cancellationToken);
 
-    public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken cancellationToken = default) =>
+    public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinates coordinates, CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.UpdatePortSchematicCoordinates(portId, coordinates, cancellationToken);
 
     public Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>

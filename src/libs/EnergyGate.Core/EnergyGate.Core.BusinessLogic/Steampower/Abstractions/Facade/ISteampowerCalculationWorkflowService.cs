@@ -14,7 +14,7 @@ public interface ISteampowerCalculationWorkflowService
     /// <summary>Запускает сценарий расчёта выбранного периода.</summary>
     /// <param name="period">Нормализованный отчётный период.</param>
     /// <param name="forceReload">Признак обновления, переданный инициатором; проверки и загрузки этого сценария выполняются с актуальными данными.</param>
-    /// <param name="deleteArchiveAndCache">Нужно ли после подтверждения удалить архив и очистить кэш периода.</param>
+    /// <param name="deleteArchiveAndCache">Выбрал ли пользователь удаление архива и очистку кэша перед запуском.</param>
     /// <param name="structureChoice">Источник структуры, выбранный пользователем до начала расчёта.</param>
     /// <param name="confirmAsync">Асинхронный запрос подтверждения; реализацию предоставляет клиент.</param>
     /// <param name="reportProgress">Получатель событий этапов и сообщений сценария.</param>

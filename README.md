@@ -7,8 +7,7 @@ EnergyGate — решение для опроса учетных приборо�
 ```text
 EnergyGate.sln
 ├── src/apps/
-│   ├── EnergyGate.Apps.Avalonia/       # мониторинг опроса, Avalonia 11
-│   ├── EnergyGate.Apps.Avalonia12/     # вариант мониторинга, Avalonia 12
+│   ├── EnergyGate.Apps.Avalonia12/     # мониторинг опроса, Avalonia 12
 │   ├── EnergyGate.Apps.Console/        # консольный хост опроса
 │   ├── Steampower.Avalonia/            # Steampower, Avalonia
 │   ├── Steampower.Wpf/                 # Steampower, WPF
@@ -16,7 +15,7 @@ EnergyGate.sln
 ├── src/libs/
 │   ├── EnergyGate.Common/               # общие настройки, перечисления и контракты
 │   ├── EnergyGate.Clients.Common/       # общие сервисы и ViewModel клиентов
-│   ├── EnergyGate.Clients.Common.Tests/ # регрессионные тесты опроса и расписания
+│   ├── EnergyGate.Clients.Common.Tests/ # тесты опроса, расчётов, дневных измерений и workflow
 │   ├── EnergyGate.Clients.Common.Avalonia/ # Avalonia-специфичная часть клиентов
 │   ├── EnergyGate.Core/                 # домен, доступ к данным, бизнес-логика
 │   ├── EnergyGate.DeviceFactory/        # соединения, драйверы и опрос приборов
@@ -32,20 +31,21 @@ EnergyGate.sln
 | Проект | Назначение | Технологии |
 |---|---|---|
 | `Steampower.Wpf` | Windows-клиент расчета и отчетов Steampower | WPF, `net10.0-windows` |
-| `Steampower.Avalonia` | Клиент Steampower с платформенными UI-адаптерами | Avalonia 12.1.4, `net10.0`; runtime выбирается для целевой платформы |
-| `EnergyGate.Apps.Avalonia` | Клиент мониторинга устройств и опроса | Avalonia 11.3.12, `net10.0` |
-| `EnergyGate.Apps.Avalonia12` | Вариант клиента мониторинга устройств | Avalonia 12.1.4, `net10.0` |
+| `Steampower.Avalonia` | Клиент Steampower с платформенными UI-адаптерами | Avalonia 12.1.6, `net10.0`; runtime выбирается для целевой платформы |
+| `EnergyGate.Apps.Avalonia12` | Клиент мониторинга устройств и опроса | Avalonia 12.1.6, `net10.0` |
 | `EnergyGate.Apps.Console` | Консольный хост сервисов опроса | Generic Host, `net10.0` |
 
-Клиенты `EnergyGate.Apps.*` и `Steampower.*` — разные приложения. Клиенты мониторинга и Steampower используют общие библиотеки, но имеют разные экраны и сценарии. `EnergyGate.Apps.Avalonia` и `EnergyGate.Apps.Avalonia12` — отдельные проекты на разных версиях Avalonia.
+Клиент мониторинга `EnergyGate.Apps.Avalonia12` и клиенты `Steampower.*` — разные приложения. Они используют общие библиотеки, но имеют разные экраны и сценарии. Старый клиент мониторинга Avalonia 11 удалён из solution.
 
 `EnergyGate.Apps.Avalonia12` — самостоятельный вариант клиента мониторинга на Avalonia 12. Параметры подключения задаются в конфигурации приложения и переменных среды; не храните секреты в общих файлах настроек.
 
 ### Возможности Steampower
 
-Основной рабочий интерфейс имеет вкладки расчета баланса, отчета СПП, итогов баланса, приборов, ввода данных и шаблонов. В нем доступны выбор отчетного периода, аудит состояния точек, операции с архивом и шаблонами, дневная детализация и график выбранного прибора.
+Основной рабочий интерфейс имеет вкладки расчета баланса, отчета СПП, итогов баланса, приборов, ввода данных, шаблонов и портов. В нем доступны выбор отчетного периода, аудит состояния точек, операции с архивом и шаблонами, дневная детализация и график выбранного прибора.
 
 Расчет использует профильные значения `power` и показания счетчиков `energy`. Структуры баланса и СПП задаются деревьями шаблонов; результаты могут быть просмотрены и экспортированы. Общие сервисы формируют PDF и Excel, включая иконки и уровни вложенности строк дерева. Табличный предпросмотр Avalonia строится из модели отчета; PDF отображается через PDF viewer. Отправка отчетов по email в клиентах не реализована.
+
+PDF-шаблон схемы находится в `src\libs\EnergyGate.Clients.Common\Resources\Схема предприятия.pdf`. Файл физически хранится в локальной рабочей копии, но `*.pdf` исключены из Git; чистый клон должен получить этот файл отдельно, иначе сборка `EnergyGate.Clients.Common` не найдёт embedded resource.
 
 Подробное описание расчета, периодов, дневной детализации, архива и клиентского предпросмотра: [пояснительная записка Steampower](Пояснительная_записка_Steampower.Wpf.md).
 
@@ -71,8 +71,8 @@ Avalonia ──► EnergyGate.Clients.Common.Avalonia ─► EnergyGate.Clients.
 
 Основные проекты и границы ответственности:
 
-- **`EnergyGate.Clients.Common`** — общие MVVM-модели, сообщения Messenger, регистрация DI, конфигурация и логирование, общие диалоги/контракты, клиентские фасады, отчетные workflow, PDF- и Excel-экспорт.
-- **`EnergyGate.Core.BusinessLogic`** — операции с точками и виртуальными портами, Steampower-расчеты и workflow, CRUD структуры шаблонов, кэширование расчета. Кэш Steampower поддерживает SQLite и LiteDB; выбор задается `CalculationCache:DbProvider`.
+- **`EnergyGate.Clients.Common`** — общие MVVM-модели, сообщения Messenger, клиентские DI-адаптеры, конфигурация и логирование, диалоги/контракты, фасады, отчетные workflow, PDF- и Excel-экспорт. UI, Messenger и polling регистрируются на клиентской стороне.
+- **`EnergyGate.Core.BusinessLogic`** — операции с точками и виртуальными портами, Steampower-расчеты и workflow, CRUD структуры шаблонов, кэширование расчета и общие регистрации backend-сервисов. `EnergyGateServiceCollectionExtensions` предоставляет `AddEnergyGateCoreServices`, `AddEnergyGateDataServices`, `AddEnergyGateAutoMapper` и `AddEnergyGateSteampowerServices`, не регистрируя клиентский gateway или физический polling. Кэш Steampower поддерживает SQLite и LiteDB; выбор задается `CalculationCache:DbProvider`.
 - **`EnergyGate.Core.DataAccess`** — EF Core контексты и конфигурации сущностей для рабочей БД, данных точек и архивов.
 - **`EnergyGate.Core.Domen`** — сущности `AccPoint`, `VirtualPort`, `Power`, `Energy`, `TreeSchema`, `ArchTreeSchema` и связанные типы.
 - **`EnergyGate.Common`** — настройки подключения и приложения, статусы, перечисления и общие абстракции.
@@ -91,13 +91,13 @@ EnergyGate.Core.BusinessLogic/
 
 **Перечисления EnergyGate централизованы** в `EnergyGate.Common/Enums/Enums.cs`; типы, принадлежащие сторонним библиотекам, остаются в своих проектах.
 
-Физический опрос остаётся в клиенте. `EnergyGate.Apps.Console`, `EnergyGate.Apps.Avalonia` и `EnergyGate.Apps.Avalonia12` используют `IDeviceDataGateway`: режим `DeviceData:Mode` выбирает `Direct` (по умолчанию) или WebApi-заглушку. Заглушка пока не выполняет HTTP-запросы и выбрасывает `NotSupportedException`; полноценный WebAPI в solution отсутствует. Актуальные решения, статусы и план реализации собраны в [едином плане клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md).
+Физический опрос остаётся в клиенте. `EnergyGate.Apps.Console` и `EnergyGate.Apps.Avalonia12` используют `IDeviceDataGateway`: режим `DeviceData:Mode` выбирает `Direct` (по умолчанию) или WebApi-заглушку. Заглушка пока не выполняет HTTP-запросы и выбрасывает `NotSupportedException`. Серверные проекты `EnergyGate.Web.Contracts`, `EnergyGate.WebApi` и `EnergyGate.WebService` включены в solution; WebService предоставляет начальные health- и DB-availability endpoints. Клиентский HTTP transport и Metering endpoints ещё не реализованы. Актуальные решения и статусы собраны в [едином плане клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md); запуск WebService через Docker описан в [инструкции Docker](docker/webservice/README.md).
 
 Для опроса `DevicesProcessingService` запускает зарегистрированную реализацию `IPollService`; сейчас это `PollService`, выполняющий физический опрос в клиенте и получающий конфигурацию/сохраняющий результаты через `IDeviceDataGateway`. Gateway также проверяет доступность основной БД: `CheckDatabaseAvailabilityAsync` проверяет сеть и фактическое соединение. `DevicesProcessingService` и консольный клиент проверяют доступность перед загрузкой портов; `IPollService.GetPorts` возвращает только список портов и не выполняет проверку. Опрос загружает конфигурацию только при успешном соединении; ошибки отдельного порта не прекращают опрос остальных. `Direct` делегирует существующим бизнес-сервисам, а `WebApi` пока намеренно является заглушкой. Состояния устройств и запрос проверки из Avalonia 12 передаются через Messenger; обработчик проверки в `DevicesProcessingService` вызывает gateway. В Steampower клиентские команды обращаются к общему фасаду; расчетный workflow отдельно сообщает этапы, результаты аудита, запросы подтверждения и ошибки.
 
 Опрос по расписанию запускается в :11, :26, :41 и :56 местного времени. Если предыдущий опрос ещё выполняется, событие пропускается без очереди; это относится и к опросу Energy в :56. После задержки таймера обрабатывается только последний наступивший интервал. При переводе часов назад уже отправленные интервалы повторно не запускаются. Смена режима и штатная остановка ожидают завершения активного опроса; при истечении времени остановки хоста незавершённая работа фиксируется в журнале. Ошибка `PollService` регистрируется внутри сервиса, поэтому окончание вызова само по себе не означает успешный опрос.
 
-HTTP backend в текущий solution не входит. Единый [план клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md) описывает актуальное направление развития, а не реализованный API или серверный проект.
+HTTP backend включён в solution как отдельный `EnergyGate.WebService`, сейчас с начальными health- и DB-availability endpoints. Единый [план клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md) описывает текущий статус и следующие этапы реализации.
 
 ### Данные Steampower
 
@@ -109,7 +109,7 @@ Steampower-клиенты объединяют привязку портов в 
 
 Координаты схемы хранятся в JSON-колонке `coms.Coordinates`: `schematic` содержит `pageIndex` и нормированные `x`/`y` от 0 до 1. Для существующей БД выполните `src\libs\EnergyGate.Core\EnergyGate.Core.DataAccess\Scripts\AddVirtualPortCoordinates.sql`.
 
-Расчетные значения баланса и СПП зависят от выбранного периода, типа измерения, коэффициентов и дерева шаблона. При работе с архивом приложение позволяет выбрать источник структуры и запустить проверку/пересчет через пользовательский workflow. Перед любыми операциями с данными необходимо удостовериться, что приложение подключено к нужной среде и базе.
+Расчетные значения баланса и СПП зависят от выбранного периода, типа измерения, коэффициентов и дерева шаблона. При работе с архивом приложение позволяет выбрать источник структуры и запустить проверку/пересчет через пользовательский workflow. Список источников создается при открытии диалога и не меняется при выборе удаления архива и кэша; в этом случае используется текущая структура. Перед любыми операциями с данными необходимо удостовериться, что приложение подключено к нужной среде и базе.
 
 ## Конфигурация и безопасность
 
@@ -120,7 +120,7 @@ Steampower-клиенты объединяют привязку портов в 
 - `AppOptions:Development` выбирает окружение для основной БД;
 - `DbConnectionOptions:Development` и `DbConnectionOptions:Production` задают подключения к рабочей БД;
 - `ArchiveDbOptions:Development` задает отдельное подключение к архивной БД в Development; в Production основой служит `DbConnectionOptions:Production`, дополненный параметрами `ArchiveDbOptions:Production`;
-- `CalculationCache:DbProvider` выбирает SQLite или LiteDB для кэша Steampower;
+- `CalculationCache:DbProvider` выбирает SQLite или LiteDB для кэша Steampower; оба клиента очищают весь кэш расчётов при запуске, поэтому он не является постоянным хранилищем;
 - `ConnectOptions` содержит настройки последовательных и TCP-подключений;
 - `DeviceData:Mode` выбирает способ доступа опроса к данным: `Direct` или пока не реализованную WebApi-заглушку;
 - `LoggerOptions` содержит параметры журналирования.
@@ -170,15 +170,16 @@ dotnet run --project src\apps\Steampower.Wpf\Steampower.Wpf.csproj
 
 # Клиенты мониторинга/опроса
 dotnet run --project src\apps\EnergyGate.Apps.Avalonia12\EnergyGate.Apps.Avalonia12.Client.csproj
-dotnet run --project src\apps\EnergyGate.Apps.Avalonia\EnergyGate.Apps.Avalonia.Client.csproj
 dotnet run --project src\apps\EnergyGate.Apps.Console\EnergyGate.Apps.Console.Client.csproj
+dotnet test src\libs\EnergyGate.Clients.Common.Tests\EnergyGate.Clients.Common.Tests.csproj
 ```
 
-WPF-клиент `Steampower.Wpf` предназначен для Windows. Для запуска Steampower необходимы корректные настройки БД; доступность и конфигурация физических приборов дополнительно требуются для сценариев опроса. В `EnergyGate.sln` сейчас нет отдельных тестовых проектов. Для сборки отдельных приложений используйте соответствующий `.csproj`.
+WPF-клиент `Steampower.Wpf` предназначен для Windows. Для запуска Steampower необходимы корректные настройки БД и локальный PDF-шаблон схемы, описанный выше; доступность и конфигурация физических приборов дополнительно требуются для сценариев опроса. В solution есть тестовый проект `EnergyGate.Clients.Common.Tests`; для сборки отдельных приложений используйте соответствующий `.csproj`.
 
 ## Полезные документы
 
 - [Пояснительная записка Steampower](Пояснительная_записка_Steampower.Wpf.md) — алгоритмы расчета, периоды, дневная расшифровка и особенности клиентов.
 - [Единый план клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md) — текущее решение по границам опроса, статус gateway и общий порядок реализации WebAPI.
 - [Локальный MySQL через Docker](docker/mysql/README.md) — запуск тестовой БД для разработки.
+- [EnergyGate WebService через Docker и Nginx](docker/webservice/README.md) — запуск HTTP-сервиса за reverse proxy.
 - [Steampower Avalonia](src/apps/Steampower.Avalonia/README.md) — заметки по отдельному Avalonia-клиенту.

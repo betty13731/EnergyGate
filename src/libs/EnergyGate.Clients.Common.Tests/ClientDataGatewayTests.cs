@@ -5,6 +5,7 @@ using EnergyGate.Clients.Common.Services;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.DeviceFactory.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -188,6 +189,40 @@ public class ClientDataGatewayTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsInstanceOfType<DirectDataGateway>(provider.GetRequiredService<IDataGateway>());
+    }
+
+    [TestMethod]
+    public void AddEnergyGateCoreServices_RegistersBackendServicesWithoutClientOrPollingServices()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AppOptions:Development"] = "true",
+                ["DbConnectionOptions:Development:Server"] = "localhost",
+                ["DbConnectionOptions:Development:User"] = "test",
+                ["DbConnectionOptions:Development:Password"] = "test",
+                ["DbConnectionOptions:Development:Database"] = "energygate",
+                ["ArchiveDbOptions:Development:Server"] = "localhost",
+                ["ArchiveDbOptions:Development:User"] = "test",
+                ["ArchiveDbOptions:Development:Password"] = "test",
+                ["ArchiveDbOptions:Development:Database"] = "energygate"
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        services.AddEnergyGateCoreServices(configuration);
+
+        var serviceTypes = services.Select(descriptor => descriptor.ServiceType).ToHashSet();
+        Assert.IsTrue(serviceTypes.Contains(typeof(IVirtualPortService)));
+        Assert.IsTrue(serviceTypes.Contains(typeof(IPointDataService)));
+        Assert.IsTrue(serviceTypes.Contains(typeof(IArchiveDataService)));
+        Assert.IsTrue(serviceTypes.Contains(typeof(ISteampowerBusinessService)));
+        Assert.IsFalse(serviceTypes.Contains(typeof(IDataGateway)));
+        Assert.IsFalse(serviceTypes.Contains(typeof(IDeviceDataGateway)));
+        Assert.IsFalse(serviceTypes.Contains(typeof(IPollService)));
+        Assert.IsFalse(serviceTypes.Any(type => type.Assembly == typeof(IDataGateway).Assembly));
+        Assert.IsFalse(serviceTypes.Any(type => type.Assembly == typeof(IPollService).Assembly));
     }
 
     private static DirectDataGateway CreateDirectGateway(

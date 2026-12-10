@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -25,7 +24,7 @@ public class SteampowerCalculationAuditService(
             nodes.Count > 0,
             nodes.Count > 0 ? archiveComparisonService.CompareArchivedPointState(nodes, points) : [],
             DateTime.UtcNow);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.Get("point-state-audit", period), report, cancellationToken);
+        await calculationCache.StoreAsync(SteampowerCacheKeys.PointStateAudit(period), report, cancellationToken);
         return report;
     }
 
@@ -51,13 +50,13 @@ public class SteampowerCalculationAuditService(
 
         var nodes = await workspaceDataService.LoadArchivedTreeAsync(period, cancellationToken);
         process.Add($"Загружена структура arch_tree_schema: {nodes.Count} строк.");
-        var archivedWorkspace = new SteampowerBusinessService.WorkspaceCacheEntry(nodes);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.Get("archived-workspace-v4", period), archivedWorkspace, cancellationToken);
+        var archivedWorkspace = new SteampowerWorkspaceCacheEntry(nodes);
+        await calculationCache.StoreAsync(SteampowerCacheKeys.ArchivedWorkspace(period), archivedWorkspace, cancellationToken);
         var savedValues = nodes.ToDictionary(node => node.Id, archiveComparisonService.CaptureAuditValues);
         var points = await workspaceDataService.LoadDevicePointsAsync(cancellationToken);
         var pointStateChanges = archiveComparisonService.CompareArchivedPointState(nodes, points);
         var pointStateReport = new PointStateAuditReport(period.Date, period.Choice.ToString(), true, pointStateChanges, DateTime.UtcNow);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.Get("point-state-audit", period), pointStateReport, cancellationToken);
+        await calculationCache.StoreAsync(SteampowerCacheKeys.PointStateAudit(period), pointStateReport, cancellationToken);
         var pointStateDifferenceCount = pointStateChanges.Count(row => row.IsDifference);
         await archivedWorkspaceRecalculationService.PrepareForRecalculationAsync(
             nodes, points, pointStateChanges, period, cancellationToken);
@@ -66,7 +65,7 @@ public class SteampowerCalculationAuditService(
         process.Add($"Сначала сверены показания Energy/Power точек: расхождений {pointMeasurementRows.Count(row => row.IsDifference)} из {pointMeasurementRows.Count} полей.");
         archivedWorkspaceRecalculationService.RecalculateDerivedValues(nodes);
         process.Add("Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
-        await calculationCache.StoreAsync(SteampowerCacheKeys.Get("calculated-workspace-v4", period), new SteampowerBusinessService.WorkspaceCacheEntry(nodes), cancellationToken);
+        await calculationCache.StoreAsync(SteampowerCacheKeys.CalculatedWorkspace(period), new SteampowerWorkspaceCacheEntry(nodes), cancellationToken);
 
         var rows = new List<CalculationAuditRow>(pointMeasurementRows);
         rows.AddRange(archiveComparisonService.CompareRecalculatedValues(nodes, savedValues));
@@ -102,12 +101,9 @@ public class SteampowerCalculationAuditService(
         markdown.AppendLine("|---:|---|---|---|---:|---:|---:|---|");
         foreach (var row in report.Rows)
         {
-            markdown.AppendLine($"| {row.NodeId} | {row.DocumentType} | {row.NodeName.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ")} | {row.Field} | {FormatAuditValue(row.ArchivedValue)} | {FormatAuditValue(row.RecalculatedValue)} | {FormatAuditValue(row.Difference)} | {row.Status} |");
+            markdown.AppendLine($"| {row.NodeId} | {row.DocumentType} | {row.NodeName.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ")} | {row.Field} | {SteampowerAuditValueFormatter.FormatAuditValue(row.ArchivedValue)} | {SteampowerAuditValueFormatter.FormatAuditValue(row.RecalculatedValue)} | {SteampowerAuditValueFormatter.FormatAuditValue(row.Difference)} | {row.Status} |");
         }
         await File.WriteAllTextAsync(path, markdown.ToString(), new UTF8Encoding(false), cancellationToken);
         return report with { ReportPath = path };
     }
-
-    private static string FormatAuditValue(double? value) =>
-        value?.ToString("0.########", CultureInfo.InvariantCulture) ?? "∅";
 }

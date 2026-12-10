@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -9,6 +8,7 @@ using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.ViewModels;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Core.Domen.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
@@ -152,15 +152,11 @@ public partial class PortSchemeViewModel : ObservableObject
             if (PendingSchematicPoint is not { } pendingSchematic)
                 return;
 
-            var coordinates = new SchematicPortCoordinatesDto
-            {
-                X = pendingSchematic.X,
-                Y = pendingSchematic.Y
-            };
+            var coordinates = new SchematicPortCoordinates(pendingSchematic.X, pendingSchematic.Y);
             await SendCoordinateRequestAsync(new SteampowerPortCoordinatesRequest(
                 selected.Id, PortCoordinatesAction.SetSchematic, schematicCoordinates: coordinates));
 
-            UpdatePortCoordinates(selected, new VirtualPortCoordinatesDto { Schematic = coordinates });
+            UpdatePortCoordinates(selected, new VirtualPortCoordinates { Schematic = coordinates });
             ReportStatus($"Привязка порта «{selected.Description}» сохранена.", Status.Success);
         }
         catch (Exception exception)
@@ -189,7 +185,7 @@ public partial class PortSchemeViewModel : ObservableObject
             await SendCoordinateRequestAsync(new SteampowerPortCoordinatesRequest(
                 selected.Id, PortCoordinatesAction.ClearSchematic));
 
-            UpdatePortCoordinates(selected, new VirtualPortCoordinatesDto());
+            UpdatePortCoordinates(selected, new VirtualPortCoordinates());
             ReportStatus($"Привязка порта «{selected.Description}» удалена.", Status.Success);
         }
         catch (Exception exception)
@@ -203,11 +199,9 @@ public partial class PortSchemeViewModel : ObservableObject
         }
     }
 
-    private void UpdatePortCoordinates(DeviceItemViewModel selected, VirtualPortCoordinatesDto coordinates)
+    private void UpdatePortCoordinates(DeviceItemViewModel selected, VirtualPortCoordinates coordinates)
     {
-        selected.CoordinatesJson = coordinates.Schematic is null
-            ? null
-            : VirtualPortCoordinatesJson.Serialize(coordinates);
+        selected.Coordinates = coordinates.Schematic is null ? null : coordinates;
         PendingSchematicPoint = null;
         NotifyMarkersChanged();
         OnPropertyChanged(nameof(Ports));
@@ -241,18 +235,8 @@ public partial class PortSchemeViewModel : ObservableObject
             PollType = PollMode.None
         }));
 
-    private VirtualPortCoordinatesDto GetCoordinates(DeviceItemViewModel port)
-    {
-        try
-        {
-            return VirtualPortCoordinatesJson.Deserialize(port.CoordinatesJson);
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
-        {
-            logger.LogWarning(exception, "У порта {PortId} некорректный JSON координат.", port.Id);
-            return new VirtualPortCoordinatesDto();
-        }
-    }
+    private VirtualPortCoordinates GetCoordinates(DeviceItemViewModel port) =>
+        port.Coordinates ?? new VirtualPortCoordinates();
 }
 
 public record CounterMarker(string Name, bool IsAvailable);

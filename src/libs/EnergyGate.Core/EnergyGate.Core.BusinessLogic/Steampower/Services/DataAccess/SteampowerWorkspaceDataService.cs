@@ -151,10 +151,7 @@ public class SteampowerWorkspaceDataService(
             pointIds, lastDay, endExclusive, cancellationToken);
         var starts = startRows.ToDictionary(item => item.AccPointId, item => item.Ap);
         var ends = endRows.ToDictionary(item => item.AccPointId, item => item.Ap);
-        var powerByDay = SteampowerPowerReadingsAggregator.AggregateByDeviceAndDay(
-            powerRows,
-            day => day.GroupBy(item => item.Date.Hour)
-                .Sum(hour => hour.Average(item => (decimal)item.Ap)));
+        var powerByDay = SteampowerPowerReadingsAggregator.AggregateHourlyAverageSumAsDecimal(powerRows);
         var powerByDevice = powerByDay.ToDictionary(device => device.Key, device => device.Value.Values.Sum());
         var days = (lastDay - monthStart).Days + 1;
 

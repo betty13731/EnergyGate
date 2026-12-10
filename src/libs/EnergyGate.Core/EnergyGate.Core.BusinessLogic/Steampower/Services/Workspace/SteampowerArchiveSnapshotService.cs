@@ -30,11 +30,11 @@ public class SteampowerArchiveSnapshotService(
         var rows = nodes.Select(SteampowerWorkspaceMapper.CreateArchiveTreeDataRow).ToList();
         await archiveDataService.ReplaceArchiveTreeAsync(period.Choice, period.Date, rows, cancellationToken);
         await ClearPeriodCalculationCacheAsync(period, cancellationToken);
-        var entry = new SteampowerBusinessService.WorkspaceCacheEntry(nodes);
+        var entry = new SteampowerWorkspaceCacheEntry(nodes);
         await calculationCache.StoreAsync(
-            SteampowerCacheKeys.Get("archived-workspace-v4", period), entry, cancellationToken);
+            SteampowerCacheKeys.ArchivedWorkspace(period), entry, cancellationToken);
         await calculationCache.StoreAsync(
-            SteampowerCacheKeys.Get("calculated-workspace-v4", period), entry, cancellationToken);
+            SteampowerCacheKeys.CalculatedWorkspace(period), entry, cancellationToken);
     }
 
     public async Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken cancellationToken = default)
@@ -53,11 +53,11 @@ public class SteampowerArchiveSnapshotService(
     public Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
         calculationCache.RemoveAsync(
         [
-            SteampowerCacheKeys.Get("current-tree-workspace-v1", period),
-            SteampowerCacheKeys.Get("archived-workspace-v4", period),
-            SteampowerCacheKeys.Get("calculated-workspace-v4", period),
-            SteampowerCacheKeys.Get("daily-v2", period),
+            SteampowerCacheKeys.CurrentTreeWorkspace(period),
+            SteampowerCacheKeys.ArchivedWorkspace(period),
+            SteampowerCacheKeys.CalculatedWorkspace(period),
+            SteampowerCacheKeys.DailyMeasurements(period),
             SteampowerCacheKeys.GetAudit(period),
-            SteampowerCacheKeys.Get("point-state-audit", period)
+            SteampowerCacheKeys.PointStateAudit(period)
         ], cancellationToken);
 }

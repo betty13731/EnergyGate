@@ -1,0 +1,11 @@
+namespace EnergyGate.Web.Contracts.Common;
+
+public sealed record DatabaseAvailabilityResponse(
+    string Name,
+    string Server,
+    int Port,
+    bool NetworkAvailable,
+    bool ConnectionAvailable,
+    string? NetworkMessage,
+    string? ConnectionMessage,
+    DateTime CheckedAt);

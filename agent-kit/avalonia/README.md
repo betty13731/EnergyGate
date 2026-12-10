@@ -9,7 +9,7 @@ For a concise explanation of the kit and the workflow agents should follow, see 
 1. Copy this `avalonia` directory into the new repository (for example, as `agent-kit/avalonia`).
 2. Ask any coding agent: `Read agent-kit/avalonia/AGENTS.md and the matching skill in agent-kit/avalonia/skills before changing Avalonia code.`
 3. For automatic discovery by AGENTS.md-aware tools, add that same instruction to the destination repository's root `AGENTS.md`. For GitHub Copilot, also add it to `.github/copilot-instructions.md`.
-4. Check the target `.csproj` and use the kit's version guidance. The source plugin's default is Avalonia 11.3.12; this repository currently uses 12.1.4. Never assume an example matches the target version without checking.
+4. Check the target `.csproj` and use the kit's version guidance. The source plugin's default is Avalonia 11.3.12; this repository's Avalonia clients currently use 12.1.6. Never assume an example matches the target version without checking.
 
 ## Agent discovery in this repository
 

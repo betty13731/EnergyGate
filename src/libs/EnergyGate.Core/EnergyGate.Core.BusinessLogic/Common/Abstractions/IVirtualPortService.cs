@@ -1,5 +1,6 @@
 ﻿using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 
@@ -7,10 +8,10 @@ namespace EnergyGate.Core.BusinessLogic.Abstractions;
 public interface IVirtualPortService 
 {
     Task<IEnumerable<VirtualPortDto>?> GetAllPorts(CancellationToken Cancel = new CancellationToken());
-    Task<IReadOnlyList<VirtualPortSummaryDto>> GetPortSummariesAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<VirtualPortDto>> GetPortsWithCounterCountsAsync(CancellationToken cancellationToken = default);
     IAsyncEnumerable<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
-    Task UpdatePortSchematicCoordinates(int portId, SchematicPortCoordinatesDto coordinates, CancellationToken Cancel = default);
+    Task UpdatePortSchematicCoordinates(int portId, SchematicPortCoordinates coordinates, CancellationToken Cancel = default);
     Task ClearPortSchematicCoordinates(int portId, CancellationToken Cancel = default);
     Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default);
 }

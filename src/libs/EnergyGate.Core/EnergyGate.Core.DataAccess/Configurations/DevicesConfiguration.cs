@@ -5,6 +5,7 @@ using System.Text.Json;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using EnergyGate.Core.Domen.Contracts;
 
 namespace EnergyGate.Core.DataAccess.Context;
 
@@ -37,11 +38,45 @@ public class VirtualPortConfiguration : IEntityTypeConfiguration<VirtualPort>
             .HasConversion(
                 value => JsonSerializer.Serialize(value),
                 value => JsonSerializer.Deserialize<PortAliasOptions>(value));
+        modelBuilder.Property(e => e.Coordinates)
+            .HasConversion(
+                value => SerializeCoordinates(value),
+                value => DeserializeCoordinates(value));
         modelBuilder
    .Property(e => e.IsPoll)
          .HasConversion(
              v => v ? 'y' : 'n',
              v => v.Equals('n') ? false : true);
+    }
+
+    private static readonly JsonSerializerOptions CoordinatesJsonOptions = new(JsonSerializerDefaults.Web);
+
+    private static string? SerializeCoordinates(VirtualPortCoordinates? coordinates)
+    {
+        if (coordinates is null)
+            return null;
+
+        coordinates.Validate();
+        return JsonSerializer.Serialize(coordinates, CoordinatesJsonOptions);
+    }
+
+    private static VirtualPortCoordinates? DeserializeCoordinates(string? coordinatesJson)
+    {
+        if (string.IsNullOrWhiteSpace(coordinatesJson))
+            return null;
+
+        using var document = JsonDocument.Parse(coordinatesJson);
+        var coordinates = document.RootElement.ValueKind switch
+        {
+            JsonValueKind.Array => null,
+            JsonValueKind.Object => document.RootElement.Deserialize<VirtualPortCoordinates>(CoordinatesJsonOptions),
+            JsonValueKind.Null => null,
+            _ => throw new JsonException("Coordinates must be a JSON object or null.")
+        };
+
+        coordinates?.Validate();
+
+        return coordinates;
     }
 }
 /// <summary>Настраивает связи и преобразования полей точки учёта.</summary>
