@@ -1,4 +1,4 @@
-﻿using EnergyGate.Common.Enums;
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.Domen.Entities;
@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 using System.Data;
+using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 /// <summary>Группирует команды по типу и записывает показания пакетно.</summary>
@@ -83,6 +84,90 @@ public class PointDataService : IPointDataService
             return [];
 
         await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await LoadLatestEnergyReadingsBeforeAsync(dbContext, accPointIds, beforeExclusive, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsInRangeAsync(
+        IReadOnlyCollection<int> accPointIds,
+        DateTime fromInclusive,
+        DateTime toInclusive,
+        CancellationToken cancellationToken = default)
+    {
+        if (accPointIds.Count == 0)
+            return [];
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await LoadLatestEnergyReadingsInRangeAsync(
+            dbContext, accPointIds, fromInclusive, toInclusive, cancellationToken);
+    }
+
+    public async Task<SteampowerCalculationRunReadings> LoadCalculationRunReadingsAsync(
+        IReadOnlyCollection<int> powerPointIds,
+        IReadOnlyCollection<int> energyPointIds,
+        IReadOnlyCollection<int> dailyPointIds,
+        ReportPeriod period,
+        CancellationToken cancellationToken = default)
+    {
+        var (monthStart, lastDay, endExclusive) = SteampowerPeriodHelper.GetBounds(period);
+        var allPointIds = powerPointIds.Concat(energyPointIds).Distinct().ToArray();
+
+        await using var strategyContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var strategy = strategyContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.RepeatableRead, cancellationToken);
+
+            IReadOnlyList<PowerReadingDto> powerReadings = powerPointIds.Count == 0
+                ? []
+                : await dbContext.Powers.AsNoTracking()
+                    .Where(item => powerPointIds.Contains(item.AccPointId)
+                        && item.Date >= monthStart
+                        && item.Date < endExclusive)
+                    .Select(item => new PowerReadingDto(item.AccPointId, item.Date, item.Ap))
+                    .ToListAsync(cancellationToken);
+            IReadOnlyList<EnergyReadingDto> monthlyEnergyReadings = dailyPointIds.Count == 0
+                ? []
+                : await dbContext.Energies.AsNoTracking()
+                    .Where(item => dailyPointIds.Contains(item.AccPointId)
+                        && item.Date >= monthStart
+                        && item.Date < endExclusive)
+                    .Select(item => new EnergyReadingDto(item.AccPointId, item.Date, item.Ap))
+                    .ToListAsync(cancellationToken);
+            IReadOnlyList<EnergyReadingDto> previousEnergyReadings = dailyPointIds.Count == 0
+                ? []
+                : await LoadLatestEnergyReadingsBeforeAsync(dbContext, dailyPointIds, monthStart, cancellationToken);
+            IReadOnlyList<EnergyReadingDto> energyStartBoundaryReadings = energyPointIds.Count == 0
+                ? []
+                : await LoadLatestEnergyReadingsInRangeAsync(
+                    dbContext, energyPointIds, monthStart.AddMinutes(-30), monthStart, cancellationToken);
+            IReadOnlyList<EnergyReadingDto> powerStartBoundaryReadings = powerPointIds.Count == 0
+                ? []
+                : await LoadLatestEnergyReadingsInRangeAsync(
+                    dbContext, powerPointIds, monthStart.AddMinutes(-45), monthStart, cancellationToken);
+            IReadOnlyList<EnergyReadingDto> endBoundaryReadings = allPointIds.Length == 0
+                ? []
+                : await LoadLatestEnergyReadingsInRangeAsync(
+                    dbContext, allPointIds, lastDay, endExclusive, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            return new SteampowerCalculationRunReadings(
+                powerReadings,
+                monthlyEnergyReadings,
+                previousEnergyReadings,
+                energyStartBoundaryReadings,
+                powerStartBoundaryReadings,
+                endBoundaryReadings);
+        });
+    }
+
+    private static async Task<IReadOnlyList<EnergyReadingDto>> LoadLatestEnergyReadingsBeforeAsync(
+        PointDataContext dbContext,
+        IReadOnlyCollection<int> accPointIds,
+        DateTime beforeExclusive,
+        CancellationToken cancellationToken)
+    {
         var latestDates = dbContext.Energies.AsNoTracking()
             .Where(item => accPointIds.Contains(item.AccPointId) && item.Date < beforeExclusive)
             .GroupBy(item => item.AccPointId)
@@ -96,16 +181,13 @@ public class PointDataService : IPointDataService
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsInRangeAsync(
+    private static async Task<IReadOnlyList<EnergyReadingDto>> LoadLatestEnergyReadingsInRangeAsync(
+        PointDataContext dbContext,
         IReadOnlyCollection<int> accPointIds,
         DateTime fromInclusive,
         DateTime toInclusive,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
-        if (accPointIds.Count == 0)
-            return [];
-
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var latestDates = dbContext.Energies.AsNoTracking()
             .Where(item => accPointIds.Contains(item.AccPointId)
                 && item.Date >= fromInclusive

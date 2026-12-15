@@ -6,11 +6,32 @@ using EnergyGate.Core.Domen.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Data;
+using System.Linq.Expressions;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+public class ArchivePeriodNotFoundException() : InvalidOperationException(
+    "Для периода нет записи в archs. Сначала сформируйте расчёт через кнопку проверки архива.");
+
 public class ArchiveDataService : IArchiveDataService
 {
+    private static readonly Expression<Func<TreeSchema, TreeSchemaDto>> TreeSchemaDtoProjection = item => new TreeSchemaDto
+    {
+        Id = item.Id,
+        Name = item.Name,
+        Type = item.Type,
+        Parent = item.Parent,
+        Sign = item.Sign,
+        TypeId = item.TypeId,
+        TypeIdT = item.TypeIdT,
+        DocId = item.DocId,
+        Koe = item.Koe,
+        Tag = item.Tag,
+        IsChart = item.IsChart,
+        Kod1C = item.Kod1C
+    };
+    private static readonly Func<TreeSchema, TreeSchemaDto> TreeSchemaDtoMapper = TreeSchemaDtoProjection.Compile();
+
     private readonly IDbContextFactory<ArchivesContext> contextFactory;
     private readonly ILogger<ArchiveDataService> logger;
 
@@ -71,21 +92,7 @@ public class ArchiveDataService : IArchiveDataService
 
         return await query
             .OrderBy(item => item.DocId).ThenBy(item => item.Parent).ThenBy(item => item.Id)
-            .Select(item => new TreeSchemaDto
-            {
-                Id = item.Id,
-                Name = item.Name,
-                Type = item.Type,
-                Parent = item.Parent,
-                Sign = item.Sign,
-                TypeId = item.TypeId,
-                TypeIdT = item.TypeIdT,
-                DocId = item.DocId,
-                Koe = item.Koe,
-                Tag = item.Tag,
-                IsChart = item.IsChart,
-                Kod1C = item.Kod1C
-            })
+            .Select(TreeSchemaDtoProjection)
             .ToListAsync(cancellationToken);
     }
 
@@ -94,21 +101,7 @@ public class ArchiveDataService : IArchiveDataService
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.TreeSchema.AsNoTracking()
             .Where(item => item.Id == id)
-            .Select(item => new TreeSchemaDto
-            {
-                Id = item.Id,
-                Name = item.Name,
-                Type = item.Type,
-                Parent = item.Parent,
-                Sign = item.Sign,
-                TypeId = item.TypeId,
-                TypeIdT = item.TypeIdT,
-                DocId = item.DocId,
-                Koe = item.Koe,
-                Tag = item.Tag,
-                IsChart = item.IsChart,
-                Kod1C = item.Kod1C
-            })
+            .Select(TreeSchemaDtoProjection)
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -120,21 +113,7 @@ public class ArchiveDataService : IArchiveDataService
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.TreeSchema.AsNoTracking()
             .Where(item => item.Id == id && item.DocId == documentType)
-            .Select(item => new TreeSchemaDto
-            {
-                Id = item.Id,
-                Name = item.Name,
-                Type = item.Type,
-                Parent = item.Parent,
-                Sign = item.Sign,
-                TypeId = item.TypeId,
-                TypeIdT = item.TypeIdT,
-                DocId = item.DocId,
-                Koe = item.Koe,
-                Tag = item.Tag,
-                IsChart = item.IsChart,
-                Kod1C = item.Kod1C
-            })
+            .Select(TreeSchemaDtoProjection)
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -145,23 +124,9 @@ public class ArchiveDataService : IArchiveDataService
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.TreeSchema.AsNoTracking()
-            .Where(item => item.DocId == documentType && item.Parent == parentId)
+            .Where(item => item.DocId == documentType && item.Parent == (parentId == 0 ? (int?)null : parentId))
             .OrderBy(item => item.Id)
-            .Select(item => new TreeSchemaDto
-            {
-                Id = item.Id,
-                Name = item.Name,
-                Type = item.Type,
-                Parent = item.Parent,
-                Sign = item.Sign,
-                TypeId = item.TypeId,
-                TypeIdT = item.TypeIdT,
-                DocId = item.DocId,
-                Koe = item.Koe,
-                Tag = item.Tag,
-                IsChart = item.IsChart,
-                Kod1C = item.Kod1C
-            })
+            .Select(TreeSchemaDtoProjection)
             .ToListAsync(cancellationToken);
     }
 
@@ -263,7 +228,7 @@ public class ArchiveDataService : IArchiveDataService
                 item => item.Choice == choice && item.Date == date.Date,
                 cancellationToken);
             if (!archiveExists)
-                throw new InvalidOperationException("Для периода нет записи в archs. Сначала сформируйте расчёт через кнопку проверки архива.");
+                throw new ArchivePeriodNotFoundException();
 
             await DeleteArchiveTreeRowsAsync(context, choice, date, cancellationToken);
             foreach (var level in rows.OrderBy(item => item.Level).GroupBy(item => item.Level))
@@ -409,23 +374,9 @@ public class ArchiveDataService : IArchiveDataService
             int parentId,
             CancellationToken cancellationToken = default) =>
             await context.TreeSchema.AsNoTracking()
-                .Where(item => item.DocId == documentType && item.Parent == parentId)
+                .Where(item => item.DocId == documentType && item.Parent == (parentId == 0 ? (int?)null : parentId))
                 .OrderBy(item => item.Id)
-                .Select(item => new TreeSchemaDto
-                {
-                    Id = item.Id,
-                    Name = item.Name,
-                    Type = item.Type,
-                    Parent = item.Parent,
-                    Sign = item.Sign,
-                    TypeId = item.TypeId,
-                    TypeIdT = item.TypeIdT,
-                    DocId = item.DocId,
-                    Koe = item.Koe,
-                    Tag = item.Tag,
-                    IsChart = item.IsChart,
-                    Kod1C = item.Kod1C
-                })
+                .Select(TreeSchemaDtoProjection)
                 .ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyDictionary<int, int?>> GetParentMapAsync(
@@ -436,9 +387,15 @@ public class ArchiveDataService : IArchiveDataService
                 .Select(item => new { item.Id, item.Parent })
                 .ToDictionaryAsync(item => item.Id, item => item.Parent, cancellationToken);
 
-        public async Task<int> GetNextIdAsync(DocumentType documentType, CancellationToken cancellationToken = default) =>
-            (await context.TreeSchema.Where(item => item.DocId == documentType)
+        public async Task<int> GetNextIdAsync(DocumentType documentType, CancellationToken cancellationToken = default)
+        {
+            var next = (await context.TreeSchema.Where(item => item.DocId == documentType)
                 .MaxAsync(item => (int?)item.Id, cancellationToken) ?? 0) + 1;
+            // ID — общий ключ таблицы, даже если номера выделяются внутри документа.
+            if (await context.TreeSchema.AnyAsync(item => item.Id == next, cancellationToken))
+                next = await context.TreeSchema.MaxAsync(item => item.Id, cancellationToken) + 1;
+            return next;
+        }
 
         public void Add(TreeSchemaDto node) => context.TreeSchema.Add(ToTreeSchemaEntity(node));
 
@@ -485,19 +442,5 @@ public class ArchiveDataService : IArchiveDataService
         }
     }
 
-    private static TreeSchemaDto ToTreeSchemaDto(TreeSchema item) => new()
-    {
-        Id = item.Id,
-        Name = item.Name,
-        Type = item.Type,
-        Parent = item.Parent,
-        Sign = item.Sign,
-        TypeId = item.TypeId,
-        TypeIdT = item.TypeIdT,
-        DocId = item.DocId,
-        Koe = item.Koe,
-        Tag = item.Tag,
-        IsChart = item.IsChart,
-        Kod1C = item.Kod1C
-    };
+    private static TreeSchemaDto ToTreeSchemaDto(TreeSchema item) => TreeSchemaDtoMapper(item);
 }

@@ -1,23 +1,16 @@
 using System.Globalization;
-using System.Windows.Data;
 using EnergyGate.Clients.Common.Formatting.Steampower;
 
 namespace Steampower.Wpf.Converters;
 
-public class NumberFormatConverter : IValueConverter
+public class NumberFormatConverter : OneWayValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    public override object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is null) return string.Empty;
 
-        var decimals = parameter is null || !int.TryParse(parameter.ToString(), out var parsed)
-            ? 0
-            : Math.Max(0, parsed);
-        return NumberFormat.Format(value, decimals, culture);
+        return NumberFormat.Format(value, NumberFormat.GetDecimalPlaces(parameter), culture);
     }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        Binding.DoNothing;
 
     public static string Format(double? value, int decimals, CultureInfo? culture = null) =>
         NumberFormat.Format(value, decimals, culture);

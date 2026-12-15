@@ -5,6 +5,8 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+public class TreeSchemaConflictException(string message) : InvalidOperationException(message);
+
 /// <summary>Изменяет tree_schema, сохраняя целостность дерева и уникальность ID документа.</summary>
 public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITreeSchemaCrudService
 {
@@ -30,7 +32,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             var source = request.SourceNodeId is int sourceId
                 ? await session.GetByDocumentAndIdAsync(request.DocId, sourceId, token)
                 : null;
-            if (request.SourceNodeId.HasValue && source is null) throw new InvalidOperationException("Исходный узел не найден в указанном документе.");
+            if (request.SourceNodeId.HasValue && source is null) throw new TreeSchemaConflictException("Исходный узел не найден в указанном документе.");
             var entity = new TreeSchemaDto
             {
                 Id = await session.GetNextIdAsync(request.DocId, token),
@@ -59,7 +61,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             var entity = await session.GetByDocumentAndIdAsync(request.DocId, request.Id, token);
             if (entity is null) return null;
             if (request.ParentId == request.Id || await IsDescendantAsync(session, entity.DocId, request.ParentId, request.Id, token))
-                throw new InvalidOperationException("Нельзя переместить узел внутрь самого себя или его потомка.");
+                throw new TreeSchemaConflictException("Нельзя переместить узел внутрь самого себя или его потомка.");
             await EnsureParentAsync(session, entity.DocId, request.ParentId, token, request.Id);
             entity.Parent = request.ParentId == 0 ? null : request.ParentId;
             entity.Name = request.Name.Trim();
@@ -87,7 +89,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             if (children.Count > 0)
             {
                 var references = string.Join(Environment.NewLine, children.Select(item => $"ID {item.Id}: {item.Name}"));
-                throw new InvalidOperationException($"Нельзя удалить узел {id}: на него ссылаются записи через Parent:{Environment.NewLine}{references}");
+                throw new TreeSchemaConflictException($"Нельзя удалить узел {id}: на него ссылаются записи через Parent:{Environment.NewLine}{references}");
             }
             return await session.DeleteAsync(documentType, id, token);
         }, IsolationLevel.Serializable, cancellationToken);
@@ -102,7 +104,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
     {
         if (parentId == 0) return;
         if (currentId == parentId || await session.GetByDocumentAndIdAsync(documentType, parentId, cancellationToken) is null)
-            throw new InvalidOperationException("Родительский узел не найден в том же документе.");
+            throw new TreeSchemaConflictException("Родительский узел не найден в том же документе.");
     }
 
     private static async Task<bool> IsDescendantAsync(

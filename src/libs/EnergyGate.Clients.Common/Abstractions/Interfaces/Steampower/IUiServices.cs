@@ -42,7 +42,7 @@ public interface ICalculationWorkflowDialogService
 /// <summary>Передает бизнес-сценарию выборы, подтверждения и ход расчета из UI.</summary>
 public interface ICalculationWorkflowSession
 {
-    bool DeleteArchiveAndCache { get; }
+    bool ReplaceArchive { get; }
     CalculationStructureChoice StructureChoice { get; }
     void StartStage(string name);
     void CompleteStage(string details);

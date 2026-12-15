@@ -43,55 +43,13 @@ public class SteampowerArchiveComparisonService(
     public Dictionary<string, double?> CaptureAuditValues(MeasurementNodeDto node) =>
         GetAuditValues(node, asStoredSnapshot: true).ToDictionary(item => item.Field, item => item.Value);
 
-    public bool HasArchiveCalculationChanges(
-        IEnumerable<MeasurementNodeDto> recalculated,
-        IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues)
-    {
-        foreach (var node in recalculated)
-        {
-            if (!archivedValues.TryGetValue(node.Id, out var oldValues)) continue;
-            var isPoint = node.Type == ObjectType.Point
-                && node.DocId is DocumentType.Points or DocumentType.None;
-            foreach (var (field, current) in GetAuditValues(node, asStoredSnapshot: false))
-            {
-                if (isPoint && field != "Accounting" && !CalculationAuditRow.IsPointPeriodMeasurementField(field)) continue;
-                if (!oldValues.TryGetValue(field, out var saved)) continue;
-                if (saved.HasValue != current.HasValue
-                    || saved.HasValue && Math.Abs(saved.Value - current!.Value) > 0.000001)
-                    return true;
-            }
-        }
-        return false;
-    }
-
-    public IReadOnlyList<CalculationAuditRow> ComparePointPeriodMeasurements(
-        IReadOnlyList<MeasurementNodeDto> nodes,
-        IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues)
-    {
-        var rows = new List<CalculationAuditRow>();
-        foreach (var node in nodes.Where(node => node.Type == ObjectType.Point
-            && node.DocId is DocumentType.Points or DocumentType.None))
-        {
-            if (!archivedValues.TryGetValue(node.Id, out var savedValues)) continue;
-            foreach (var (field, currentValue) in GetAuditValues(node, asStoredSnapshot: false))
-            {
-                var row = new CalculationAuditRow(node.Id, node.Name, node.DocId.ToString(), field, null, currentValue, null);
-                if (!row.IsPointPeriodMeasurement || !savedValues.TryGetValue(field, out var archivedValue)) continue;
-                rows.Add(row with
-                {
-                    ArchivedValue = archivedValue,
-                    Difference = archivedValue.HasValue && currentValue.HasValue ? currentValue.Value - archivedValue.Value : null
-                });
-            }
-        }
-        return rows;
-    }
-
-    public IReadOnlyList<CalculationAuditRow> CompareRecalculatedValues(
+    public (IReadOnlyList<CalculationAuditRow> Rows, bool HasCalculationChanges) CompareRecalculatedArchive(
         IEnumerable<MeasurementNodeDto> nodes,
         IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues)
     {
-        var rows = new List<CalculationAuditRow>();
+        var pointMeasurementRows = new List<CalculationAuditRow>();
+        var recalculatedRows = new List<CalculationAuditRow>();
+        var hasCalculationChanges = false;
         foreach (var node in nodes)
         {
             if (!archivedValues.TryGetValue(node.Id, out var oldValues)) continue;
@@ -106,11 +64,18 @@ public class SteampowerArchiveComparisonService(
                     saved,
                     newValue,
                     saved.HasValue && newValue.HasValue ? newValue.Value - saved.Value : null);
-                if (!row.IsPointPeriodMeasurement)
-                    rows.Add(row);
+                if (row.IsPointPeriodMeasurement)
+                    pointMeasurementRows.Add(row);
+                else
+                    recalculatedRows.Add(row);
+
+                if ((!row.IsPoint || field == "Accounting" || CalculationAuditRow.IsPointPeriodMeasurementField(field))
+                    && row.HasChanged)
+                    hasCalculationChanges = true;
             }
         }
-        return rows;
+        pointMeasurementRows.AddRange(recalculatedRows);
+        return (pointMeasurementRows, hasCalculationChanges);
     }
 
     private static void AddPointStateDifference(

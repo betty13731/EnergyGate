@@ -10,7 +10,6 @@ public record SteampowerPeriodPrecheckResult(
     bool HasPeriodCache)
 {
     public bool CanUseArchivedStructures => HasArchiveInDatabase;
-    public bool CanDeleteArchiveAndCache => HasArchiveInDatabase || HasPeriodCache;
     public CalculationStructureChoice? DefaultStructureChoice =>
         HasArchiveInDatabase ? CalculationStructureChoice.StoredArchive : CalculationStructureChoice.CurrentTree;
 }
@@ -34,12 +33,19 @@ public record SteampowerCalculationWorkflowResult(
     IReadOnlyList<MeasurementNodeDto> Templates,
     IReadOnlyList<DailyMeasurementDto> DailyMeasurements,
     CalculationStructureChoice StructureChoice,
-    bool RecalculateArchived,
     bool SaveNewArchive,
     bool HasArchive,
-    bool HasDifferences,
     int Differences,
     int PointChanges,
     int Warnings,
     int? DeletedArchiveRows,
-    bool PeriodCacheCleared);
+    bool PeriodCacheCleared)
+{
+    public Guid OperationId { get; init; }
+    public string OperationState { get; init; } = "Succeeded";
+    public IReadOnlyList<SteampowerCalculationProgress> Progress { get; init; } = [];
+    public CalculationAuditReport? Audit { get; init; }
+    public string? ConfirmationTitle { get; init; }
+    public string? ConfirmationMessage { get; init; }
+    public string? ErrorMessage { get; init; }
+}

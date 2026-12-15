@@ -53,14 +53,14 @@
                             <DataGridTextColumn Binding="{Binding CalculatedConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="85" CellStyleClasses="numeric calculation">
                                 <DataGridTextColumn.Header>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock HorizontalAlignment="Center" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding $parent[DataGrid].DataContext.PeriodSummaryText}" HorizontalAlignment="Center" FontWeight="Bold" />
                                         <TextBlock Text="Расчёт" HorizontalAlignment="Center" />
                                     </StackPanel>
                                 </DataGridTextColumn.Header>
                             </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <oxy:PlotView Grid.Row="2" Margin="12,14,12,4" Model="{Binding ChartData, Converter={StaticResource DailyChartOxyPlotModelConverter}}" />
+                    <oxy:PlotView Grid.Row="2" Margin="12,14,12,4" Model="{CompiledBinding ChartModel}" />
                 </Grid>
             </Border>
         </Grid>

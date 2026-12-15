@@ -1,0 +1,104 @@
+using EnergyGate.Clients.Common.Abstractions.Interfaces;
+using EnergyGate.Clients.Common.Services;
+using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Core.BusinessLogic.Extensions;
+using EnergyGate.Core.DataAccess.Context;
+using EnergyGate.WebApi;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+
+namespace EnergyGate.Clients.Common.Tests;
+
+[TestClass]
+public class TreeSchemaApiTests
+{
+    [TestMethod]
+    public async Task TreeSchema_AcceptedDoesNotConfirmWrites()
+    {
+        using var client = new HttpClient(new AcceptedHandler()) { BaseAddress = new Uri("http://localhost") };
+        var tree = new HttpDataGateway(client).TreeSchema;
+        const DocumentType doc = DocumentType.BalanceTemplate;
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => tree.CreateAsync(new() { DocId = doc, Name = "Создание" }));
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => tree.UpdateAsync(new() { DocId = doc, Id = 1, Name = "Правка" }));
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => tree.DeleteAsync(doc, 1));
+    }
+
+    private class AcceptedHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted));
+    }
+
+    [TestMethod]
+    public async Task TreeSchema_PersistsChangesAcrossDocumentsAndProtectsBranches()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var factory = new PooledDbContextFactory<ArchivesContext>(
+            new DbContextOptionsBuilder<ArchivesContext>().UseSqlite(connection).Options);
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Database.EnsureCreatedAsync();
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddEnergyGateCoreServices(builder.Configuration);
+        builder.Services.AddSingleton<IDbContextFactory<ArchivesContext>>(factory);
+        await using var app = builder.Build();
+        app.MapEnergyGateApi();
+        app.Urls.Add("http://127.0.0.1:0");
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        IDataGateway gateway = new HttpDataGateway(client);
+        const DocumentType balance = DocumentType.BalanceTemplate;
+        const DocumentType spp = DocumentType.SppTemplate;
+        var direct = app.Services.GetRequiredService<ITreeSchemaCrudService>();
+        var first = await direct.CreateAsync(new() { DocId = balance, Name = "Баланс" });
+        var second = await gateway.TreeSchema.CreateAsync(new() { DocId = spp, Name = "СПП" });
+        Assert.AreNotEqual(first.Id, second.Id);
+
+        var tree = gateway.TreeSchema;
+        async Task Reject(HttpStatusCode status, Func<Task> action)
+        {
+            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(action);
+            Assert.AreEqual(status, error.StatusCode);
+        }
+
+        await Reject(HttpStatusCode.BadRequest, () => tree.CreateAsync(new() { DocId = balance, Name = " " }));
+        await Reject(HttpStatusCode.BadRequest, () => tree.DeleteAsync(balance, 0));
+        await Reject(HttpStatusCode.Conflict, () => tree.CreateAsync(new() { DocId = balance, ParentId = second.Id, Name = "Ошибка" }));
+        Assert.AreEqual(2, (await tree.GetAllAsync()).Count);
+        var child = await tree.CreateAsync(new()
+        {
+            DocId = balance, ParentId = first.Id, Name = " Точка ", Type = ObjectType.Point, Koe = 1.25, Kod1C = "01"
+        });
+        Assert.AreEqual("Точка", (await tree.GetByIdAsync(child.Id))?.Name);
+        Assert.AreEqual(1.25, (await tree.GetByDocumentAndIdAsync(balance, child.Id))?.Koe);
+        Assert.IsNull(await tree.GetByDocumentAndIdAsync(spp, child.Id));
+        Assert.AreEqual(2, (await tree.GetAllAsync(balance)).Count);
+        Assert.AreEqual(first.Id, (await tree.GetChildrenAsync(balance, 0)).Single().Id);
+        Assert.AreEqual(child.Id, (await tree.GetChildrenAsync(balance, first.Id)).Single().Id);
+        await Reject(HttpStatusCode.Conflict, () => tree.DeleteAsync(balance, first.Id));
+        await Reject(HttpStatusCode.Conflict, () => tree.UpdateAsync(new()
+        {
+            Id = first.Id, DocId = balance, Name = "Цикл", ParentId = child.Id
+        }));
+        Assert.AreEqual("Баланс", (await tree.GetByIdAsync(first.Id))?.Name);
+
+        var move = new UpdateTreeSchemaDto { Id = child.Id, DocId = balance, Name = "Перенос", Type = child.Type };
+        Assert.AreEqual("Перенос", (await tree.UpdateAsync(move))?.Name);
+        Assert.IsNull((await db.TreeSchema.SingleAsync(row => row.Id == child.Id)).Parent);
+        Assert.IsFalse(await tree.DeleteAsync(spp, child.Id));
+        Assert.IsTrue(await tree.DeleteAsync(balance, child.Id));
+        Assert.IsNull(await tree.GetByIdAsync(child.Id));
+        Assert.IsNull(await tree.UpdateAsync(move));
+        Assert.IsFalse(await tree.DeleteAsync(balance, child.Id));
+
+        await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER fail_insert BEFORE INSERT ON tree_schema BEGIN SELECT RAISE(ABORT, 'test'); END");
+        await Reject(HttpStatusCode.ServiceUnavailable, () => tree.CreateAsync(new() { DocId = balance, Name = "Сбой" }));
+        Assert.AreEqual(2, await db.TreeSchema.CountAsync());
+    }
+}

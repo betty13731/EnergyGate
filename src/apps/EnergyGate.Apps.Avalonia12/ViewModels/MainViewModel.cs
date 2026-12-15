@@ -5,15 +5,16 @@ using EnergyGate.Clients.Common.Models;
 
 namespace EnergyGate.Apps.Avalonia12.Client.ViewModels;
 
-public class MainViewModel : AmrStatusViewModelBase, IRecipient<ServiceStatusItemMessage>
+public sealed class MainViewModel : AmrStatusViewModelBase, IRecipient<ServiceStatusItemMessage>, IDisposable
 {
     private NavigationItem selectedNavigationItem;
     private readonly IMessenger _messenger;
     public MainViewModel(
+        IMessenger messenger,
         Func<DevicesPageViewModel> devicesPageFactory,
         Func<HomePageViewModel> homePageFactory)
     {
-        _messenger = WeakReferenceMessenger.Default;
+        _messenger = messenger;
         _messenger.Register(this);
         NavigationItems =
         [
@@ -47,25 +48,11 @@ public class MainViewModel : AmrStatusViewModelBase, IRecipient<ServiceStatusIte
 
     public void Receive(ServiceStatusItemMessage message)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            UpdateServiceStatus(message.Item);
-        });
+        Dispatcher.UIThread.Post(() => UpdateServiceStatus(message.Item));
     }
-}
 
-public class NavigationItem
-{
-    private readonly Lazy<IPageViewModel> pageViewModel;
-
-    public NavigationItem(string title, string iconGlyph, Func<IPageViewModel> pageViewModelFactory)
+    public void Dispose()
     {
-        Title = title;
-        IconGlyph = iconGlyph;
-        pageViewModel = new Lazy<IPageViewModel>(pageViewModelFactory);
+        _messenger.UnregisterAll(this);
     }
-
-    public string Title { get; }
-    public string IconGlyph { get; }
-    public IPageViewModel PageViewModel => pageViewModel.Value;
 }

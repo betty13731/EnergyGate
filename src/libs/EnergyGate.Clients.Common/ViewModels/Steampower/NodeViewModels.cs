@@ -54,12 +54,14 @@ public abstract partial class NodeViewModel : ViewModelBase
             if (!SetValue(Model.Type, value, v => Model.Type = v)) return;
             OnPropertyChanged(nameof(TypeLabel));
             OnPropertyChanged(nameof(IsPoint));
+            OnPropertyChanged(nameof(IsReportRowEmphasized));
             OnPropertyChanged("SppTemplateDisplayName");
             OnPropertyChanged("PointInfo");
         }
     }
     public string TypeLabel => Model.TypeLabel;
     public bool IsPoint => Type == ObjectType.Point;
+    public bool IsReportRowEmphasized => HasChildren || IsPoint;
     public string TypeIdDisplay => Type == ObjectType.Point && (TypeId != 0 || TypeIdT != 0) ? $"{(TypeId != 0 ? TypeId : TypeIdT)}/{Address}" : string.Empty;
     public string ArchivedPointDisplayName => Type == ObjectType.Point
         && !string.IsNullOrWhiteSpace(Model.ArchivePointName)
@@ -99,6 +101,7 @@ public abstract partial class NodeViewModel : ViewModelBase
         Model.Children.Add(child.Model);
         Children.Add(child);
         OnPropertyChanged(nameof(HasChildren));
+        OnPropertyChanged(nameof(IsReportRowEmphasized));
     }
 
     /// <summary>Удаляет дочерний узел из модели дерева и обновляет состояние представления.</summary>
@@ -107,6 +110,7 @@ public abstract partial class NodeViewModel : ViewModelBase
         Model.Children.Remove(child.Model);
         Children.Remove(child);
         OnPropertyChanged(nameof(HasChildren));
+        OnPropertyChanged(nameof(IsReportRowEmphasized));
     }
 
     private static NodeViewModel CreateNode(NodeModel model) => model switch

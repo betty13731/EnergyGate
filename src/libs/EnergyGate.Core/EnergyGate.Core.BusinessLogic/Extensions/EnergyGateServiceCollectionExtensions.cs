@@ -113,6 +113,7 @@ public static class EnergyGateServiceCollectionExtensions
         services.TryAddSingleton<ISteampowerPeriodPrecheckService, SteampowerPeriodPrecheckService>();
         services.TryAddSingleton<ISteampowerCalculationAuditService, SteampowerCalculationAuditService>();
         services.TryAddSingleton<ISteampowerBusinessService, SteampowerBusinessService>();
+        services.TryAddSingleton<ISteampowerCalculationWorkflowService, SteampowerCalculationWorkflowService>();
 
         return services;
     }

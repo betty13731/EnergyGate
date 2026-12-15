@@ -30,6 +30,19 @@ public partial class CalculationViewModel : WorkspaceViewModel
         this.reportPreviewService = reportPreviewService;
     }
 
+    protected override void OnOwnerPropertyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(MainViewModel.AllNodes))
+            RefreshGridRows();
+
+        if (propertyName is nameof(MainViewModel.AllNodes)
+            or nameof(MainViewModel.IsBusy)
+            or nameof(MainViewModel.SelectedDate)
+            or nameof(MainViewModel.SelectedChoice)
+            or nameof(MainViewModel.SelectedPeriod))
+            RefreshArchiveCommandStates();
+    }
+
     [RelayCommand]
     private Task PreviewReportAsync() => reportPreviewService.ShowPreviewWithIconsAsync("Расчёт баланса подстанции", ReportColumns, PrintRows);
 
@@ -68,7 +81,7 @@ public partial class CalculationViewModel : WorkspaceViewModel
                     item.Node.TypeIdDisplay, item.Node.Code1C, Format(item.Node.Ap), Format(item.Node.CalculationCoefficient, "F2"),
                     Format(item.Node.ApPPlus), Format(item.Node.ApPMinus), Format(item.Node.BalP)
                 ], item.Node.CalculationIconSign, item.Node.HasChildren, item.Level,
-                    IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.HasChildren || item.Node.IsPoint));
+                    IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.IsReportRowEmphasized));
         }
     }
 

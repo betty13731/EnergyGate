@@ -5,6 +5,98 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 
 internal static class SteampowerWorkspaceMapper
 {
+    public static MeasurementNodeDto CreateCurrentTreeNode(ArchiveTreeDataDto entity)
+    {
+        var node = CreateTreeNode(entity);
+        node.Coefficient = 0;
+        return node;
+    }
+
+    public static MeasurementNodeDto CreateArchivedTreeNode(ArchiveTreeDataDto entity)
+    {
+        var node = CreateTreeNode(entity);
+        node.Data = ParseDataType(entity.Data);
+        node.Auto = entity.Auto == true ? "r" : "w";
+        node.Address = (entity.Addr ?? 0).ToString();
+        node.ComPort = entity.ComPort ?? string.Empty;
+        node.Ap = entity.Ap;
+        node.ApP = entity.ApP;
+        node.ApPPlus = entity.ApPPlus;
+        node.ApPMinus = entity.ApPMinus;
+        node.BalP = entity.BalP;
+        node.Coefficient = entity.K;
+        node.Klf = entity.Klf;
+        node.Accounting = entity.Ap;
+        node.TotalValue = entity.DocId == DocumentType.BalanceTotal ? entity.ApP : null;
+        node.Ap1 = entity.Ap1;
+        node.Ap2 = entity.Ap2;
+        node.Ap3 = entity.Ap3;
+        node.ApC = entity.ApC;
+        node.Cnst = entity.Cnst;
+        return node;
+    }
+
+    private static MeasurementNodeDto CreateTreeNode(ArchiveTreeDataDto entity) => new()
+    {
+        Id = entity.Id,
+        ParentId = entity.Parent ?? 0,
+        DocId = entity.DocId,
+        Name = entity.Name,
+        Type = entity.Type,
+        Sign = ToDisplaySign(entity.Sign),
+        TypeId = entity.TypeId ?? 0,
+        TypeIdT = entity.TypeIdT ?? 0,
+        Code1C = entity.Kod1C ?? string.Empty,
+        Tag = entity.Tag ?? string.Empty,
+        Koe = entity.Koe
+    };
+
+    public static MeasurementNodeDto CloneNode(MeasurementNodeDto node)
+    {
+        var clone = new MeasurementNodeDto
+        {
+            Id = node.Id,
+            ParentId = node.ParentId,
+            DocId = node.DocId,
+            Level = node.Level,
+            Name = node.Name,
+            ArchivePointName = node.ArchivePointName,
+            Caption = node.Caption,
+            Type = node.Type,
+            Address = node.Address,
+            Sign = node.Sign,
+            TypeId = node.TypeId,
+            TypeIdT = node.TypeIdT,
+            DevOrder = node.DevOrder,
+            Code1C = node.Code1C,
+            Data = node.Data,
+            Auto = node.Auto,
+            ComPort = node.ComPort,
+            Tag = node.Tag,
+            Koe = node.Koe,
+            Ap = node.Ap,
+            ApP = node.ApP,
+            ApPPlus = node.ApPPlus,
+            ApPMinus = node.ApPMinus,
+            BalP = node.BalP,
+            Klf = node.Klf,
+            Ap1 = node.Ap1,
+            Ap2 = node.Ap2,
+            Ap3 = node.Ap3,
+            ApC = node.ApC,
+            Cnst = node.Cnst,
+            Calculated = node.Calculated,
+            ReportValue = node.ReportValue,
+            SppDetailValue = node.SppDetailValue,
+            SppTotalValue = node.SppTotalValue,
+            TotalValue = node.TotalValue,
+            Coefficient = node.Coefficient,
+            Accounting = node.Accounting
+        };
+        foreach (var child in node.Children) clone.Children.Add(CloneNode(child));
+        return clone;
+    }
+
     public static int GetArchivePointId(MeasurementNodeDto node) => node.TypeIdT != 0 ? node.TypeIdT : node.TypeId;
 
     public static int GetCurrentPointId(MeasurementNodeDto node) => node.TypeId != 0 ? node.TypeId : node.TypeIdT;

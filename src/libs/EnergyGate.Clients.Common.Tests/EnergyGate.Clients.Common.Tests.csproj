@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EnergyGate.WebApi\EnergyGate.WebApi.csproj" />
     <ProjectReference Include="..\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />
     <ProjectReference Include="..\..\apps\EnergyGate.Apps.Console\EnergyGate.Apps.Console.Client.csproj" />
   </ItemGroup>

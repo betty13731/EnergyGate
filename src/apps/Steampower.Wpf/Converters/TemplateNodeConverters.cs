@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using EnergyGate.Clients.Common.Models.Steampower;
 
 namespace Steampower.Wpf.Converters;
 
@@ -23,18 +24,11 @@ public class TemplateNodeIconConverter : IMultiValueConverter, IValueConverter
     }
 
     public static ImageSource GetImageSource(string sign, bool isExpanded) =>
-        sign switch
-        {
-            "+" => Add,
-            "-" => Delete,
-            "__" => Information,
-            "" when isExpanded => OpenFolder,
-            _ => Folder
-        };
+        GetImageSource(TemplateNodeIconResolver.ResolveNodeIcon(sign, isExpanded));
 
     public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is string sign && sign is "+" or "-" or "__"
-            ? GetImageSource(sign, false)
+        value is string sign && TemplateNodeIconResolver.ResolveSignIcon(sign) is { } icon
+            ? GetImageSource(icon)
             : null;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
@@ -42,6 +36,15 @@ public class TemplateNodeIconConverter : IMultiValueConverter, IValueConverter
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+
+    private static ImageSource GetImageSource(TemplateNodeIconKind icon) => icon switch
+    {
+        TemplateNodeIconKind.OpenFolder => OpenFolder,
+        TemplateNodeIconKind.Add => Add,
+        TemplateNodeIconKind.Delete => Delete,
+        TemplateNodeIconKind.Information => Information,
+        _ => Folder
+    };
 
     private static ImageSource Load(string asset) => new BitmapImage(
         new Uri($"pack://application:,,,/Steampower.Wpf;component/Assets/{asset}", UriKind.Absolute));

@@ -19,7 +19,7 @@
 
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
                 Padding="10" Margin="0,0,0,6"
-                Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                Visibility="{Binding CanStart, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap"/>
@@ -30,10 +30,10 @@
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
                 <CheckBox Margin="0,0,0,5"
-                  Content="Сначала удалить архив из базы и кеша"
-                  IsChecked="{Binding DeleteArchiveAndCache}"
+                  Content="Предложить замену архива после расчёта"
+                  IsChecked="{Binding ReplaceArchive}"
                   IsEnabled="{Binding CanStart}"
-                  Visibility="{Binding IsDeleteOptionVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                  Visibility="{Binding CanOfferReplacement, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
         </Border>
         <Border Grid.Row="2" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6">
@@ -63,8 +63,8 @@
                         <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Да" MinWidth="70" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
-                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" />
+                        <Button Content="Сохранить" MinWidth="94" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
+                        <Button Content="Не сохранять" MinWidth="112" Command="{Binding ConfirmNoCommand}" />
                     </StackPanel>
                 </Grid>
 

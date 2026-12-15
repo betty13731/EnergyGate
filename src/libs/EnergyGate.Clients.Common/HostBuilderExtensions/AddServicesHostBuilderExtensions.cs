@@ -5,6 +5,7 @@ using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.DeviceFactory.Services;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
+using EnergyGate.Core.BusinessLogic.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -56,9 +57,29 @@ public static class AddServicesHostBuilderExtensions
         }
         else
         {
-            services.TryAddSingleton<WebApiDataGatewayStub>();
-            services.TryAddSingleton<IDeviceDataGateway>(sp => sp.GetRequiredService<WebApiDataGatewayStub>());
-            services.TryAddSingleton<IDataGateway>(sp => sp.GetRequiredService<WebApiDataGatewayStub>());
+            var configuredUrl = configuration?["WebService:BaseUrl"] ?? "http://127.0.0.1:5080";
+            if (!Uri.TryCreate(configuredUrl, UriKind.Absolute, out var url)
+                || url.Scheme is not ("http" or "https")
+                || url.UserInfo.Length > 0 || url.Query.Length > 0 || url.Fragment.Length > 0)
+                throw new InvalidOperationException("WebService:BaseUrl must be an absolute HTTP or HTTPS URL without credentials, query, or fragment.");
+
+            var timeoutSeconds = configuration?.GetValue("WebService:TimeoutSeconds", 30) ?? 30;
+            if (timeoutSeconds <= 0 || timeoutSeconds > int.MaxValue / 1000)
+                throw new InvalidOperationException("WebService:TimeoutSeconds must be a positive HTTP timeout in seconds.");
+
+            services.TryAddSingleton(_ => new HttpClient(new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            })
+            {
+                BaseAddress = new Uri(url.AbsoluteUri.TrimEnd('/') + "/"),
+                Timeout = TimeSpan.FromSeconds(timeoutSeconds)
+            });
+            services.TryAddSingleton<HttpDataGateway>();
+            services.TryAddSingleton<IDeviceDataGateway>(sp => sp.GetRequiredService<HttpDataGateway>());
+            services.TryAddSingleton<IDataGateway>(sp => sp.GetRequiredService<HttpDataGateway>());
+            services.TryAddSingleton<ISteampowerCalculationWorkflowService>(sp => sp.GetRequiredService<HttpDataGateway>());
         }
 
         return deviceDataOptions;

@@ -71,16 +71,7 @@ public class AvaloniaDialogService(IClipboardService clipboardService) : IReport
 
     public async Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false)
     {
-        var editor = new TemplateNodeEditorViewModel(
-            clearName ? string.Empty : node?.Name ?? string.Empty,
-            node?.Type ?? ObjectType.Object,
-            node?.Sign ?? string.Empty,
-            node?.Koe,
-            node?.Code1C ?? string.Empty,
-            node?.TypeId ?? 0,
-            node?.TypeIdT ?? 0,
-            documentType,
-            points.Select(point => new TemplatePointOption(point.Id, point.Name, point.Address, point.Caption)).ToList());
+        var editor = new TemplateNodeEditorViewModel(node, documentType, points, clearName);
         return await ShowViewModelAsync(editor) == true ? editor.Edit : null;
     }
 
@@ -98,7 +89,7 @@ public class AvaloniaDialogService(IClipboardService clipboardService) : IReport
         var dialogTask = window.ShowDialog<bool?>(Owner);
         try
         {
-            await viewModel.WorkflowCompletion;
+            await viewModel.RunWhenReadyAsync();
         }
         finally
         {

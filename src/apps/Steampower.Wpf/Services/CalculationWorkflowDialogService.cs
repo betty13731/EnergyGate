@@ -21,7 +21,7 @@ public class CalculationWorkflowDialogService : ICalculationWorkflowDialogServic
         var dialogTask = window.ShowAsync();
         try
         {
-            await viewModel.WorkflowCompletion;
+            await viewModel.RunWhenReadyAsync();
         }
         finally
         {

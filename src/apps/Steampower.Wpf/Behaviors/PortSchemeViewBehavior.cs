@@ -78,14 +78,14 @@ public sealed class PortSchemeViewBehavior : Behavior<UserControl>
 
     private void OnPageSurfaceMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (viewModel is null || sender is not FrameworkElement surface
-            || viewModel.SelectedPort is null || viewModel.PageWidth <= 0 || viewModel.PageHeight <= 0)
+        if (viewModel is null || sender is not FrameworkElement surface)
             return;
 
         var position = e.GetPosition(surface);
-        viewModel.PlaceMarkerCommand.Execute(new SchemePointSelection(
-            position.X / viewModel.PageWidth,
-            position.Y / viewModel.PageHeight));
+        if (viewModel.CreatePointSelectionFromSurface(position.X, position.Y) is not { } selection)
+            return;
+
+        viewModel.PlaceMarkerCommand.Execute(selection);
         e.Handled = true;
     }
 }

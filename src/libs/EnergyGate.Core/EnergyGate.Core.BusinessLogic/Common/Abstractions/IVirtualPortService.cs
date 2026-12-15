@@ -11,7 +11,6 @@ public interface IVirtualPortService
     Task<IReadOnlyList<VirtualPortDto>> GetPortsWithCounterCountsAsync(CancellationToken cancellationToken = default);
     IAsyncEnumerable<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
-    Task UpdatePortSchematicCoordinates(int portId, SchematicPortCoordinates coordinates, CancellationToken Cancel = default);
-    Task ClearPortSchematicCoordinates(int portId, CancellationToken Cancel = default);
+    Task ApplyPortCoordinatesAsync(int portId, PortCoordinatesAction action, SchematicPortCoordinates? coordinates, CancellationToken cancellationToken = default);
     Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default);
 }

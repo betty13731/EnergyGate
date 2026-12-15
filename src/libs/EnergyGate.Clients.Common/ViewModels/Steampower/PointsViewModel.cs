@@ -4,9 +4,11 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.Formatting.Steampower;
+using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
+using OxyPlot;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
@@ -17,14 +19,36 @@ public partial class PointsViewModel : WorkspaceViewModel
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
     private readonly IReportPreviewService reportPreviewService;
-    private DailyChartData? chartData;
-    private bool chartDataIsCurrent;
+    private PlotModel? chartModel;
+    private bool chartModelIsCurrent;
 
     public PointsViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPreviewService reportPreviewService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
         this.reportPreviewService = reportPreviewService;
+    }
+
+    protected override void OnOwnerPropertyChanged(string? propertyName)
+    {
+        switch (propertyName)
+        {
+            case nameof(MainViewModel.SelectedNode):
+                RefreshChartData();
+                break;
+            case nameof(MainViewModel.PointNodes):
+                OnPropertyChanged(nameof(Rows));
+                break;
+            case nameof(MainViewModel.SelectedDailyMeasurements):
+                OnPropertyChanged(nameof(SelectedDailyRows));
+                OnPropertyChanged(nameof(PeriodSummaryText));
+                RefreshChartData();
+                break;
+            case nameof(MainViewModel.SelectedPeriod):
+                OnPropertyChanged(nameof(PeriodSummaryText));
+                RefreshChartData();
+                break;
+        }
     }
 
     public IReadOnlyList<string> SortOptions { get; } = ["По умолчанию", "ID", "CA", "Название", "Данные"];
@@ -70,30 +94,22 @@ public partial class PointsViewModel : WorkspaceViewModel
     }
 
     public IReadOnlyList<DailyMeasurementViewModel> SelectedDailyRows => Owner.SelectedDailyMeasurements;
-    public DailyChartData? ChartData
+
+    public PlotModel? ChartModel
     {
         get
         {
-            if (chartDataIsCurrent) return chartData;
-            chartDataIsCurrent = true;
+            if (chartModelIsCurrent) return chartModel;
+            chartModelIsCurrent = true;
             if (SelectedNode is not WorkspaceNodeViewModel point || point.Data is not (DataType.Power or DataType.Energy)
-                || Owner.SelectedPeriod is not { } period) return chartData = null;
+                || Owner.SelectedPeriod is not { } period) return chartModel = null;
 
-            var start = GetPeriodStart(period);
-            var rowsByDate = SelectedDailyRows
-                .Where(row => row.Date >= start && row.Date <= period.Date)
-                .ToDictionary(row => row.Date.Date);
-            var values = Enumerable.Range(0, (period.Date.Date - start).Days + 1)
-                .Select(offset =>
-                {
-                    var date = start.AddDays(offset);
-                    rowsByDate.TryGetValue(date, out var row);
-                    return new DailyChartPoint(date, row?.ArchiveProfile, row?.MeterConsumption, row?.CalculatedConsumption);
-                })
-                .ToArray();
-            if (values.Length == 0 || values.All(item => !item.ArchiveProfile.HasValue && !item.MeterConsumption.HasValue && !item.CalculatedConsumption.HasValue)) return chartData = null;
-
-            return chartData = new DailyChartData(point.Name, values);
+            var data = DailyChartDataFactory.Create(
+                point.Name,
+                GetPeriodStart(period),
+                period.Date,
+                GetSelectedPeriodRows(period));
+            return chartModel = data is null ? null : DailyChartPlotModelFactory.Create(data);
         }
     }
 
@@ -154,9 +170,8 @@ public partial class PointsViewModel : WorkspaceViewModel
 
     internal void RefreshChartData()
     {
-        chartDataIsCurrent = false;
-        _ = ChartData;
-        OnPropertyChanged(nameof(ChartData));
+        chartModelIsCurrent = false;
+        OnPropertyChanged(nameof(ChartModel));
     }
 
     public string PeriodSummaryText
@@ -165,13 +180,17 @@ public partial class PointsViewModel : WorkspaceViewModel
         {
             var period = Owner.SelectedPeriod;
             if (period is null || SelectedNode is not WorkspaceNodeViewModel point) return string.Empty;
-            var periodStart = GetPeriodStart(period);
-            var rows = SelectedDailyRows.Where(row => row.Date >= periodStart && row.Date <= period.Date).OrderBy(row => row.Date).ToList();
-            var total = rows.FirstOrDefault()?.PeriodTotal;
+            var total = GetSelectedPeriodRows(period).OrderBy(row => row.Date).Select(row => row.PeriodTotal).FirstOrDefault();
             return total.HasValue
                 ? $"{(point.Data == DataType.Power ? "Σ" : "Δ")} {NumberFormat.Format(total.Value, 0)}"
                 : string.Empty;
         }
+    }
+
+    private IEnumerable<DailyMeasurementViewModel> GetSelectedPeriodRows(ReportPeriod period)
+    {
+        var periodStart = GetPeriodStart(period);
+        return SelectedDailyRows.Where(row => row.Date >= periodStart && row.Date <= period.Date);
     }
 
     private static DateTime GetPeriodStart(ReportPeriod period) => new(period.Date.Year, period.Date.Month, 1);

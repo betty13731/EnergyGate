@@ -21,57 +21,45 @@ public static class TreeReportPrintService
     /// <param name="columns">Заголовки и ширины колонок.</param>
     /// <param name="rows">Строки табличного отчёта.</param>
     /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static async Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows, IDialogService dialogs, Func<string, Task> showWarning)
-    {
-        await ShowDocumentPreviewAsync(title, columns, rows.Select(values => new PreviewRow(values)), false, dialogs, showWarning);
-    }
+    public static Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows, IDialogService dialogs, Func<string, Task> showWarning) =>
+        ShowDocumentPreviewAsync(
+            title,
+            pageSize => CreateReportDocumentAsync(columns, rows.Select(values => new PreviewRow(values)), false, pageSize),
+            dialogs,
+            showWarning);
 
     /// <summary>Строит постраничный документ из модели отчета и открывает его предпросмотр.</summary>
-    public static async Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning)
-    {
-        try
-        {
-            var pageSize = new Size(1122.52, 793.70);
-            var document = await CreateReportDocumentAsync(layout, report, pageSize);
-            var paginator = new ReportDocumentPaginator(document.DocumentPaginator, layout.Title);
-            var fixedDocument = await CreateFixedDocumentAsync(paginator, pageSize);
-            var preview = new ReportPreviewViewModel(
-                layout.Title,
-                fixedDocument,
-                () => PrintAsync(document.DocumentPaginator, layout.Title, showWarning));
-            await dialogs.ShowDialogAsync(preview);
-        }
-        catch (Exception exception)
-        {
-            await showWarning($"Ошибка формирования предпросмотра: {exception.Message}");
-        }
-    }
+    public static Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning) =>
+        ShowDocumentPreviewAsync(
+            layout.Title,
+            pageSize => CreateReportDocumentAsync(layout, report, pageSize),
+            dialogs,
+            showWarning);
 
     /// <summary>Асинхронно формирует и показывает иерархический предпросмотр с иконками.</summary>
     /// <param name="title">Заголовок окна и печатного документа.</param>
     /// <param name="columns">Заголовки и ширины колонок.</param>
     /// <param name="rows">Строки отчёта с уровнями дерева и параметрами иконок.</param>
     /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static async Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows, IDialogService dialogs, Func<string, Task> showWarning)
-    {
-        await ShowDocumentPreviewAsync(title, columns, rows.Select(row => new PreviewRow(row.Values, row)), true, dialogs, showWarning);
-    }
+    public static Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows, IDialogService dialogs, Func<string, Task> showWarning) =>
+        ShowDocumentPreviewAsync(
+            title,
+            pageSize => CreateReportDocumentAsync(columns, rows.Select(row => new PreviewRow(row.Values, row)), true, pageSize),
+            dialogs,
+            showWarning);
 
     private static async Task ShowDocumentPreviewAsync(
         string title,
-        IReadOnlyList<(string Header, double Width)> columns,
-        IEnumerable<PreviewRow> rows,
-        bool showIcons,
+        Func<Size, Task<FixedDocument>> createDocumentAsync,
         IDialogService dialogs,
         Func<string, Task> showWarning)
     {
         try
         {
             var pageSize = new Size(1122.52, 793.70);
-            var document = await CreateReportDocumentAsync(columns, rows, showIcons, pageSize);
+            var document = await createDocumentAsync(pageSize);
             var reportPaginator = new ReportDocumentPaginator(document.DocumentPaginator, title);
             var fixedDocument = await CreateFixedDocumentAsync(reportPaginator, pageSize);
-
             var preview = new ReportPreviewViewModel(
                 title,
                 fixedDocument,

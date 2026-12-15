@@ -45,6 +45,24 @@ public partial class TemplateNodeEditorViewModel : DialogViewModelBase
     public TemplateNodeEdit? Edit { get; private set; }
 
     public TemplateNodeEditorViewModel(
+        TemplateNodeModel? node,
+        DocumentType documentType,
+        IReadOnlyList<WorkspaceNodeModel> points,
+        bool clearName = false)
+        : this(
+            clearName ? string.Empty : node?.Name ?? string.Empty,
+            node?.Type ?? ObjectType.Object,
+            node?.Sign ?? string.Empty,
+            node?.Koe,
+            node?.Code1C ?? string.Empty,
+            node?.TypeId ?? 0,
+            node?.TypeIdT ?? 0,
+            documentType,
+            points.Select(point => new TemplatePointOption(point.Id, point.Name, point.Address, point.Caption)).ToList())
+    {
+    }
+
+    public TemplateNodeEditorViewModel(
         string name,
         ObjectType type,
         string sign,

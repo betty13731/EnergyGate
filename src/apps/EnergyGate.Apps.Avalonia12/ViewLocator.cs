@@ -8,21 +8,16 @@ public sealed class ViewLocator : IDataTemplate
 {
     public Control? Build(object? data)
     {
-        if (data is not IPageViewModel)
-            return null;
+        Control? view = data switch
+        {
+            DevicesPageViewModel => new Views.DevicesPageView(),
+            HomePageViewModel => new Views.HomePageView(),
+            _ => null
+        };
 
-        string viewTypeName = data.GetType().FullName!
-            .Replace(".ViewModels.", ".Views.", StringComparison.Ordinal)
-            .Replace("ViewModel", "View", StringComparison.Ordinal);
-        Type? viewType = typeof(ViewLocator).Assembly.GetType(viewTypeName);
+        if (view is not null)
+            view.DataContext = data;
 
-        if (viewType is null)
-            throw new InvalidOperationException($"View not found for {data.GetType().FullName}.");
-
-        if (Activator.CreateInstance(viewType) is not Control view)
-            throw new InvalidOperationException($"Could not create view {viewTypeName}.");
-
-        view.DataContext = data;
         return view;
     }
 

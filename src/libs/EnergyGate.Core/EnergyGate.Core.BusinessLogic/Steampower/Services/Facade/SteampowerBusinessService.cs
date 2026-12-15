@@ -19,6 +19,7 @@ public class SteampowerBusinessService : ISteampowerBusinessService
     private readonly ISteampowerWorkspaceService _workspaceService;
     private readonly ISteampowerPeriodPrecheckService _periodPrecheckService;
     private readonly ISteampowerInputService _inputService;
+    private readonly ISteampowerWorkspaceDataService _workspaceDataService;
     public SteampowerBusinessService(
         IArchiveDataService archiveDataService,
         ISteampowerDailyMeasurementService dailyMeasurementService,
@@ -26,7 +27,8 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         ISteampowerCalculationAuditService calculationAuditService,
         ISteampowerWorkspaceService workspaceService,
         ISteampowerPeriodPrecheckService periodPrecheckService,
-        ISteampowerInputService inputService)
+        ISteampowerInputService inputService,
+        ISteampowerWorkspaceDataService workspaceDataService)
     {
         _archiveDataService = archiveDataService;
         _dailyMeasurementService = dailyMeasurementService;
@@ -35,7 +37,19 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         _workspaceService = workspaceService;
         _periodPrecheckService = periodPrecheckService;
         _inputService = inputService;
+        _workspaceDataService = workspaceDataService;
     }
+
+    public Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
+        ReportPeriod period,
+        CalculationStructureChoice structureChoice,
+        CancellationToken cancellationToken = default) =>
+        _workspaceDataService.CreateCalculationRunSnapshotAsync(period, structureChoice, cancellationToken);
+
+    public Task LoadCurrentCalculationRunDataAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        _workspaceDataService.LoadCurrentCalculationRunDataAsync(snapshot, cancellationToken);
 
     public async Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default)
     {
@@ -49,16 +63,20 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         ReportPeriod period,
         CancellationToken cancellationToken = default,
         bool forceReload = false,
-        bool recalculateArchived = true,
         bool saveNewArchive = true,
         CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree) =>
         _workspaceService.LoadWorkspaceDataAsync(
             period,
             cancellationToken,
             forceReload,
-            recalculateArchived,
             saveNewArchive,
             structureChoice);
+
+    public Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        bool saveNewArchive = true,
+        CancellationToken cancellationToken = default) =>
+        _workspaceService.LoadWorkspaceDataFromSnapshotAsync(snapshot, saveNewArchive, cancellationToken);
 
     public Task<PointStateAuditReport> AuditArchivePointStateAsync(
         ReportPeriod period,
@@ -71,8 +89,21 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         bool forceReload = false)
         => _calculationAuditService.AuditArchiveCalculationAsync(period, cancellationToken, forceReload);
 
-    public Task<IReadOnlyList<DailyMeasurement>> LoadDailyMeasurementsAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false) =>
+    public Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        _calculationAuditService.AuditArchiveCalculationFromSnapshotAsync(snapshot, cancellationToken);
+
+    public Task<IReadOnlyList<DailyMeasurement>> LoadDailyMeasurementsAsync(
+        ReportPeriod period,
+        CancellationToken cancellationToken = default,
+        bool forceReload = false) =>
         _dailyMeasurementService.LoadDailyMeasurementsAsync(period, cancellationToken, forceReload);
+
+    public Task<IReadOnlyList<DailyMeasurement>> LoadDailyMeasurementsFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        _dailyMeasurementService.LoadDailyMeasurementsFromSnapshotAsync(snapshot, cancellationToken);
 
     public Task SaveArchiveTreeAsync(
         IReadOnlyList<MeasurementNode> nodes,

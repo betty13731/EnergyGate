@@ -1,6 +1,7 @@
 ﻿using EnergyGate.Common.Enums;
 using System.IO.Ports;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
@@ -11,6 +12,7 @@ public class AccPointDto
     public string Name { get; set; }
     public int Addr { get; set; }
     public int Speed { get; set; } = 9600;
+    [JsonConverter(typeof(JsonStringEnumConverter<Parity>))]
     public Parity Parity { get; set; } = Parity.None;
     public string? Password { get; set; } = "000000";
     public float Ktu { get; set; }
@@ -22,6 +24,7 @@ public class AccPointDto
     public int VariantIspoln { get; set; }
     public bool U1 { get; set; } = false;
     public float? K { get; set; }
+    [JsonConverter(typeof(JsonStringEnumConverter<DataType>))]
     public DataType Data { get; set; }
     public int DevTypeId { get; set; } = 1;
     public bool Auto { get; set; } = true;
@@ -33,6 +36,7 @@ public class AccPointDto
     public int VirtualPortId { get; set; }
     public bool IsHexPass { get; set; }
    
+    [JsonIgnore]
     public virtual PointsFamily Family => DevTypeId switch
     {
         1 => PointsFamily.SetPsh,
@@ -46,14 +50,18 @@ public class AccPointDto
         _ => PointsFamily.None
     };
     public virtual DevTypeDto DevTypes { get; set; }
+    [JsonIgnore]
     public virtual VirtualPortDto VirtualPorts { get; set; }
     public virtual List<ParamDto> Params { get; set; }
+    [JsonIgnore]
     public virtual bool IsLinePhaseVoltage => Params.Where(a => a.tag_id.Equals(9)).Any();
+    [JsonIgnore]
     public virtual bool IsInstantValues => Params.Where(a => a.tag_id.Equals(10)).Any();
  
     public override string ToString() => $"{Family} Id/Addr [{Id}/{Addr} {Name}]";
 
     private byte[]? _addrArr;
+    [JsonIgnore]
     public virtual byte[]? AddrArr
     {
         get

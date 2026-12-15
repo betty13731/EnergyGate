@@ -9,4 +9,7 @@ public interface ISteampowerDailyMeasurementService
         ReportPeriod period,
         CancellationToken cancellationToken = default,
         bool forceReload = false);
+    Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default);
 }

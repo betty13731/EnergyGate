@@ -27,6 +27,41 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         this.reportPreviewService = reportPreviewService;
     }
 
+    private Task<TemplateNodeEdit?> ShowTemplateNodeEditorAsync(
+        TemplateNodeModel? template,
+        DocumentType documentType,
+        bool clearName = false) =>
+        templateNodeEditorDialogService.ShowAsync(
+            template,
+            documentType,
+            PointOptions.Select(point => (WorkspaceNodeModel)point.Model).ToList(),
+            clearName);
+
+    private async Task EditSelectedTemplateNodeAsync(TemplateNodeViewModel node)
+    {
+        var edit = await ShowTemplateNodeEditorAsync((TemplateNodeModel)node.Model, node.DocId);
+        if (edit is not null)
+            await SaveTemplateEditAsync(node, edit);
+    }
+
+    protected override void OnOwnerPropertyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(MainViewModel.PointOptions))
+        {
+            OnPropertyChanged(nameof(PointOptions));
+            RefreshPointNames();
+        }
+
+        if (propertyName == nameof(MainViewModel.SelectedNode))
+        {
+            OnSelectionChanged();
+            RefreshCommandStates();
+        }
+
+        if (propertyName == nameof(MainViewModel.IsBusy))
+            RefreshCommandStates();
+    }
+
     [ObservableProperty] private IReadOnlyList<TemplateNodeViewModel> templateRoots = [];
     [ObservableProperty] private int selectedPointId;
     public IReadOnlyList<WorkspaceNodeViewModel> PointOptions => Owner.PointOptions;
@@ -38,30 +73,19 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         ("ID", 55), ("Родитель", 70), ("Содержание", 300), ("Тип", 80), ("Знак", 55),
         ("ID/CA", 80), ("type_id_t", 80), ("Код 1С", 80), ("Коэффициент", 85)
     ];
-    public IReadOnlyList<IReadOnlyList<string>> ReportRows => SelectedTemplateNodes
-        .SelectMany(node => FlattenTemplateReport(node, 0))
-        .Select(item => (IReadOnlyList<string>)[
-            item.Node.Id.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.ParentId.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            $"{new string(' ', item.Level * 3)}{item.Node.Name}{(item.Node is TemplateNodeViewModel template && !string.IsNullOrEmpty(template.PointInfo) ? $" {template.PointInfo}" : string.Empty)}{(item.Node is TemplateNodeViewModel templateNode ? templateNode.SppTemplateSuffix : string.Empty)}",
-            item.Node.TypeLabel,
-            item.Node.CalculationIconSign switch { "+" => "+", "-" => "−", "__" => "!", _ => string.Empty },
-            item.Node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.Code1C,
-            NumberFormat.Format(item.Node.Koe, 2)
-        ])
+    public IReadOnlyList<IReadOnlyList<string>> ReportRows => TemplateTreeTraversal.Flatten(SelectedTemplateNodes)
+        .Select(item => CreateTemplateReportRow(item.Node, item.Level, indentName: true))
         .ToList();
 
     internal void ToggleTreeExpansion()
     {
-        var nodes = TemplateRoots.SelectMany(FlattenTemplateNodes).ToList();
+        var nodes = TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node).ToList();
         SetTreeExpansion(nodes.Any(node => node.HasChildren && !node.IsExpanded));
     }
 
     private void SetTreeExpansion(bool expanded)
     {
-        foreach (var node in TemplateRoots.SelectMany(FlattenTemplateNodes))
+        foreach (var node in TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node))
             node.IsExpanded = expanded;
         foreach (var root in TemplateRoots)
             root.IsExpanded = expanded;
@@ -106,29 +130,44 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     ];
 
     // Печать включает все дочерние узлы независимо от экранного раскрытия и сохраняет уровень дерева для отступа.
-    private IEnumerable<ReportPreviewRow> CompletePrintRows => SelectedTemplateNodes
-        .SelectMany(node => FlattenTemplateReport(node, 0))
+    private IEnumerable<ReportPreviewRow> CompletePrintRows => TemplateTreeTraversal.Flatten(SelectedTemplateNodes)
         .Select(item =>
         {
             var content = item.Node is TemplateNodeViewModel template ? template.TemplateViewText : item.Node.Name;
             return new ReportPreviewRow([content], item.Node.Sign, item.Node.HasChildren, item.Level);
         });
 
-    private IEnumerable<ReportPreviewRow> TemplateReportPreviewRows => SelectedTemplateNodes
-        .SelectMany(node => FlattenTemplateReport(node, 0))
+    private IEnumerable<ReportPreviewRow> TemplateReportPreviewRows => TemplateTreeTraversal.Flatten(SelectedTemplateNodes)
         .Select(item => new ReportPreviewRow(
+            CreateTemplateReportRow(item.Node, item.Level, indentName: false),
+            item.Node.Sign,
+            item.Node.HasChildren,
+            item.Level,
+            IconColumnIndex: 2,
+            IsPoint: item.Node.IsPoint,
+            IsEmphasized: item.Node.IsReportRowEmphasized));
+
+    private static IReadOnlyList<string> CreateTemplateReportRow(NodeViewModel node, int level, bool indentName)
+    {
+        var name = node.Name;
+        if (node is TemplateNodeViewModel template)
+            name += (string.IsNullOrEmpty(template.PointInfo) ? string.Empty : $" {template.PointInfo}") + template.SppTemplateSuffix;
+        if (indentName)
+            name = string.Concat(new string(' ', level * 3), name);
+
+        return
         [
-            item.Node.Id.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.ParentId.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            $"{item.Node.Name}{(item.Node is TemplateNodeViewModel template && !string.IsNullOrEmpty(template.PointInfo) ? $" {template.PointInfo}" : string.Empty)}{(item.Node is TemplateNodeViewModel templateNode ? templateNode.SppTemplateSuffix : string.Empty)}",
-            item.Node.TypeLabel,
-            item.Node.CalculationIconSign switch { "+" => "+", "-" => "−", "__" => "!", _ => string.Empty },
-            item.Node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
-            item.Node.Code1C,
-            NumberFormat.Format(item.Node.Koe, 2)
-        ], item.Node.Sign, item.Node.HasChildren, item.Level, IconColumnIndex: 2,
-            IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.HasChildren || item.Node.IsPoint));
+            node.Id.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            node.ParentId.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            name,
+            node.TypeLabel,
+            node.CalculationIconSign switch { "+" => "+", "-" => "−", "__" => "!", _ => string.Empty },
+            node.TypeId.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            node.TypeIdT.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            node.Code1C,
+            NumberFormat.Format(node.Koe, 2)
+        ];
+    }
 
     private bool CanExport() => !Owner.IsBusy && GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None) is not null;
 
@@ -145,7 +184,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         if (node is not TemplateNodeViewModel || newParent is not TemplateNodeViewModel
             || node.Id == newParent.Id || IsDescendant(newParent, node)) return;
 
-        var treeNodes = TemplateRoots.SelectMany(FlattenNodes).ToList();
+        var treeNodes = TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node).ToList();
         var oldParent = treeNodes.FirstOrDefault(candidate => candidate.Children.Contains(node));
         if (oldParent is null) return;
 
@@ -174,46 +213,15 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         && !request.Node.IsDocumentRoot
         && request.Node.DocId == request.NewParent.DocId;
 
-    private static IEnumerable<NodeViewModel> FlattenNodes(NodeViewModel node) =>
-        new[] { node }.Concat(node.Children.SelectMany(FlattenNodes));
-
     private static bool IsDescendant(NodeViewModel candidate, NodeViewModel ancestor) =>
         ancestor.Children.Any(child => child.Id == candidate.Id || IsDescendant(candidate, child));
 
     public void Load(IEnumerable<TemplateNodeModel> models)
     {
-        var balanceRoot = CreateDocumentRoot(DocumentType.BalanceTemplate, "Баланс, подстанции");
-        var sppRoot = CreateDocumentRoot(DocumentType.SppTemplate, "СПП");
-        var nodes = models.Select(model => new TemplateNodeViewModel(model)).ToList();
-        var byId = nodes.ToDictionary(node => node.Id);
-        var roots = nodes.Where(node => node.ParentId == 0).ToList();
-        foreach (var node in nodes.Where(node => node.ParentId != 0))
-            if (byId.TryGetValue(node.ParentId, out var parent)) parent.AddChild(node);
-        foreach (var root in roots)
-            (root.DocId == DocumentType.BalanceTemplate ? balanceRoot : sppRoot).AddChild(root);
-        sppRoot.IsExpanded = true;
-        TemplateRoots = [balanceRoot, sppRoot];
-        RefreshPointNames();
+        TemplateRoots = TemplateTreeBuilder.Build(models, PointOptions);
     }
 
-    internal void RefreshPointNames()
-    {
-        var pointsById = PointOptions.ToDictionary(point => point.Id);
-        foreach (var node in TemplateRoots.SelectMany(FlattenTemplateNodes).OfType<TemplateNodeViewModel>())
-        {
-            var pointId = node.TypeId != 0 ? node.TypeId : node.TypeIdT;
-            if (pointsById.TryGetValue(pointId, out var point))
-            {
-                node.PointName = point.Name;
-                node.PointAddress = point.Address;
-            }
-            else
-            {
-                node.PointName = string.Empty;
-                node.PointAddress = node.Address;
-            }
-        }
-    }
+    internal void RefreshPointNames() => TemplateTreeBuilder.RefreshPointNames(TemplateRoots, PointOptions);
 
     [RelayCommand(CanExecute = nameof(CanAddTemplateNode))]
     private Task AddTemplateNodeAsync() => Owner.SelectedNode is { DocId: DocumentType.BalanceTemplate or DocumentType.SppTemplate } selected
@@ -229,7 +237,7 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         var parent = selected.IsDocumentRoot ? documentRoot : FindNode(selected.DocId, selected.ParentId);
         var newParent = selected.IsDocumentRoot || selected.Type == ObjectType.Group ? selected : parent ?? documentRoot;
         var source = selected.IsDocumentRoot ? null : (TemplateNodeModel)selected.Model;
-        var draft = await templateNodeEditorDialogService.ShowAsync(source, selected.DocId, PointOptions.Select(point => (WorkspaceNodeModel)point.Model).ToList(), clearName: true);
+        var draft = await ShowTemplateNodeEditorAsync(source, selected.DocId, clearName: true);
         if (draft is null) return;
 
         var documentType = selected.DocId;
@@ -253,11 +261,8 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     [RelayCommand(CanExecute = nameof(CanEditTemplateNode))]
     private async Task EditTemplateNodeAsync()
     {
-        if (Owner.SelectedNode is not TemplateNodeViewModel selected) return;
-        var template = (TemplateNodeModel)selected.Model;
-        var edit = await templateNodeEditorDialogService.ShowAsync(template, selected.DocId, PointOptions.Select(point => (WorkspaceNodeModel)point.Model).ToList());
-        if (edit is null) return;
-        await SaveTemplateEditAsync(selected, edit);
+        if (Owner.SelectedNode is TemplateNodeViewModel selected)
+            await EditSelectedTemplateNodeAsync(selected);
     }
 
     private bool CanEditTemplateNode() => !Owner.IsBusy
@@ -309,11 +314,8 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     [RelayCommand(CanExecute = nameof(CanSign))]
     private async Task SignAsync()
     {
-        if (Owner.SelectedNode is not TemplateNodeViewModel selected) return;
-        var edit = await templateNodeEditorDialogService.ShowAsync((TemplateNodeModel)selected.Model, selected.DocId,
-            PointOptions.Select(point => (WorkspaceNodeModel)point.Model).ToList());
-        if (edit is null) return;
-        await SaveTemplateEditAsync(selected, edit);
+        if (Owner.SelectedNode is TemplateNodeViewModel selected)
+            await EditSelectedTemplateNodeAsync(selected);
     }
 
     private bool CanSign() => !Owner.IsBusy
@@ -324,13 +326,8 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     {
         if (Owner.SelectedNode is not NodeViewModel node || SelectedPointId == 0) return;
         var point = PointOptions.FirstOrDefault(item => item.Id == SelectedPointId);
-        if (point is null) return;
-        var template = (TemplateNodeModel)node.Model;
-        var edit = await templateNodeEditorDialogService.ShowAsync(template, node.DocId,
-            PointOptions.Select(item => (WorkspaceNodeModel)item.Model).ToList());
-        if (edit is null) return;
-        if (node is not TemplateNodeViewModel templateNode) return;
-        await SaveTemplateEditAsync(templateNode, edit);
+        if (point is null || node is not TemplateNodeViewModel templateNode) return;
+        await EditSelectedTemplateNodeAsync(templateNode);
     }
 
     private bool CanSetPoint() => !Owner.IsBusy
@@ -413,23 +410,9 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     private TemplateNodeViewModel? GetDocumentRoot(DocumentType documentType) => TemplateRoots.FirstOrDefault(root => root.DocId == documentType);
 
     private TemplateNodeViewModel? FindNode(DocumentType documentType, int id) =>
-        GetDocumentRoot(documentType)?.Children.SelectMany(FlattenTemplateNodes).OfType<TemplateNodeViewModel>().FirstOrDefault(node => node.Id == id);
-
-    private static IEnumerable<NodeViewModel> FlattenTemplateNodes(NodeViewModel node) => new[] { node }.Concat(node.Children.SelectMany(FlattenTemplateNodes));
-
-    private static IEnumerable<(NodeViewModel Node, int Level)> FlattenTemplateReport(NodeViewModel node, int level)
-    {
-        yield return (node, level);
-        foreach (var child in node.Children)
-            foreach (var item in FlattenTemplateReport(child, level + 1))
-                yield return item;
-    }
-
-    private static TemplateNodeViewModel CreateDocumentRoot(DocumentType documentType, string name) => new(new TemplateNodeModel
-    {
-        DocId = documentType,
-        Type = ObjectType.Group,
-        Name = name
-    });
+        TemplateTreeTraversal.Flatten(GetDocumentRoot(documentType)?.Children ?? [])
+            .Select(item => item.Node)
+            .OfType<TemplateNodeViewModel>()
+            .FirstOrDefault(node => node.Id == id);
 
 }

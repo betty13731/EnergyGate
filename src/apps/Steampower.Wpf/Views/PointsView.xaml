@@ -122,7 +122,7 @@
                         <DataGridTextColumn HeaderTemplate="{StaticResource DailyCalculationHeaderTemplate}" Binding="{Binding CalculatedConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="70" ElementStyle="{StaticResource CalculatedConsumptionCellStyle}" />
                     </DataGrid.Columns>
                     </DataGrid>
-                    <oxy:PlotView Grid.Row="2" Model="{Binding ChartData, Converter={StaticResource DailyChartOxyPlotModelConverter}}" />
+                    <oxy:PlotView Grid.Row="2" Model="{Binding ChartModel}" />
                 </Grid>
             </Border>
         </Grid>

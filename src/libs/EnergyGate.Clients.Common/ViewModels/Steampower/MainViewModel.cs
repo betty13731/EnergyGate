@@ -66,18 +66,7 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
     /// <summary>Запускает предпросмотр отчета активной вкладки.</summary>
     [RelayCommand(CanExecute = nameof(CanPrintSelectedTab))]
-    private void PrintSelectedTab()
-    {
-        switch (SelectedTab)
-        {
-            case WorkspaceTab.Calculation: Calculation.PreviewReportCommand.Execute(null); break;
-            case WorkspaceTab.SppReport: SppReport.PreviewReportCommand.Execute(null); break;
-            case WorkspaceTab.Totals: Summary.PreviewTotalsCommand.Execute(null); break;
-            case WorkspaceTab.Points: Points.PreviewPointsCommand.Execute(null); break;
-            case WorkspaceTab.Input: Summary.PreviewInputCommand.Execute(null); break;
-            case WorkspaceTab.Templates: Templates.PreviewSelectedTemplateCommand.Execute(null); break;
-        }
-    }
+    private void PrintSelectedTab() => GetSelectedTabActions().Print?.Execute(null);
 
     public void Receive(ServiceStatusItemMessage message)
     {
@@ -87,55 +76,27 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
     /// <summary>Запускает экспорт данных активной вкладки.</summary>
     [RelayCommand(CanExecute = nameof(CanExportSelectedTab))]
-    private void ExportSelectedTab()
-    {
-        switch (SelectedTab)
-        {
-            case WorkspaceTab.Calculation: Calculation.ExportExcelCommand.Execute(null); break;
-            case WorkspaceTab.SppReport: SppReport.ExportExcelCommand.Execute(null); break;
-            case WorkspaceTab.Totals: Summary.ExportTotalsCommand.Execute(null); break;
-            case WorkspaceTab.Points: Points.ExportExcelCommand.Execute(null); break;
-            case WorkspaceTab.Input: Summary.ExportInputCommand.Execute(null); break;
-            case WorkspaceTab.Templates: Templates.ExportSelectedTemplateCommand.Execute(null); break;
-        }
-    }
+    private void ExportSelectedTab() => GetSelectedTabActions().Export?.Execute(null);
 
-    private bool CanPrintSelectedTab() => SelectedTab switch
+    private (IRelayCommand? Print, IRelayCommand? Export, Action? ToggleTree) GetSelectedTabActions() => SelectedTab switch
     {
-        WorkspaceTab.Calculation => Calculation.PreviewReportCommand.CanExecute(null),
-        WorkspaceTab.SppReport => SppReport.PreviewReportCommand.CanExecute(null),
-        WorkspaceTab.Totals => Summary.PreviewTotalsCommand.CanExecute(null),
-        WorkspaceTab.Points => Points.PreviewPointsCommand.CanExecute(null),
-        WorkspaceTab.Input => Summary.PreviewInputCommand.CanExecute(null),
-        WorkspaceTab.Templates => Templates.PreviewSelectedTemplateCommand.CanExecute(null),
-        _ => false
+        WorkspaceTab.Calculation => (Calculation.PreviewReportCommand, Calculation.ExportExcelCommand, Calculation.ToggleTreeExpansion),
+        WorkspaceTab.SppReport => (SppReport.PreviewReportCommand, SppReport.ExportExcelCommand, SppReport.ToggleTreeExpansion),
+        WorkspaceTab.Totals => (Summary.PreviewTotalsCommand, Summary.ExportTotalsCommand, Summary.ToggleTreeExpansion),
+        WorkspaceTab.Points => (Points.PreviewPointsCommand, Points.ExportExcelCommand, null),
+        WorkspaceTab.Input => (Summary.PreviewInputCommand, Summary.ExportInputCommand, null),
+        WorkspaceTab.Templates => (Templates.PreviewSelectedTemplateCommand, Templates.ExportSelectedTemplateCommand, Templates.ToggleTreeExpansion),
+        _ => (null, null, null)
     };
 
-    private bool CanExportSelectedTab() => SelectedTab switch
-    {
-        WorkspaceTab.Calculation => Calculation.ExportExcelCommand.CanExecute(null),
-        WorkspaceTab.SppReport => SppReport.ExportExcelCommand.CanExecute(null),
-        WorkspaceTab.Totals => Summary.ExportTotalsCommand.CanExecute(null),
-        WorkspaceTab.Points => Points.ExportExcelCommand.CanExecute(null),
-        WorkspaceTab.Input => Summary.ExportInputCommand.CanExecute(null),
-        WorkspaceTab.Templates => Templates.ExportSelectedTemplateCommand.CanExecute(null),
-        _ => false
-    };
+    private bool CanPrintSelectedTab() => GetSelectedTabActions().Print?.CanExecute(null) == true;
+
+    private bool CanExportSelectedTab() => GetSelectedTabActions().Export?.CanExecute(null) == true;
 
     [RelayCommand(CanExecute = nameof(CanToggleActiveTree))]
-    private void ToggleActiveTree()
-    {
-        switch (SelectedTab)
-        {
-            case WorkspaceTab.Calculation: Calculation.ToggleTreeExpansion(); break;
-            case WorkspaceTab.SppReport: SppReport.ToggleTreeExpansion(); break;
-            case WorkspaceTab.Totals: Summary.ToggleTreeExpansion(); break;
-            case WorkspaceTab.Templates: Templates.ToggleTreeExpansion(); break;
-        }
-    }
+    private void ToggleActiveTree() => GetSelectedTabActions().ToggleTree?.Invoke();
 
-    private bool CanToggleActiveTree() => SelectedTab is WorkspaceTab.Calculation
-        or WorkspaceTab.SppReport or WorkspaceTab.Totals or WorkspaceTab.Templates;
+    private bool CanToggleActiveTree() => GetSelectedTabActions().ToggleTree is not null;
 
     [RelayCommand(CanExecute = nameof(CanDeleteArchiveTreeFromToolbar))]
     private void DeleteArchiveTreeToolbar() => Calculation.DeleteArchiveTreeCommand.Execute(null);

@@ -10,7 +10,10 @@ public interface ISteampowerWorkspaceService
         ReportPeriod period,
         CancellationToken cancellationToken = default,
         bool forceReload = false,
-        bool recalculateArchived = true,
         bool saveNewArchive = true,
         CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree);
+    Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        bool saveNewArchive = true,
+        CancellationToken cancellationToken = default);
 }

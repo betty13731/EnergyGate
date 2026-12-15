@@ -1,3 +1,4 @@
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
 
@@ -7,14 +8,20 @@ public record SteampowerDevicePoint(AccPointDto Point, string PortName, int Port
 
 public interface ISteampowerWorkspaceDataService
 {
-    Task<IReadOnlyList<SteampowerDevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken = default);
-    Task<(bool Archived, List<MeasurementNodeDto> Nodes)> LoadWorkspaceTreeAsync(
+    Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
         ReportPeriod period,
-        CancellationToken cancellationToken,
-        bool forceCurrentTree = false);
+        CalculationStructureChoice structureChoice,
+        CancellationToken cancellationToken = default);
+    Task LoadCurrentCalculationRunDataAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SteampowerDevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken = default);
     Task<List<MeasurementNodeDto>> LoadCurrentTreeAsync(CancellationToken cancellationToken, bool templatesOnly = false);
     Task<List<MeasurementNodeDto>> LoadArchivedTreeAsync(ReportPeriod period, CancellationToken cancellationToken);
-    Task LoadCurrentPointDataAsync(List<MeasurementNodeDto> nodes, ReportPeriod period, CancellationToken cancellationToken);
+    void LoadCurrentPointDataFromSnapshot(
+        List<MeasurementNodeDto> nodes,
+        ReportPeriod period,
+        SteampowerCalculationRunSnapshot snapshot);
     void LoadDeviceMetadata(IEnumerable<SteampowerDevicePoint> points, List<MeasurementNodeDto> nodes);
     void ApplyCurrentDeviceMetadataToArchivedNodes(IEnumerable<SteampowerDevicePoint> points, IEnumerable<MeasurementNodeDto> nodes);
     void ApplyCurrentPointNamesToArchivedTemplates(IEnumerable<SteampowerDevicePoint> points, IEnumerable<MeasurementNodeDto> nodes);

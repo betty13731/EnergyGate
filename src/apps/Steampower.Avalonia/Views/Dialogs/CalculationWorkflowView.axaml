@@ -4,7 +4,7 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
         <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" />
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
-                IsVisible="{Binding IsSettingsVisible}">
+                IsVisible="{Binding CanStart}">
             <StackPanel Spacing="6">
                 <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
@@ -13,9 +13,9 @@
                           SelectedValueBinding="{Binding Choice}"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
-              <CheckBox Content="Удалить архив из базы и кеша"
-                 IsChecked="{Binding DeleteArchiveAndCache, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
-                 IsVisible="{Binding IsDeleteOptionVisible}" />
+              <CheckBox Content="Предложить замену архива после расчёта"
+                 IsChecked="{Binding ReplaceArchive, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
+                 IsVisible="{Binding CanOfferReplacement}" />
             </StackPanel>
         </Border>
 
@@ -39,8 +39,8 @@
                         <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Content="Да" MinWidth="70" Command="{Binding ConfirmYesCommand}" HorizontalContentAlignment="Center"/>
-                        <Button Content="Нет" MinWidth="70" Command="{Binding ConfirmNoCommand}" HorizontalContentAlignment="Center"/>
+                        <Button Content="Сохранить" MinWidth="94" Command="{Binding ConfirmYesCommand}" HorizontalContentAlignment="Center"/>
+                        <Button Content="Не сохранять" MinWidth="112" Command="{Binding ConfirmNoCommand}" HorizontalContentAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </Border>

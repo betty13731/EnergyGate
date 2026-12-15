@@ -26,6 +26,12 @@ public partial class SppReportViewModel : WorkspaceViewModel
         this.reportPreviewService = reportPreviewService;
     }
 
+    protected override void OnOwnerPropertyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(MainViewModel.ReportNodes))
+            RefreshRows();
+    }
+
     [RelayCommand]
     private Task PreviewReportAsync() => reportPreviewService.ShowPreviewWithIconsAsync("Отчёт СПП", ReportColumns, PrintRows);
 
@@ -61,7 +67,7 @@ public partial class SppReportViewModel : WorkspaceViewModel
                     item.Node.SppReportName,
                     item.Node.TypeIdDisplay, item.Node.SppReportCode1C, Format(item.Node.SppDetailValue), Format(item.Node.SppTotalValue)
                 ], item.Node.Sign, item.Node.HasChildren, item.Level,
-                    IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.HasChildren || item.Node.IsPoint));
+                    IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.IsReportRowEmphasized));
         }
     }
 

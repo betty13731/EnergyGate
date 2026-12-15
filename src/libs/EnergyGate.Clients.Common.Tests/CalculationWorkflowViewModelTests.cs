@@ -14,8 +14,8 @@ public class CalculationWorkflowViewModelTests
         var options = viewModel.StructureOptions;
         viewModel.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
 
-        viewModel.DeleteArchiveAndCache = true;
-        viewModel.DeleteArchiveAndCache = false;
+        viewModel.ReplaceArchive = true;
+        viewModel.ReplaceArchive = false;
 
         Assert.AreSame(options, viewModel.StructureOptions);
         Assert.AreEqual(3, viewModel.StructureOptions.Count);
@@ -23,28 +23,13 @@ public class CalculationWorkflowViewModelTests
     }
 
     [TestMethod]
-    public void ChangingDeleteOption_SelectsCurrentTreeWhenArchiveWasSelected()
+    public void SelectingArchivedStructureClearsReplacement()
     {
         var viewModel = CreateViewModel();
-        var options = viewModel.StructureOptions;
+        viewModel.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
+        viewModel.ReplaceArchive = true;
         viewModel.SelectedStructureChoice = CalculationStructureChoice.StoredArchive;
-
-        viewModel.DeleteArchiveAndCache = true;
-
-        Assert.AreSame(options, viewModel.StructureOptions);
-        Assert.AreEqual(CalculationStructureChoice.CurrentTree, viewModel.SelectedStructureChoice);
-        Assert.AreEqual(CalculationStructureChoice.CurrentTree, viewModel.StructureChoice);
-    }
-
-    [TestMethod]
-    public void SelectingArchivedStructureWhileDeleteIsEnabled_RestoresCurrentTree()
-    {
-        var viewModel = CreateViewModel();
-        viewModel.DeleteArchiveAndCache = true;
-
-        viewModel.SelectedStructureChoice = CalculationStructureChoice.StoredArchive;
-
-        Assert.AreEqual(CalculationStructureChoice.CurrentTree, viewModel.SelectedStructureChoice);
+        Assert.IsFalse(viewModel.ReplaceArchive);
         Assert.IsTrue(viewModel.CanBegin);
     }
 

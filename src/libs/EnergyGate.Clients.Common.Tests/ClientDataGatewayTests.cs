@@ -2,16 +2,23 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.HostBuilderExtensions.Steampower;
 using EnergyGate.Clients.Common.Services;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.DataAccess.Context;
+using EnergyGate.Core.Domen.Entities;
 using EnergyGate.DeviceFactory.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -64,29 +71,198 @@ public class ClientDataGatewayTests
     }
 
     [TestMethod]
-    public async Task WebApiMode_RegistersUnifiedGatewayStubWithoutDbContexts()
+    public void WebApiMode_RegistersUnifiedHttpGatewayWithoutDbContexts()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi)
+                ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi),
+                ["WebService:BaseUrl"] = "https://localhost:5443/gateway",
+                ["WebService:TimeoutSeconds"] = "12"
             })
             .Build();
         var services = new ServiceCollection();
-        AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
+        AddDbContextHostBuilderExtensions.ConfigureDbContext(services, configuration);
+        AddServicesHostBuilderExtensions.ConfigureServices(services, configuration);
         using var provider = services.BuildServiceProvider();
 
         var gateway = provider.GetRequiredService<IDataGateway>();
 
-        Assert.IsInstanceOfType<WebApiDataGatewayStub>(gateway);
-        Assert.IsTrue(ReferenceEquals(gateway, gateway.DeviceData));
-        Assert.IsTrue(ReferenceEquals(gateway, provider.GetRequiredService<IDeviceDataGateway>()));
+        Assert.IsInstanceOfType<HttpDataGateway>(gateway);
+        Assert.AreSame<object>(gateway, gateway.DeviceData);
+        Assert.AreSame<object>(gateway, provider.GetRequiredService<IDeviceDataGateway>());
         Assert.IsNull(provider.GetService<IDbContextFactory<DevicesContext>>());
-        await Assert.ThrowsExactlyAsync<NotSupportedException>(
-            () => gateway.CheckDatabaseAvailabilityAsync(DatabaseAvailabilityScope.Primary));
+        Assert.IsNull(provider.GetService<IDbContextFactory<ArchivesContext>>());
+        Assert.AreEqual(new Uri("https://localhost:5443/gateway/"), provider.GetRequiredService<HttpClient>().BaseAddress);
+        Assert.AreEqual(TimeSpan.FromSeconds(12), provider.GetRequiredService<HttpClient>().Timeout);
         Assert.ThrowsExactly<NotSupportedException>(() => _ = gateway.Steampower);
-        await Assert.ThrowsExactlyAsync<NotSupportedException>(
-            () => gateway.DeviceData.GetPortsAsync());
+    }
+
+    [TestMethod]
+    public async Task WebApiMode_PostsPollingBatchAndReadsExistingAcknowledgement()
+    {
+        var batch = DevicePollingBatch.Create([DevicePollingResult.Create(DbCommandType.InsertInquiry, ("@date", DateTime.UnixEpoch))]);
+        using var handler = new TestHttpHandler(async request =>
+        {
+            Assert.AreEqual(HttpMethod.Post, request.Method);
+            Assert.AreEqual("/api/device-polling/batches", request.RequestUri!.AbsolutePath);
+            using var json = await request.Content!.ReadFromJsonAsync<JsonDocument>();
+            Assert.AreEqual("InsertInquiry", json!.RootElement.GetProperty("results")[0].GetProperty("commandType").GetString());
+            var body = json.RootElement.Deserialize<DevicePollingBatch>();
+            Assert.AreEqual(batch.BatchId, body!.BatchId);
+            Assert.AreEqual(DbCommandType.InsertInquiry, body.Results.Single().CommandType);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { batchId = batch.BatchId, completed = true, processedCount = 1 })
+            };
+        });
+        using var provider = CreateWebApiProvider(handler);
+
+        var result = await provider.GetRequiredService<IDeviceDataGateway>().SavePollingBatchAsync(batch);
+
+        Assert.IsNull(result.EnsureMatches(batch));
+        Assert.AreEqual(1, handler.RequestCount);
+    }
+
+    [TestMethod]
+    [DataRow("5")]
+    [DataRow("\"5\"")]
+    [DataRow("\"InsertEnergy, InsertVoltage\"")]
+    public void PollingBatch_RejectsCommandTypesOtherThanSingleNames(string commandType)
+    {
+        var json = $$$"""
+            {"batchId":"4245e542-9976-4173-811d-f1b73c0ec342","results":[{"commandType":{{{commandType}}},"parameters":{}}]}
+            """;
+
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<DevicePollingBatch>(json));
+    }
+
+    [TestMethod]
+    public async Task WebApiMode_ShowsServerErrorWithoutResendingPollingBatch()
+    {
+        using var handler = new TestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = JsonContent.Create(new { code = "polling_batch_failed", message = "Ошибка записи", traceId = "test-trace" })
+        }));
+        using var provider = CreateWebApiProvider(handler);
+
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            provider.GetRequiredService<IDeviceDataGateway>().SavePollingBatchAsync(DevicePollingBatch.Create([])));
+
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
+        StringAssert.Contains(exception.Message, "Ошибка записи");
+        StringAssert.Contains(exception.Message, "test-trace");
+        Assert.AreEqual(1, handler.RequestCount);
+    }
+
+    [TestMethod]
+    public async Task WebApiMode_ReadsPollingConfigurationAndSendsOnlyPointDates()
+    {
+        const string configurationJson = """
+            [{"id":4,"name":"Порт","netAddress":"127.0.0.1","coordinates":{"schematic":{"x":0.25,"y":0.5}},
+              "location":"Цех","order":1,"family":"MOXA1","reqInterval":30,"alias":{"alias":"4001","alias1":"4800"},
+              "api":{"user":"api-user","password":"api-password","port":"80","portNumber":"1"},"connect":"Tcp",
+              "availableCounterCount":1,"unavailableCounterCount":0,"accPoints":[{"id":7,"name":"Счётчик","addr":123,
+              "speed":9600,"parity":"Even","password":"123456","ktu":2,"kti":3,"k_use_db":true,"klf":1,"order":null,
+              "cnst":1,"variantIspoln":0,"u1":true,"k":null,"data":"Energy","devTypeId":5,"auto":true,"isPoll":true,
+              "active":true,"deviceDate":null,"logDate":null,"dev_cnst":null,"virtualPortId":4,"isHexPass":false,
+              "devTypes":{"id":5,"name":"Mercury230"},"params":[{"id":1,"accPointId":7,"tagId":10}]}]}]
+            """;
+        using var handler = new TestHttpHandler(async request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.AreEqual("/api/device-polling/configuration", request.RequestUri!.AbsolutePath);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(configurationJson, Encoding.UTF8, "application/json")
+                };
+            }
+
+            Assert.AreEqual(HttpMethod.Put, request.Method);
+            Assert.AreEqual("/api/device-polling/point-dates", request.RequestUri!.AbsolutePath);
+            using var body = await request.Content!.ReadFromJsonAsync<JsonDocument>();
+            var update = body!.RootElement.EnumerateArray().Single();
+            CollectionAssert.AreEquivalent(new[] { "accPointId", "deviceDate", "logDate" }, update.EnumerateObject().Select(item => item.Name).ToArray());
+            Assert.AreEqual(7, update.GetProperty("accPointId").GetInt32());
+            Assert.AreEqual(DateTime.UnixEpoch, update.GetProperty("logDate").GetDateTime());
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        using var provider = CreateWebApiProvider(handler);
+        var gateway = provider.GetRequiredService<IDeviceDataGateway>();
+
+        var configuration = (await gateway.GetPortsAsync())!.Single();
+        var device = configuration.AccPoints.Single();
+
+        Assert.AreEqual(PortsFamily.MOXA1, configuration.Family);
+        Assert.AreEqual(0.25, configuration.Coordinates!.Schematic!.X);
+        Assert.AreEqual("api-user", configuration.Api!.User);
+        Assert.AreEqual(DataType.Energy, device.Data);
+        Assert.IsTrue(device.IsInstantValues);
+        device.LogDate = DateTime.UnixEpoch;
+        await gateway.UpdatePointsAsync([device]);
+        Assert.AreEqual(2, handler.RequestCount);
+    }
+
+    [TestMethod]
+    public void BusinessPortMapping_PreservesExistingWebApiShape()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEnergyGateAutoMapper();
+        using var provider = services.BuildServiceProvider();
+        var mapper = provider.GetRequiredService<AutoMapper.IMapper>();
+        var source = new VirtualPort
+        {
+            Id = 4,
+            Family = PortsFamily.MOXA1,
+            Connect = ConnectFamily.Tcp,
+            AccPoints =
+            [
+                new AccPoint { Id = 7, Active = true, Data = DataType.Energy, Params = [new Param { Id = 1, tag_id = 10 }] },
+                new AccPoint { Id = 8, Active = false }
+            ]
+        };
+        var port = mapper.Map<VirtualPortDto>(source);
+        var point = port.AccPoints.First();
+        point.VirtualPorts = port;
+        point.Params.Single().AccPoints = point;
+
+        var response = JsonSerializer.SerializeToElement(port, JsonSerializerOptions.Web);
+        var pointJson = response.GetProperty("accPoints")[0];
+        var parameter = pointJson.GetProperty("params")[0];
+
+        Assert.AreEqual("MOXA1", response.GetProperty("family").GetString());
+        Assert.AreEqual("Tcp", response.GetProperty("connect").GetString());
+        Assert.AreEqual(1, response.GetProperty("availableCounterCount").GetInt32());
+        Assert.AreEqual(1, response.GetProperty("unavailableCounterCount").GetInt32());
+        Assert.AreEqual("Energy", pointJson.GetProperty("data").GetString());
+        Assert.AreEqual(10, parameter.GetProperty("tagId").GetInt32());
+        CollectionAssert.AreEquivalent(new[] { "id", "accPointId", "tagId" }, parameter.EnumerateObject().Select(property => property.Name).ToArray());
+        Assert.IsFalse(pointJson.TryGetProperty("virtualPorts", out _));
+        Assert.IsFalse(pointJson.TryGetProperty("isInstantValues", out _));
+    }
+
+    private static ServiceProvider CreateWebApiProvider(HttpMessageHandler handler)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi) })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton(_ => new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("http://localhost/") });
+        AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
+        return services.BuildServiceProvider();
+    }
+
+    private sealed class TestHttpHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            return respond(request);
+        }
     }
 
     [TestMethod]
@@ -146,7 +322,7 @@ public class ClientDataGatewayTests
 
         Assert.IsNull(provider.GetService<IDbContextFactory<DevicesContext>>());
         Assert.IsNull(provider.GetService<IDbContextFactory<ArchivesContext>>());
-        Assert.IsInstanceOfType<WebApiDataGatewayStub>(provider.GetRequiredService<IDataGateway>());
+        Assert.IsInstanceOfType<HttpDataGateway>(provider.GetRequiredService<IDataGateway>());
         Assert.IsNull(provider.GetService<ISteampowerBusinessService>());
     }
 

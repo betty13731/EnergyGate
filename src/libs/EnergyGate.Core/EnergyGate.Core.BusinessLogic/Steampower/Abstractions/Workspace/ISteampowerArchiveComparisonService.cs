@@ -11,15 +11,7 @@ public interface ISteampowerArchiveComparisonService
 
     Dictionary<string, double?> CaptureAuditValues(MeasurementNodeDto node);
 
-    bool HasArchiveCalculationChanges(
-        IEnumerable<MeasurementNodeDto> recalculated,
-        IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues);
-
-    IReadOnlyList<CalculationAuditRow> ComparePointPeriodMeasurements(
-        IReadOnlyList<MeasurementNodeDto> nodes,
-        IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues);
-
-    IReadOnlyList<CalculationAuditRow> CompareRecalculatedValues(
+    (IReadOnlyList<CalculationAuditRow> Rows, bool HasCalculationChanges) CompareRecalculatedArchive(
         IEnumerable<MeasurementNodeDto> nodes,
         IReadOnlyDictionary<int, Dictionary<string, double?>> archivedValues);
 }

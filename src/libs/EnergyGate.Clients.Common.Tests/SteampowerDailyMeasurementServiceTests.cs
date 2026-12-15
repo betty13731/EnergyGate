@@ -81,14 +81,17 @@ public class SteampowerDailyMeasurementServiceTests
 
     private sealed class RecordingWorkspaceDataService(IReadOnlyList<SteampowerDevicePoint> devices) : ISteampowerWorkspaceDataService
     {
+        public Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
+            ReportPeriod period,
+            CalculationStructureChoice structureChoice,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task LoadCurrentCalculationRunDataAsync(
+            SteampowerCalculationRunSnapshot snapshot,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<SteampowerDevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(devices);
-
-        public Task<(bool Archived, List<MeasurementNodeDto> Nodes)> LoadWorkspaceTreeAsync(
-            ReportPeriod period,
-            CancellationToken cancellationToken,
-            bool forceCurrentTree = false) =>
-            throw new NotSupportedException();
 
         public Task<List<MeasurementNodeDto>> LoadCurrentTreeAsync(CancellationToken cancellationToken, bool templatesOnly = false) =>
             throw new NotSupportedException();
@@ -96,8 +99,10 @@ public class SteampowerDailyMeasurementServiceTests
         public Task<List<MeasurementNodeDto>> LoadArchivedTreeAsync(ReportPeriod period, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task LoadCurrentPointDataAsync(List<MeasurementNodeDto> nodes, ReportPeriod period, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public void LoadCurrentPointDataFromSnapshot(
+            List<MeasurementNodeDto> nodes,
+            ReportPeriod period,
+            SteampowerCalculationRunSnapshot snapshot) => throw new NotSupportedException();
 
         public void LoadDeviceMetadata(IEnumerable<SteampowerDevicePoint> points, List<MeasurementNodeDto> nodes) =>
             throw new NotSupportedException();
@@ -117,7 +122,7 @@ public class SteampowerDailyMeasurementServiceTests
         public string GetComPort(SteampowerDevicePoint device) => device.PortName;
     }
 
-    private sealed class RecordingPointDataService : IPointDataService
+    internal sealed class RecordingPointDataService : IPointDataService
     {
         public IReadOnlyList<PowerReadingDto> PowerReadings { get; init; } = [];
         public IReadOnlyList<EnergyReadingDto> EnergyReadings { get; init; } = [];
@@ -165,11 +170,25 @@ public class SteampowerDailyMeasurementServiceTests
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public SteampowerCalculationRunReadings? RunReadings { get; init; }
+        public int RunLoads { get; private set; }
+
+        public Task<SteampowerCalculationRunReadings> LoadCalculationRunReadingsAsync(
+            IReadOnlyCollection<int> powerPointIds,
+            IReadOnlyCollection<int> energyPointIds,
+            IReadOnlyCollection<int> dailyPointIds,
+            ReportPeriod period,
+            CancellationToken cancellationToken = default)
+        {
+            RunLoads++;
+            return Task.FromResult(RunReadings ?? throw new NotSupportedException());
+        }
+
         public Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> pointDatas, CancellationToken Cancel = default) =>
             throw new NotSupportedException();
     }
 
-    private sealed class EmptyCalculationCache : ISteampowerCalculationCache
+    internal sealed class EmptyCalculationCache : ISteampowerCalculationCache
     {
         public Task<T?> TryGetAsync<T>(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>
             Task.FromResult<T?>(default);

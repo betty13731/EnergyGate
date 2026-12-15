@@ -53,7 +53,6 @@ public class DailyMeasurementDto
         : null;
 
     private double EffectiveKlf => Klf.GetValueOrDefault() == 0 ? 1 : Klf.Value;
-    public double? Consumption => MeterConsumption;
     public string DataLabel => Data.GetDescription();
     public string DataShort => Data switch
     {

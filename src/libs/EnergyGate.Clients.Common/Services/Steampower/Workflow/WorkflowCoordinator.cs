@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.Messaging;
-using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models;
@@ -20,26 +19,23 @@ namespace EnergyGate.Clients.Common.Services.Steampower;
 public class WorkflowCoordinator
 {
     private readonly IClientService _businessService;
-    private readonly IDataGateway _dataGateway;
     private readonly ISteampowerCalculationWorkflowService _calculationWorkflowService;
     private readonly ICalculationWorkflowDialogService _workflowDialogService;
     private readonly IMessenger _messenger;
 
     public WorkflowCoordinator(
         IClientService businessService,
-        IDataGateway dataGateway,
         ISteampowerCalculationWorkflowService calculationWorkflowService,
         ICalculationWorkflowDialogService workflowDialogService,
         IMessenger messenger)
     {
         _businessService = businessService;
-        _dataGateway = dataGateway;
         _calculationWorkflowService = calculationWorkflowService;
         _workflowDialogService = workflowDialogService;
         _messenger = messenger;
 
         _messenger.Register<SteampowerPeriodPrecheckRequest>(this, (_, request) =>
-            request.Reply(_businessService.PrecheckPeriodAsync(request.Period)));
+            request.Reply(_calculationWorkflowService.PrecheckPeriodAsync(request.Period)));
 
         _messenger.Register<SteampowerLoadPeriodRequest>(this, (_, request) =>
             request.Reply(ExecutePeriodLoadAsync(request.Period, request.ForceReload, request.Precheck)));
@@ -94,7 +90,7 @@ public class WorkflowCoordinator
 
     private async Task<bool> ClearCalculationCacheAsync()
     {
-        await _businessService.ClearCalculationCacheAsync();
+        await _calculationWorkflowService.ClearCalculationCacheAsync();
         return true;
     }
 
@@ -108,19 +104,7 @@ public class WorkflowCoordinator
 
     private async Task<bool> UpdatePortCoordinatesAsync(SteampowerPortCoordinatesRequest request)
     {
-        switch (request.Action)
-        {
-            case PortCoordinatesAction.SetSchematic when request.SchematicCoordinates is not null:
-                await _businessService.UpdatePortSchematicCoordinatesAsync(request.PortId, request.SchematicCoordinates);
-                break;
-            case PortCoordinatesAction.ClearSchematic:
-                await _businessService.ClearPortSchematicCoordinatesAsync(request.PortId);
-                break;
-            case PortCoordinatesAction.SetSchematic:
-                throw new InvalidOperationException($"Для операции {request.Action} не переданы координаты.");
-            default:
-                throw new ArgumentOutOfRangeException(nameof(request.Action), request.Action, "Неизвестная операция с координатами порта.");
-        }
+        await _businessService.ApplyPortCoordinatesAsync(request.PortId, request.Action, request.SchematicCoordinates);
 
         return true;
     }
@@ -146,10 +130,8 @@ public class WorkflowCoordinator
                 try
                 {
                     workflowResult = await _calculationWorkflowService.RunAsync(
-                        _dataGateway.Steampower,
                         period,
-                        forceReload,
-                        session.DeleteArchiveAndCache,
+                        session.ReplaceArchive,
                         session.StructureChoice,
                         session.ConfirmAsync,
                         progressSession.ReportProgress);
@@ -157,10 +139,7 @@ public class WorkflowCoordinator
                     if (workflowResult is null)
                         return;
 
-                    var summary = GetSummaryMessage(workflowResult);
-                    progressSession.StartStage(_calculationWorkflowService.Stages[7]);
-                    progressSession.CompleteStage(summary);
-                    progressSession.Complete(summary);
+                    progressSession.Complete(GetSummaryMessage(workflowResult));
                 }
                 catch (Exception exception)
                 {
@@ -175,16 +154,16 @@ public class WorkflowCoordinator
         return _businessService.MapCalculationWorkflowResult(period, workflowResult, GetSummaryMessage(workflowResult));
     }
 
-    private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result) => result.SaveNewArchive
+    private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result) => result.ErrorMessage ?? (result.SaveNewArchive
         ? "Расчёт по текущей структуре сформирован, сохранён в архив и открыт на вкладке расчёта подстанции."
         : result.StructureChoice switch
         {
             CalculationStructureChoice.CurrentTree => "Расчёт по текущей структуре tree_schema открыт на вкладке расчёта подстанции; архив не изменён.",
             CalculationStructureChoice.ArchivedTree => "Расчёт переформирован по структуре архива и открыт на вкладке расчёта подстанции; архив не изменён.",
-            _ when result.HasDifferences => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
+            _ when result.Differences > 0 => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
             _ when result.Warnings > 0 => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
             _ => "Сохранённый архив совпадает с текущими данными и открыт без пересчёта."
-        };
+        });
 
     private async Task<bool> SaveInputAsync(int nodeId, DateTime date, double accounting, DataType data)
     {
@@ -217,7 +196,7 @@ public class WorkflowCoordinator
     {
         private int _currentStageIndex = 0;
 
-        public bool DeleteArchiveAndCache => inner.DeleteArchiveAndCache;
+        public bool ReplaceArchive => inner.ReplaceArchive;
         public CalculationStructureChoice StructureChoice => inner.StructureChoice;
 
         public void ReportProgress(SteampowerCalculationProgress progress)

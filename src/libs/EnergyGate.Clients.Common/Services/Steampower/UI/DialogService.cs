@@ -47,17 +47,7 @@ public class DialogService(IMessenger messenger, IClipboardService? clipboardSer
 
     public async Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false)
     {
-        var pointOptions = points.Select(point => new TemplatePointOption(point.Id, point.Name, point.Address, point.Caption)).ToList();
-        var viewModel = new TemplateNodeEditorViewModel(
-            clearName ? string.Empty : node?.Name ?? string.Empty,
-            node?.Type ?? ObjectType.Object,
-            node?.Sign ?? string.Empty,
-            node?.Koe,
-            node?.Code1C ?? string.Empty,
-            node?.TypeId ?? 0,
-            node?.TypeIdT ?? 0,
-            documentType,
-            pointOptions);
+        var viewModel = new TemplateNodeEditorViewModel(node, documentType, points, clearName);
         return await ShowDialogAsync(viewModel) == true ? viewModel.Edit : null;
     }
 

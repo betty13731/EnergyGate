@@ -33,6 +33,10 @@ public partial class App : Application
 		var services = new ServiceCollection();
 		var configurationBuilder = new ConfigurationBuilder();
 		AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
+		configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+		{
+			["DeviceData:Mode"] = "Direct"
+		});
 		var configuration = configurationBuilder.Build();
 		services.AddSteampowerClientServices(configuration);
 

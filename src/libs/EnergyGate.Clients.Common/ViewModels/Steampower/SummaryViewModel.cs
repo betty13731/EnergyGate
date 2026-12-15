@@ -30,6 +30,18 @@ public partial class SummaryViewModel : WorkspaceViewModel
         this.reportPreviewService = reportPreviewService;
     }
 
+    protected override void OnOwnerPropertyChanged(string? propertyName)
+    {
+        if (propertyName == nameof(MainViewModel.TotalNodes))
+        {
+            RefreshTotalRows();
+            OnPropertyChanged(nameof(TotalNodes));
+        }
+
+        if (propertyName == nameof(MainViewModel.InputNodes))
+            OnPropertyChanged(nameof(InputNodes));
+    }
+
     public IReadOnlyList<WorkspaceNodeViewModel> TotalNodes => totalRows;
     public IReadOnlyList<WorkspaceNodeViewModel> InputNodes => Owner.InputNodes;
     public IRelayCommand SaveInputCommand => Owner.SaveInputCommand;

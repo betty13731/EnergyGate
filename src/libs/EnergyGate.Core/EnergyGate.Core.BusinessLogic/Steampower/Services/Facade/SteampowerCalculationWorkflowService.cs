@@ -1,209 +1,283 @@
+using System.Collections.Concurrent;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
+using Microsoft.Extensions.Logging;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
-/// <summary>Выполняет сценарий расчёта периода и сообщает о ходе его этапов.</summary>
-public class SteampowerCalculationWorkflowService : ISteampowerCalculationWorkflowService
+/// <summary>Выполняет расчёт Steampower и хранит состояние его длительной операции.</summary>
+public class SteampowerCalculationWorkflowService(
+    ISteampowerBusinessService businessService,
+    ISteampowerArchiveSnapshotService archiveService,
+    ILogger<SteampowerCalculationWorkflowService> logger) : ISteampowerCalculationWorkflowService
 {
-    public IReadOnlyList<string> Stages { get; } =
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan OperationLifetime = TimeSpan.FromHours(2);
+    public static IReadOnlyList<string> StageNames { get; } =
     [
-        "Определение периода отчёта",
-        "Удаление архива из базы (по выбору)",
-        "Очистка кеша выбранного периода (по выбору)",
         "Проверка архива и текущего расчёта",
-        "Подтверждение действий по результатам сверки",
-        "Загрузка рабочего пространства и дневных данных",
-        "Формирование представлений и шаблонов",
+        "Загрузка показаний",
+        "Расчёт и дневная расшифровка",
+        "Сохранение архива",
         "Завершение расчёта"
     ];
 
-    public async Task<SteampowerCalculationWorkflowResult?> RunAsync(
-        ISteampowerBusinessService businessService,
+    private readonly ConcurrentDictionary<Guid, SteampowerCalculationOperation> _operations = new();
+    public IReadOnlyList<string> Stages => StageNames;
+
+    public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(
         ReportPeriod period,
-        bool forceReload,
-        bool deleteArchiveAndCache,
+        CancellationToken cancellationToken = default) =>
+        businessService.PrecheckPeriodAsync(period, cancellationToken);
+
+    public Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default) =>
+        businessService.ClearCalculationCacheAsync(cancellationToken);
+
+    public Task<Guid> StartOperationAsync(
+        ReportPeriod period,
+        CalculationStructureChoice? structureChoice,
+        bool replaceArchive,
+        CancellationToken cancellationToken = default)
+    {
+        if (period.Date == default || !Enum.IsDefined(period.Choice))
+            throw new ArgumentException("Укажите корректный период расчёта.", nameof(period));
+        if (structureChoice.HasValue && !Enum.IsDefined(structureChoice.Value))
+            throw new ArgumentException("Укажите корректный источник структуры расчёта.", nameof(structureChoice));
+
+        RemoveExpiredOperations();
+        var operation = new SteampowerCalculationOperation(
+            Guid.NewGuid(), period, structureChoice, replaceArchive, StageNames);
+        _operations[operation.Id] = operation;
+        _ = Task.Run(() => ExecuteAsync(operation));
+        return Task.FromResult(operation.Id);
+    }
+
+    public Task<SteampowerCalculationWorkflowResult?> GetOperationStatusAsync(
+        Guid operationId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(_operations.TryGetValue(operationId, out var operation) ? operation.CreateStatus() : null);
+
+    public Task<bool> ConfirmOperationAsync(Guid operationId, bool accepted, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_operations.TryGetValue(operationId, out var operation) && operation.Confirm(accepted));
+
+    public Task<bool> CancelOperationAsync(Guid operationId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_operations.TryGetValue(operationId, out var operation) && operation.Cancel());
+
+    public Task<SteampowerCalculationWorkflowResult?> RunAsync(
+        ReportPeriod period,
+        bool replaceArchive,
+        CalculationStructureChoice structureChoice,
+        Func<string, string, Task<bool>> confirmAsync,
+        Action<SteampowerCalculationProgress> reportProgress,
+        CancellationToken cancellationToken = default) =>
+        MonitorAsync(this, period, replaceArchive, structureChoice, confirmAsync, reportProgress, cancellationToken);
+
+    public static async Task<SteampowerCalculationWorkflowResult?> MonitorAsync(
+        ISteampowerCalculationWorkflowService operationService,
+        ReportPeriod period,
+        bool replaceArchive,
         CalculationStructureChoice structureChoice,
         Func<string, string, Task<bool>> confirmAsync,
         Action<SteampowerCalculationProgress> reportProgress,
         CancellationToken cancellationToken = default)
     {
-        int? deletedArchiveRows = null;
-        var periodCacheCleared = false;
-        var hasArchive = false;
-        var currentStageIndex = 0;
-
-        void Report(SteampowerCalculationProgressKind kind, string details, string? stage = null)
-        {
-            var stageName = stage ?? (currentStageIndex < Stages.Count ? Stages[currentStageIndex] : string.Empty);
-            reportProgress(new SteampowerCalculationProgress(stageName, currentStageIndex, Stages.Count, details, kind));
-        }
-
-        void StartStage(int index)
-        {
-            currentStageIndex = index;
-            Report(SteampowerCalculationProgressKind.StageStarted, Stages[index], Stages[index]);
-        }
-
-        void CompleteStage(string details) => Report(SteampowerCalculationProgressKind.StageCompleted, details);
-
-        void AddMessage(string message) => Report(SteampowerCalculationProgressKind.Message, message);
-
-        void Stop(string message) => Report(SteampowerCalculationProgressKind.Stopped, message);
+        var operationId = await operationService.StartOperationAsync(
+            period, structureChoice, replaceArchive, cancellationToken);
+        var reportedProgress = 0;
 
         try
         {
-            StartStage(0);
-            AddMessage($"Выбран период: {period.Label} {period.Date:yyyy-MM-dd}.");
-            CompleteStage($"Выбран период: {period.Label} {period.Date:yyyy-MM-dd}.");
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var status = await operationService.GetOperationStatusAsync(operationId, cancellationToken)
+                    ?? throw new InvalidOperationException($"Операция расчёта {operationId} не найдена.");
 
-            StartStage(1);
-            if (deleteArchiveAndCache)
-            {
-                deletedArchiveRows = await businessService.DeleteArchiveTreeDataAsync(period, cancellationToken);
-                AddMessage($"Удалено строк архива: {deletedArchiveRows}; запись периода из archs удалена.");
-                CompleteStage($"Удалено строк архива: {deletedArchiveRows}; запись периода из archs удалена.");
-            }
-            else
-            {
-                CompleteStage("Удаление архива из базы не выбрано.");
-            }
+                while (reportedProgress < status.Progress.Count)
+                    reportProgress(status.Progress[reportedProgress++]);
 
-            StartStage(2);
-            if (deleteArchiveAndCache)
-            {
-                await businessService.ClearPeriodCalculationCacheAsync(period, cancellationToken);
-                periodCacheCleared = true;
-                AddMessage("Кеш расчёта, сверки и дневных данных выбранного периода очищен.");
-                CompleteStage("Кеш расчёта, сверки и дневных данных выбранного периода очищен.");
-            }
-            else
-            {
-                CompleteStage("Очистка кеша не выбрана.");
-            }
-
-            StartStage(3);
-            AddMessage("Проверка архива и предварительного расчёта...");
-            // Проверка должна учитывать актуальные данные, даже если для периода ранее использовался кэш аудита.
-            var audit = await businessService.AuditArchiveCalculationAsync(period, cancellationToken, forceReload: true);
-            hasArchive = audit.ArchiveFound;
-            var pointAudit = audit.ArchiveFound && audit.PointStateChanges is null
-                ? await businessService.AuditArchivePointStateAsync(period, cancellationToken)
-                : null;
-            var pointStateRows = pointAudit?.Rows ?? audit.PointStateChanges ?? [];
-            var pointChanges = audit.Rows.Count(row => row.IsDifference && row.IsPointAccounting);
-            var pointMeasurementDifferences = audit.Rows
-                .Where(row => row.IsDifference && row.IsPointPeriodMeasurement)
-                .ToList();
-            var pointWarnings = pointStateRows.Count(row => row.IsWarning);
-            var differences = audit.Rows.Count(row => row.IsDifference);
-            var calculationDifferences = audit.Rows.Count(row => row.IsDifference && !row.IsPointPeriodMeasurement);
-            var warnings = audit.Rows.Count(row => row.IsWarning) + pointWarnings;
-            var hasDifferences = differences > 0;
-            if (pointMeasurementDifferences.Count > 0)
-            {
-                AddMessage($"Расхождения показаний Energy/Power: {pointMeasurementDifferences.Count} полей в {pointMeasurementDifferences.Select(row => row.NodeId).Distinct().Count()} точках.");
-                foreach (var row in pointMeasurementDifferences)
-                    AddMessage(FormatPointMeasurementDifference(row));
-            }
-            else if (audit.ArchiveFound)
-            {
-                AddMessage("Показания Energy/Power точек совпадают с архивом.");
-            }
-
-            CompleteStage(audit.ArchiveFound
-                ? $"Архив найден; расхождений показаний Energy/Power: {pointMeasurementDifferences.Count}, расчётных расхождений: {calculationDifferences}, предупреждений: {warnings}."
-                : "Архив за выбранный период не найден.");
-
-            StartStage(4);
-            var saveNewArchive = false;
-            if (!audit.ArchiveFound && structureChoice != CalculationStructureChoice.CurrentTree)
-            {
-                Stop("Архив за выбранный период больше не найден. Повторно откройте формирование расчёта и выберите текущую структуру.");
-                return null;
-            }
-
-            var recalculateArchived = structureChoice != CalculationStructureChoice.StoredArchive;
-            if (!audit.ArchiveFound)
-            {
-                if (!await confirmAsync(
-                        "Архив не найден",
-                        $"Расчёт за {period.Label} {period.Date:yyyy-MM-dd} в архиве отсутствует. Сформировать и сохранить его?"))
+                if (status.OperationState == "AwaitingConfirmation")
                 {
-                    Stop("Расчёт не сформирован: архив отсутствует.");
+                    var accepted = await confirmAsync(
+                        status.ConfirmationTitle ?? "Сохранение нового архива",
+                        status.ConfirmationMessage ?? "Сохранить расчёт в архив?");
+                    if (!await operationService.ConfirmOperationAsync(operationId, accepted, cancellationToken))
+                        throw new InvalidOperationException("Операция больше не ожидает подтверждения.");
+                    continue;
+                }
+
+                if (status.OperationState == "Succeeded") return status;
+                if (status.OperationState == "Failed")
+                {
+                    reportProgress(new SteampowerCalculationProgress(
+                        StageNames[^1], StageNames.Count - 1, StageNames.Count, status.ErrorMessage ?? "Ошибка расчёта.",
+                        SteampowerCalculationProgressKind.StageFailed));
+                    return null;
+                }
+                if (status.OperationState == "Cancelled")
+                {
+                    reportProgress(new SteampowerCalculationProgress(
+                        StageNames[^1], StageNames.Count - 1, StageNames.Count, "Расчёт остановлен.",
+                        SteampowerCalculationProgressKind.Stopped));
                     return null;
                 }
 
-                saveNewArchive = true;
-                CompleteStage("Выбрана текущая структура tree_schema; подтверждено формирование и сохранение нового архива.");
+                await Task.Delay(PollInterval, cancellationToken);
             }
-            else
-            {
-                CompleteStage(structureChoice switch
-                {
-                    CalculationStructureChoice.CurrentTree => "Выбрана текущая структура tree_schema.",
-                    CalculationStructureChoice.ArchivedTree => "Выбрана структура архива arch_tree_schema с пересчётом.",
-                    _ => "Выбраны сохранённые значения архива без пересчёта."
-                });
-            }
-
-            StartStage(5);
-            AddMessage(saveNewArchive
-                ? "Формирование нового архивного расчёта..."
-                : structureChoice switch
-                {
-                    CalculationStructureChoice.CurrentTree => "Формирование по текущей структуре tree_schema...",
-                    CalculationStructureChoice.ArchivedTree => "Пересчёт по структуре arch_tree_schema...",
-                    _ => "Загрузка сохранённого архива без пересчёта..."
-                });
-            var workspaceTask = businessService.LoadWorkspaceDataAsync(
-                period,
-                cancellationToken,
-                forceReload: true,
-                recalculateArchived: recalculateArchived,
-                saveNewArchive: saveNewArchive,
-                structureChoice: structureChoice);
-            var dailyMeasurementsTask = businessService.LoadDailyMeasurementsAsync(period, cancellationToken, forceReload: true);
-            await Task.WhenAll(workspaceTask, dailyMeasurementsTask);
-            var data = await workspaceTask;
-            var dailyMeasurements = await dailyMeasurementsTask;
-
-            CompleteStage($"Получено узлов: {data.Workspace.Count}; дневных измерений: {dailyMeasurements.Count}.");
-            StartStage(6);
-            CompleteStage($"Данные загружены, шаблонов: {data.Templates.Count}.");
-
-            return new SteampowerCalculationWorkflowResult(
-                data.Workspace,
-                data.Templates,
-                dailyMeasurements,
-                structureChoice,
-                recalculateArchived,
-                saveNewArchive,
-                hasArchive || saveNewArchive,
-                hasDifferences,
-                differences,
-                pointChanges,
-                warnings,
-                deletedArchiveRows,
-                periodCacheCleared);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            await operationService.CancelOperationAsync(operationId, CancellationToken.None);
             throw;
-        }
-        catch (Exception exception)
-        {
-            var failureMessage = deletedArchiveRows.HasValue && !periodCacheCleared
-                ? $"Архив удалён из базы ({deletedArchiveRows} строк), но кеш не очищен: {exception.Message}"
-                : $"Ошибка формирования расчёта: {exception.Message}";
-            Report(SteampowerCalculationProgressKind.StageFailed, failureMessage);
-            return null;
         }
     }
 
-    private static string FormatPointMeasurementDifference(CalculationAuditRow row)
+    private async Task ExecuteAsync(SteampowerCalculationOperation operation)
+    {
+        try
+        {
+            var result = await ExecuteCalculationAsync(operation);
+            if (result is null)
+            {
+                operation.SetState("Cancelled");
+                return;
+            }
+            operation.SetResult(result);
+            operation.SetState("Succeeded");
+        }
+        catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested)
+        {
+            operation.SetState("Cancelled");
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Steampower calculation operation {OperationId} failed.", operation.Id);
+            operation.Fail(exception.Message);
+        }
+    }
+
+    private async Task<SteampowerCalculationWorkflowResult?> ExecuteCalculationAsync(SteampowerCalculationOperation operation)
+    {
+        var period = operation.Period;
+        var cancellationToken = operation.CancellationToken;
+        var structureChoice = operation.StructureChoice ?? CalculationStructureChoice.CurrentTree;
+        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Загрузка снимка и сверка с архивом.", 0);
+        var snapshot = await businessService.CreateCalculationRunSnapshotAsync(period, structureChoice, cancellationToken);
+        if (!snapshot.ArchiveFound && structureChoice != CalculationStructureChoice.CurrentTree)
+        {
+            structureChoice = CalculationStructureChoice.CurrentTree;
+            snapshot = await businessService.CreateCalculationRunSnapshotAsync(period, structureChoice, cancellationToken);
+        }
+
+        var audit = await businessService.AuditArchiveCalculationFromSnapshotAsync(snapshot, cancellationToken);
+        if (audit.ArchiveFound && audit.PointStateChanges is null)
+        {
+            var pointAudit = await businessService.AuditArchivePointStateAsync(period, cancellationToken);
+            audit = audit with { PointStateChanges = pointAudit.Rows };
+        }
+        operation.SetAudit(audit);
+
+        var pointStateRows = audit.PointStateChanges ?? [];
+        var pointChanges = audit.Rows.Count(row => row.IsDifference && row.IsPointAccounting);
+        var pointMeasurementDifferences = audit.Rows
+            .Where(row => row.IsDifference && row.IsPointPeriodMeasurement)
+            .ToList();
+        var differences = audit.Rows.Count(row => row.IsDifference);
+        var warnings = audit.Rows.Count(row => row.IsWarning) + pointStateRows.Count(row => row.IsWarning);
+        if (pointMeasurementDifferences.Count > 0)
+        {
+            operation.Report(SteampowerCalculationProgressKind.Message,
+                $"Расхождения показаний Energy/Power: {pointMeasurementDifferences.Count} полей в {pointMeasurementDifferences.Select(row => row.NodeId).Distinct().Count()} точках.", 0);
+            foreach (var row in pointMeasurementDifferences)
+                operation.Report(SteampowerCalculationProgressKind.Message, FormatAuditRow(row), 0);
+        }
+        foreach (var row in audit.Rows.Where(row => row.IsWarning || row.IsDifference && !row.IsPointPeriodMeasurement))
+            operation.Report(SteampowerCalculationProgressKind.Message, FormatAuditRow(row), 0);
+        foreach (var row in pointStateRows.Where(row => row.IsWarning || row.IsDifference))
+            operation.Report(SteampowerCalculationProgressKind.Message,
+                $"Точка {row.PointId} «{row.PointName}»: {row.Field}; архив {row.ArchivedValue}, текущее значение {row.CurrentValue} ({row.Status}).", 0);
+
+        operation.Report(SteampowerCalculationProgressKind.StageCompleted,
+            audit.ArchiveFound
+                ? $"Архив найден; расхождений: {differences}, предупреждений: {warnings}."
+                : "Архив не найден; будет использована текущая структура tree_schema.", 0);
+
+        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Загрузка показаний расчётного запуска.", 1);
+        await businessService.LoadCurrentCalculationRunDataAsync(snapshot, cancellationToken);
+        operation.Report(SteampowerCalculationProgressKind.StageCompleted, "Показания загружены; расчёт использует снимок запуска.", 1);
+
+        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Расчёт и дневная расшифровка.", 2);
+        var workspaceTask = businessService.LoadWorkspaceDataFromSnapshotAsync(snapshot, saveNewArchive: false, cancellationToken);
+        var dailyTask = businessService.LoadDailyMeasurementsFromSnapshotAsync(snapshot, cancellationToken);
+        await Task.WhenAll(workspaceTask, dailyTask);
+        var (workspace, templates) = await workspaceTask;
+        var daily = await dailyTask;
+        operation.Report(SteampowerCalculationProgressKind.StageCompleted,
+            $"Получено узлов: {workspace.Count}; дневных измерений: {daily.Count}.", 2);
+
+        var saved = false;
+        string? saveError = null;
+        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Проверка перед сохранением архива.", 3);
+        if (!snapshot.ArchiveFound || operation.ReplaceArchive && structureChoice == CalculationStructureChoice.CurrentTree)
+        {
+            var title = snapshot.ArchiveFound ? "Заменить архив?" : "Сохранить новый архив?";
+            var message = snapshot.ArchiveFound
+                ? $"Заменить строки архива за {period.Date:dd.MM.yyyy} результатом расчёта по текущей структуре?"
+                : $"Сохранить расчёт за {period.Date:dd.MM.yyyy} в архив?";
+            var warning = SteampowerReadingsCompleteness.GetWarning(snapshot);
+            if (warning is not null)
+            {
+                warnings++;
+                operation.Report(SteampowerCalculationProgressKind.Message, warning, 3);
+                message = warning + Environment.NewLine + message;
+            }
+            operation.WaitForConfirmation(title, message);
+            if (await operation.AwaitConfirmationAsync())
+            {
+                try
+                {
+                    if (workspace.Count == 0)
+                        throw new InvalidOperationException("Нет строк расчёта для сохранения.");
+                    if (snapshot.ArchiveFound)
+                        await archiveService.ReplaceArchiveTreeAsync(workspace, period, cancellationToken);
+                    else
+                    {
+                        await archiveService.SaveArchiveSnapshotAsync(workspace, period, cancellationToken);
+                        await archiveService.ClearPeriodCalculationCacheAsync(period, cancellationToken);
+                    }
+                    saved = true;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Не удалось подтвердить сохранение архива за {Date}.", period.Date);
+                    saveError = "Расчёт готов. Сохранение не подтверждено. Проверьте архив перед повторной записью.";
+                }
+            }
+        }
+        operation.Report(SteampowerCalculationProgressKind.StageCompleted,
+            saveError ?? (saved ? "Расчёт сохранён." : "Архив не изменён."), 3);
+        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Подготовка результата.", 4);
+        operation.Report(SteampowerCalculationProgressKind.StageCompleted, "Результат расчёта готов.", 4);
+
+        return new SteampowerCalculationWorkflowResult(
+            workspace, templates, daily, structureChoice, saved, snapshot.ArchiveFound || saved,
+            differences, pointChanges, warnings, DeletedArchiveRows: null, PeriodCacheCleared: saved)
+        {
+            Audit = audit,
+            ErrorMessage = saveError
+        };
+    }
+
+    private void RemoveExpiredOperations()
+    {
+        var cutoff = DateTimeOffset.UtcNow - OperationLifetime;
+        foreach (var (id, operation) in _operations)
+            if (operation.IsExpired(cutoff)) _operations.TryRemove(id, out _);
+    }
+
+    private static string FormatAuditRow(CalculationAuditRow row)
     {
         var field = row.Field switch
         {
@@ -216,6 +290,7 @@ public class SteampowerCalculationWorkflowService : ISteampowerCalculationWorkfl
         };
         var archived = row.ArchivedValue?.ToString("0.########") ?? "∅";
         var current = row.RecalculatedValue?.ToString("0.########") ?? "∅";
-        return $"Точка {row.NodeId} «{row.NodeName}»: {field}; архив {archived}, текущая БД {current}.";
+        return $"Узел {row.NodeId} «{row.NodeName}»: {field}; архив {archived}, текущие данные {current} ({row.Status}).";
     }
-}
+
+    }

@@ -21,11 +21,10 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     private TaskCompletionSource<bool>? _confirmation;
     private int _currentStage = -1;
 
-    [ObservableProperty] private bool deleteArchiveAndCache;
+    [ObservableProperty] private bool replaceArchive;
     [ObservableProperty] private bool isStarted;
     [ObservableProperty] private bool isFinished;
     [ObservableProperty] private bool isConfirming;
-    [ObservableProperty] private bool isStructureSelection;
     [ObservableProperty] private bool isBooleanConfirmation;
     [ObservableProperty] private CalculationStructureChoice? selectedStructureChoice;
     [ObservableProperty] private string promptTitle = string.Empty;
@@ -37,15 +36,18 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     public IReadOnlyList<CalculationStructureOption> StructureOptions { get; }
     public CalculationStructureChoice StructureChoice => SelectedStructureChoice
         ?? throw new InvalidOperationException("Выберите структуру расчёта.");
-    public Task<bool> WorkflowCompletion => _workflowCompletion.Task;
-
-    public bool CanStart => !IsStarted;
+    public bool CanStart => _precheck.HasArchiveInDatabase && !IsStarted;
     public bool CanBegin => !IsStarted && SelectedStructureChoice.HasValue;
-    public bool CanCancel => !IsStarted;
+    public bool CanCancel => CanStart;
     public override bool CanClose => !IsStarted || IsFinished;
-    public bool CanDeleteArchiveAndCache => _precheck.CanDeleteArchiveAndCache;
-    public bool IsSettingsVisible => IsStructureSelection || IsStarted;
-    public bool IsDeleteOptionVisible => IsSettingsVisible && CanDeleteArchiveAndCache;
+    public bool CanOfferReplacement => CanStart && SelectedStructureChoice == CalculationStructureChoice.CurrentTree;
+
+    public async Task RunWhenReadyAsync()
+    {
+        if (!_precheck.HasArchiveInDatabase)
+            await StartAsync();
+        await _workflowCompletion.Task;
+    }
 
     public CalculationWorkflowViewModel(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow, SynchronizationContext uiContext)
     {
@@ -56,12 +58,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
         _uiContext = uiContext;
         Stages = new ObservableCollection<string>(stages.Select(stage => $"○ {stage} — ожидает"));
         PromptTitle = "Выбор структуры расчёта";
-        PromptMessage = _precheck.HasArchiveInDatabase
-            ? "Архив за выбранный период найден в базе. Выберите источник структуры."
-            : _precheck.HasArchivedWorkspaceInCache
-                ? "Архива за выбранный период нет в базе, но найден кешированный снимок. Доступна текущая структура; кеш можно очистить."
-                : "Архив за выбранный период не найден в базе и кеше. Выбрана текущая структура.";
-        IsStructureSelection = true;
+        PromptMessage = "Архив за выбранный период найден. Выберите источник расчёта.";
         StructureOptions = CreateStructureOptions();
         SelectedStructureChoice = _precheck.DefaultStructureChoice;
 
@@ -74,13 +71,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
         ShowCancelButton = false;
     }
 
-    partial void OnIsStartedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsSettingsVisible));
-        OnPropertyChanged(nameof(IsDeleteOptionVisible));
-    }
-
-public record CalculationStructureOption(CalculationStructureChoice Choice, string Label);
+    public record CalculationStructureOption(CalculationStructureChoice Choice, string Label);
 
     /// <summary>Запускает выбранный сценарий расчета и фиксирует его завершение или ошибку.</summary>
     [RelayCommand]
@@ -88,7 +79,8 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
     {
         if (!CanBegin) return;
         IsStarted = true;
-        IsStructureSelection = false;
+        OnPropertyChanged(nameof(CanOfferReplacement));
+
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanCancel));
         OnPropertyChanged(nameof(CanBegin));
@@ -127,27 +119,13 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
     [RelayCommand]
     private void ConfirmNo() => ResolveConfirmation(false);
 
-    partial void OnDeleteArchiveAndCacheChanged(bool value)
-    {
-        if (value && SelectedStructureChoice != CalculationStructureChoice.CurrentTree)
-            SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
-    }
-
-    partial void OnIsStructureSelectionChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsSettingsVisible));
-        OnPropertyChanged(nameof(IsDeleteOptionVisible));
-    }
-
     partial void OnSelectedStructureChoiceChanged(CalculationStructureChoice? value)
     {
         OnPropertyChanged(nameof(CanBegin));
+        OnPropertyChanged(nameof(CanOfferReplacement));
+        if (value != CalculationStructureChoice.CurrentTree)
+            ReplaceArchive = false;
         if (!value.HasValue) return;
-        if (DeleteArchiveAndCache && value != CalculationStructureChoice.CurrentTree)
-        {
-            SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
-            return;
-        }
         var option = StructureOptions.FirstOrDefault(item => item.Choice == value.Value);
         var label = option?.Label ?? value.Value.GetDescription();
         AddMessage($"Выбран вариант: {label}.");
@@ -205,7 +183,7 @@ public record CalculationStructureOption(CalculationStructureChoice Choice, stri
     {
         PromptTitle = title;
         PromptMessage = message;
-        IsStructureSelection = false;
+
         IsBooleanConfirmation = true;
         IsConfirming = true;
         AddMessage($"{title}: требуется подтверждение.");

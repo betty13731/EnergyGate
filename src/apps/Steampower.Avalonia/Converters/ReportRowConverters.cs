@@ -4,57 +4,46 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 
 namespace Steampower.Avalonia.Converters;
 
-public class ReportRowFontWeightConverter : IValueConverter
+public class ReportRowFontWeightConverter : OneWayValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is NodeViewModel { HasChildren: true } or NodeViewModel { IsPoint: true }
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is NodeViewModel { IsReportRowEmphasized: true }
             ? FontWeight.SemiBold
             : FontWeight.Normal;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
 }
 
-public class PointRowForegroundConverter : IValueConverter
+public class PointRowForegroundConverter : OneWayValueConverter
 {
     private static readonly IBrush AccentBrush = new SolidColorBrush(Color.FromRgb(0x05, 0x74, 0xAF));
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is true || value is NodeViewModel { IsPoint: true } ? AccentBrush : BindingOperations.DoNothing;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
 }
 
-public class PointsViewRowFontWeightConverter : IValueConverter
+public class PointsViewRowFontWeightConverter : OneWayValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is NodeViewModel { HasChildren: true }
             ? FontWeight.SemiBold
             : FontWeight.Normal;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
 }
 
-public class PointsViewFieldFontWeightConverter : IValueConverter
+public class PointsViewFieldFontWeightConverter : OneWayValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is NodeViewModel { IsPoint: true }
             ? FontWeight.Bold
             : value is NodeViewModel { HasChildren: true }
                 ? FontWeight.SemiBold
                 : FontWeight.Normal;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
 }
 
-public class TemplateNodeIconConverter : IMultiValueConverter, IValueConverter
+public class TemplateNodeIconConverter : OneWayValueConverter, IMultiValueConverter
 {
     private static readonly Lazy<Bitmap> Folder = Load("folder.ico");
     private static readonly Lazy<Bitmap> OpenFolder = Load("folder_open.ico");
@@ -70,26 +59,21 @@ public class TemplateNodeIconConverter : IMultiValueConverter, IValueConverter
         return GetNodeIcon(sign, isExpanded);
     }
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is string sign ? GetSignIcon(sign) : null;
 
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        BindingOperations.DoNothing;
+    public static Bitmap? GetSignIcon(string sign) =>
+        TemplateNodeIconResolver.ResolveSignIcon(sign) is { } icon ? GetIcon(icon) : null;
 
-    public static Bitmap? GetSignIcon(string sign) => sign switch
-    {
-        "+" => Add.Value,
-        "-" => Delete.Value,
-        "__" => Information.Value,
-        _ => null
-    };
+    public static Bitmap GetNodeIcon(string sign, bool isExpanded) =>
+        GetIcon(TemplateNodeIconResolver.ResolveNodeIcon(sign, isExpanded));
 
-    public static Bitmap GetNodeIcon(string sign, bool isExpanded) => sign switch
+    private static Bitmap GetIcon(TemplateNodeIconKind icon) => icon switch
     {
-        "+" => Add.Value,
-        "-" => Delete.Value,
-        "__" => Information.Value,
-        "" when isExpanded => OpenFolder.Value,
+        TemplateNodeIconKind.OpenFolder => OpenFolder.Value,
+        TemplateNodeIconKind.Add => Add.Value,
+        TemplateNodeIconKind.Delete => Delete.Value,
+        TemplateNodeIconKind.Information => Information.Value,
         _ => Folder.Value
     };
 

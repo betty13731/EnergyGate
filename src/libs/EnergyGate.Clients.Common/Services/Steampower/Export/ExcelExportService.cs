@@ -193,7 +193,7 @@ public class ExcelExportService : IReportExportService, IReportExporter
         var sheet = workbook.Worksheets.Add(sheetName);
         WriteHeader(sheet, "Содержание");
         var row = 2;
-        foreach (var (node, level) in FlattenTemplateTree(nodes))
+        foreach (var (node, level) in TemplateTreeTraversal.Flatten(nodes))
         {
             var content = node is TemplateNodeViewModel template ? template.TemplateViewText : node.Name;
             sheet.Cell(row, 1).Value = content;
@@ -202,23 +202,6 @@ public class ExcelExportService : IReportExportService, IReportExporter
         }
         FormatSheet(sheet);
         workbook.SaveAs(filePath);
-    }
-
-    private static IEnumerable<(NodeViewModel Node, int Level)> FlattenTemplateTree(IEnumerable<NodeViewModel> roots)
-    {
-        foreach (var root in roots)
-        {
-            foreach (var item in FlattenTemplateNode(root, 0)) yield return item;
-        }
-    }
-
-    private static IEnumerable<(NodeViewModel Node, int Level)> FlattenTemplateNode(NodeViewModel node, int level)
-    {
-        yield return (node, level);
-        foreach (var child in node.Children)
-        {
-            foreach (var item in FlattenTemplateNode(child, level + 1)) yield return item;
-        }
     }
 
     private static void WriteHeader(IXLWorksheet sheet, params string[] headers)

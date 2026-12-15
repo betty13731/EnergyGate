@@ -1,4 +1,5 @@
 using System.Text;
+using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Steampower;
@@ -6,7 +7,6 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class SteampowerCalculationAuditService(
-    IArchiveDataService archiveDataService,
     ISteampowerCalculationCache calculationCache,
     ISteampowerWorkspaceDataService workspaceDataService,
     ISteampowerArchivedWorkspaceRecalculationService archivedWorkspaceRecalculationService,
@@ -37,8 +37,20 @@ public class SteampowerCalculationAuditService(
         if (!forceReload && await calculationCache.TryGetPermanentAsync<CalculationAuditReport>(cacheKey, cancellationToken) is { } cached)
             return cached with { PointStateChanges = null };
 
+        var snapshot = await workspaceDataService.CreateCalculationRunSnapshotAsync(
+            period, CalculationStructureChoice.ArchivedTree, cancellationToken);
+        return await AuditArchiveCalculationFromSnapshotAsync(snapshot, cancellationToken);
+    }
+
+    public async Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(
+        SteampowerCalculationRunSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        var period = snapshot.Period;
+        var cacheKey = SteampowerCacheKeys.GetAudit(period);
+
         var process = new List<string> { $"Проверка периода {period.Choice} / {period.Date:yyyy-MM-dd}; режим только чтение." };
-        var archived = await archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
+        var archived = snapshot.ArchiveFound;
         if (!archived)
         {
             process.Add("Архивный снимок отсутствует; для этой проверки загрузка структуры из tree_schema не заменяет архивный baseline.");
@@ -47,28 +59,27 @@ public class SteampowerCalculationAuditService(
             await calculationCache.StoreAsync(cacheKey, missing, cancellationToken);
             return missing;
         }
+        if (!snapshot.MeasurementsLoaded)
+            throw new InvalidOperationException("Показания расчётного запуска не загружены для сверки архива.");
 
-        var nodes = await workspaceDataService.LoadArchivedTreeAsync(period, cancellationToken);
-        process.Add($"Загружена структура arch_tree_schema: {nodes.Count} строк.");
-        var archivedWorkspace = new SteampowerWorkspaceCacheEntry(nodes);
+        process.Add($"Загружена структура arch_tree_schema: {snapshot.ArchivedWorkspace.Count} строк.");
+        var archivedWorkspace = new SteampowerWorkspaceCacheEntry(
+            snapshot.ArchivedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList());
         await calculationCache.StoreAsync(SteampowerCacheKeys.ArchivedWorkspace(period), archivedWorkspace, cancellationToken);
-        var savedValues = nodes.ToDictionary(node => node.Id, archiveComparisonService.CaptureAuditValues);
-        var points = await workspaceDataService.LoadDevicePointsAsync(cancellationToken);
-        var pointStateChanges = archiveComparisonService.CompareArchivedPointState(nodes, points);
+        var reconciliation = archivedWorkspaceRecalculationService.Reconcile(snapshot);
+        var pointStateChanges = reconciliation.PointStateChanges;
         var pointStateReport = new PointStateAuditReport(period.Date, period.Choice.ToString(), true, pointStateChanges, DateTime.UtcNow);
         await calculationCache.StoreAsync(SteampowerCacheKeys.PointStateAudit(period), pointStateReport, cancellationToken);
         var pointStateDifferenceCount = pointStateChanges.Count(row => row.IsDifference);
-        await archivedWorkspaceRecalculationService.PrepareForRecalculationAsync(
-            nodes, points, pointStateChanges, period, cancellationToken);
         process.Add("Показания power и граничные energy загружены из источника данных; структура архива не изменялась.");
-        var pointMeasurementRows = archiveComparisonService.ComparePointPeriodMeasurements(nodes, savedValues);
-        process.Add($"Сначала сверены показания Energy/Power точек: расхождений {pointMeasurementRows.Count(row => row.IsDifference)} из {pointMeasurementRows.Count} полей.");
-        archivedWorkspaceRecalculationService.RecalculateDerivedValues(nodes);
         process.Add("Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
-        await calculationCache.StoreAsync(SteampowerCacheKeys.CalculatedWorkspace(period), new SteampowerWorkspaceCacheEntry(nodes), cancellationToken);
+        process.Add($"Сверены показания Energy/Power точек: расхождений {reconciliation.Rows.Count(row => row.IsDifference && row.IsPointPeriodMeasurement)} из {reconciliation.Rows.Count(row => row.IsPointPeriodMeasurement)} полей.");
+        await calculationCache.StoreAsync(
+            SteampowerCacheKeys.CalculatedWorkspace(period),
+            new SteampowerWorkspaceCacheEntry(reconciliation.CalculatedWorkspace),
+            cancellationToken);
 
-        var rows = new List<CalculationAuditRow>(pointMeasurementRows);
-        rows.AddRange(archiveComparisonService.CompareRecalculatedValues(nodes, savedValues));
+        var rows = reconciliation.Rows;
         process.Add($"Сверено {rows.Count} значений по счётчикам и расчётным строкам; расхождений: {rows.Count(row => row.IsDifference)}, предупреждений: {rows.Count(row => row.IsWarning)}.");
         process.Add($"Состояние точек: расхождений {pointStateDifferenceCount}, предупреждений {pointStateChanges.Count - pointStateDifferenceCount}.");
         var report = new CalculationAuditReport(period.Date, period.Choice.ToString(), true, process, rows, PointStateChanges: pointStateChanges);

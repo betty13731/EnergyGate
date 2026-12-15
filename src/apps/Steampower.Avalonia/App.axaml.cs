@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
@@ -39,72 +39,102 @@ public partial class App : Application
         });
     }
 
-    /// <summary>Настраивает DI, очищает кэш и завершает запуск desktop UI.</summary>
-    public override async void OnFrameworkInitializationCompleted()
+    /// <summary>Показывает окно запуска до завершения асинхронной подготовки клиента.</summary>
+    public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            try
-            {
-                var configurationBuilder = new ConfigurationBuilder();
-                AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
-                var configuration = configurationBuilder.Build();
-                var serviceCollection = new ServiceCollection();
-                serviceCollection.AddSteampowerClientServices(configuration);
-
-                serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
-                serviceCollection.AddSingleton<AvaloniaDialogService>();
-                serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
-                serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
-                serviceCollection.AddSingleton<IUiServices, SteampowerUiServices>();
-                serviceCollection.AddSingleton(provider => new MainWindow(provider.GetRequiredService<MainViewModel>()));
-
-                services = serviceCollection.BuildServiceProvider();
-                Ioc.Default.ConfigureServices(services);
-                services.GetRequiredService<AvaloniaDialogMessageHandler>();
-                services.GetRequiredService<WorkflowCoordinator>();
-                var clearCache = new ClearCalculationCacheRequest();
-                _ = services.GetRequiredService<IMessenger>().Send(clearCache);
-                if (!clearCache.HasReceivedResponse)
-                    throw new InvalidOperationException("Обработчик ClearCalculationCacheRequest не зарегистрирован.");
-                await clearCache.Response;
-
-                MainWindow = services.GetRequiredService<MainWindow>();
-                desktop.MainWindow = MainWindow;
-            }
-            catch (Exception exception)
-            {
-                Console.Error.WriteLine($"Не удалось запустить Steampower: {exception}");
-                services?.Dispose();
-                services = null;
-                desktop.MainWindow = new Window
-                {
-                    Title = "Ошибка запуска Steampower",
-                    Width = 560,
-                    Height = 220,
-                    Content = new StackPanel
-                    {
-                        Margin = new Thickness(20),
-                        Spacing = 12,
-                        Children =
-                        {
-                            new TextBlock
-                            {
-                                Text = $"Не удалось запустить клиент.\n\n{exception.Message}",
-                                TextWrapping = TextWrapping.Wrap
-                            },
-                            new Button
-                            {
-                                Content = "Закрыть",
-                                HorizontalAlignment = HorizontalAlignment.Right,
-                                Command = new RelayCommand(() => desktop.Shutdown(-1))
-                            }
-                        }
-                    }
-                };
-            }
+            var startupWindow = CreateStartupWindow();
+            desktop.MainWindow = startupWindow;
+            base.OnFrameworkInitializationCompleted();
+            _ = InitializeDesktopAsync(desktop, startupWindow);
+            return;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    private async Task InitializeDesktopAsync(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        Window startupWindow)
+    {
+        try
+        {
+            var configurationBuilder = new ConfigurationBuilder();
+            AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
+            configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DeviceData:Mode"] = "WebApi",
+                ["WebService:BaseUrl"] = "http://127.0.0.1:5080"
+            });
+            var configuration = configurationBuilder.Build();
+            var serviceCollection = new ServiceCollection();
+            serviceCollection.AddSteampowerClientServices(configuration);
+
+            serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
+            serviceCollection.AddSingleton<AvaloniaDialogService>();
+            serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
+            serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
+            serviceCollection.AddSingleton<IUiServices, SteampowerUiServices>();
+            serviceCollection.AddSingleton(provider => new MainWindow(provider.GetRequiredService<MainViewModel>()));
+
+            services = serviceCollection.BuildServiceProvider();
+            Ioc.Default.ConfigureServices(services);
+            services.GetRequiredService<AvaloniaDialogMessageHandler>();
+            services.GetRequiredService<WorkflowCoordinator>();
+            var clearCache = new ClearCalculationCacheRequest();
+            _ = services.GetRequiredService<IMessenger>().Send(clearCache);
+            if (!clearCache.HasReceivedResponse)
+                throw new InvalidOperationException("Обработчик ClearCalculationCacheRequest не зарегистрирован.");
+            await clearCache.Response;
+
+            MainWindow = services.GetRequiredService<MainWindow>();
+            desktop.MainWindow = MainWindow;
+            MainWindow.Show();
+            startupWindow.Close();
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Не удалось запустить Steampower: {exception}");
+            services?.Dispose();
+            services = null;
+            startupWindow.Title = "Ошибка запуска Steampower";
+            startupWindow.Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = $"Не удалось запустить клиент.\n\n{exception.Message}",
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    new Button
+                    {
+                        Content = "Закрыть",
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Command = new RelayCommand(() => desktop.Shutdown(-1))
+                    }
+                }
+            };
+        }
+    }
+
+    private static Window CreateStartupWindow() => new()
+    {
+        Title = "Запуск Steampower",
+        Width = 420,
+        Height = 130,
+        Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = "Запуск клиента Steampower", FontSize = 18, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = "Подключение к WebAPI и подготовка расчётного кэша…", TextWrapping = TextWrapping.Wrap }
+            }
+        }
+    };
 }

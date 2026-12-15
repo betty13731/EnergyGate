@@ -54,53 +54,13 @@ public abstract class WorkspaceViewModel : ViewModelBase
                 yield return item;
     }
 
+    protected virtual void OnOwnerPropertyChanged(string? propertyName) { }
+
     private void OwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.SelectedNode))
-        {
+        if (e.PropertyName == nameof(MainViewModel.SelectedNode))
             OnPropertyChanged(nameof(SelectedNode));
-            if (this is PointsViewModel points) points.RefreshChartData();
-        }
-        if (e.PropertyName is nameof(MainViewModel.AllNodes))
-        {
-            if (this is CalculationViewModel calculation) calculation.RefreshGridRows();
-        }
-        if ((e.PropertyName is nameof(MainViewModel.AllNodes)
-                or nameof(MainViewModel.IsBusy)
-                or nameof(MainViewModel.SelectedDate)
-                or nameof(MainViewModel.SelectedChoice)
-                or nameof(MainViewModel.SelectedPeriod))
-            && this is CalculationViewModel calculationCommands)
-            calculationCommands.RefreshArchiveCommandStates();
-        if (e.PropertyName is nameof(MainViewModel.PointNodes)) OnPropertyChanged(nameof(PointsViewModel.Rows));
-        if (e.PropertyName is nameof(MainViewModel.SelectedDailyMeasurements))
-        {
-            OnPropertyChanged(nameof(PointsViewModel.SelectedDailyRows));
-            OnPropertyChanged(nameof(PointsViewModel.PeriodSummaryText));
-            if (this is PointsViewModel points) points.RefreshChartData();
-        }
-        if (e.PropertyName is nameof(MainViewModel.SelectedPeriod))
-        {
-            OnPropertyChanged(nameof(PointsViewModel.PeriodSummaryText));
-            if (this is PointsViewModel points) points.RefreshChartData();
-        }
-        if (e.PropertyName is nameof(MainViewModel.ReportNodes) && this is SppReportViewModel report) report.RefreshRows();
-        if (e.PropertyName is nameof(MainViewModel.TotalNodes) && this is SummaryViewModel summary)
-        {
-            summary.RefreshTotalRows();
-            OnPropertyChanged(nameof(SummaryViewModel.TotalNodes));
-        }
-        if (e.PropertyName is nameof(MainViewModel.InputNodes)) OnPropertyChanged(nameof(SummaryViewModel.InputNodes));
-        if (e.PropertyName is nameof(MainViewModel.PointOptions))
-        {
-            OnPropertyChanged(nameof(TemplatesViewModel.PointOptions));
-            if (this is TemplatesViewModel templates) templates.RefreshPointNames();
-        }
-        if (e.PropertyName == nameof(MainViewModel.SelectedNode) && this is TemplatesViewModel selectedTemplates)
-        {
-            selectedTemplates.OnSelectionChanged();
-            selectedTemplates.RefreshCommandStates();
-        }
-        if (e.PropertyName == nameof(MainViewModel.IsBusy) && this is TemplatesViewModel busyTemplates) busyTemplates.RefreshCommandStates();
+
+        OnOwnerPropertyChanged(e.PropertyName);
     }
 }

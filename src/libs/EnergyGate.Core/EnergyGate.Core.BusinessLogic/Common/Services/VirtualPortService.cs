@@ -136,34 +136,37 @@ public class VirtualPortService:IVirtualPortService
             .ToListAsync(cancellationToken);
     }
 
-    public async Task UpdatePortSchematicCoordinates(
+    public async Task ApplyPortCoordinatesAsync(
         int portId,
-        SchematicPortCoordinates coordinates,
-        CancellationToken Cancel = default)
-    {
-        ArgumentNullException.ThrowIfNull(coordinates);
-        var validated = new VirtualPortCoordinates { Schematic = coordinates };
-        validated.Validate();
-
-        await UpdatePortCoordinatesAsync(portId, coordinates, Cancel);
-    }
-
-    public async Task ClearPortSchematicCoordinates(int portId, CancellationToken Cancel = default)
-    {
-        await UpdatePortCoordinatesAsync(portId, null, Cancel);
-    }
-
-    private async Task UpdatePortCoordinatesAsync(int portId, SchematicPortCoordinates? coordinates, CancellationToken cancel)
+        PortCoordinatesAction action,
+        SchematicPortCoordinates? coordinates,
+        CancellationToken cancellationToken = default)
     {
         if (portId <= 0)
             throw new ArgumentOutOfRangeException(nameof(portId));
 
-        using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancel);
-        var port = await dbContext.VirtualPorts.AsTracking().SingleOrDefaultAsync(port => port.Id == portId, cancel)
+        switch (action)
+        {
+            case PortCoordinatesAction.SetSchematic when coordinates is not null:
+                new VirtualPortCoordinates { Schematic = coordinates }.Validate();
+                break;
+            case PortCoordinatesAction.ClearSchematic when coordinates is null:
+                break;
+            case PortCoordinatesAction.SetSchematic:
+            case PortCoordinatesAction.ClearSchematic:
+                throw new ArgumentException("Coordinates must be supplied only for SetSchematic.", nameof(coordinates));
+            default:
+                throw new ArgumentOutOfRangeException(nameof(action));
+        }
+
+        using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var port = await dbContext.VirtualPorts.AsTracking().SingleOrDefaultAsync(port => port.Id == portId, cancellationToken)
             ?? throw new KeyNotFoundException($"Virtual port {portId} was not found.");
 
-        port.Coordinates = coordinates is null ? null : new VirtualPortCoordinates { Schematic = coordinates };
-        await dbContext.SaveChangesAsync(cancel);
+        port.Coordinates = action == PortCoordinatesAction.ClearSchematic
+            ? null
+            : new VirtualPortCoordinates { Schematic = coordinates };
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task UpdatePoints(IEnumerable<AccPointDto>? range, CancellationToken Cancel = default)

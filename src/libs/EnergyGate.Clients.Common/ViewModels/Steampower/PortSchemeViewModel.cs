@@ -40,6 +40,14 @@ public partial class PortSchemeViewModel : ObservableObject
     internal Func<int, Task>? SelectPortHandler { get; set; }
     internal Func<int, Task>? ToggleCounterPopupHandler { get; set; }
 
+    public SchemePointSelection? CreatePointSelectionFromSurface(double x, double y)
+    {
+        if (SelectedPort is null || PageWidth <= 0 || PageHeight <= 0)
+            return null;
+
+        return SchemePointSelection.FromSurfaceCoordinates(x, y, PageWidth, PageHeight);
+    }
+
     public PortSchemeViewModel(IMessenger messenger, ILogger<PortSchemeViewModel> logger)
     {
         this.messenger = messenger;
@@ -257,4 +265,8 @@ public record PortSchemeMarker(
     public string CounterAvailabilitySummary => $"Доступны: {AvailableCounterCount}; недоступны: {UnavailableCounterCount}";
 }
 
-public record SchemePointSelection(double X, double Y);
+public record SchemePointSelection(double X, double Y)
+{
+    public static SchemePointSelection FromSurfaceCoordinates(double x, double y, double width, double height) =>
+        new(x / width, y / height);
+}

@@ -121,17 +121,17 @@ public class PortSchemeViewBehavior : AvaloniaObject
 
         private void OnPageSurfacePointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (viewModel is null || sender is not Grid surface
-                || viewModel.SelectedPort is null || viewModel.PageWidth <= 0 || viewModel.PageHeight <= 0)
+            if (viewModel is null || sender is not Grid surface)
                 return;
 
             if (e.Source is Control source && source.GetVisualAncestors().Any(ancestor => ancestor is Button))
                 return;
 
             var point = e.GetPosition(surface);
-            viewModel.PlaceMarkerCommand.Execute(new SchemePointSelection(
-                point.X / viewModel.PageWidth,
-                point.Y / viewModel.PageHeight));
+            if (viewModel.CreatePointSelectionFromSurface(point.X, point.Y) is not { } selection)
+                return;
+
+            viewModel.PlaceMarkerCommand.Execute(selection);
             e.Handled = true;
         }
 

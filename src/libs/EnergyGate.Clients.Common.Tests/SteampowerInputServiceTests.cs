@@ -3,6 +3,7 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
+using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -80,6 +81,13 @@ public class SteampowerInputServiceTests
             IReadOnlyCollection<int> accPointIds,
             DateTime fromInclusive,
             DateTime toInclusive,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<SteampowerCalculationRunReadings> LoadCalculationRunReadingsAsync(
+            IReadOnlyCollection<int> powerPointIds,
+            IReadOnlyCollection<int> energyPointIds,
+            IReadOnlyCollection<int> dailyPointIds,
+            ReportPeriod period,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> pointDatas, CancellationToken Cancel = default)

@@ -5,6 +5,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.Domen.Contracts;
 using EnergyGate.Clients.Common.Messages.Steampower;
 
@@ -14,7 +15,9 @@ namespace EnergyGate.Clients.Common.Services.Steampower;
 /// Передаёт операции бизнес-слою и преобразует его DTO в клиентские модели.
 /// Сервис не выполняет расчёты: он только передаёт команды и маппит результат.
 /// </summary>
-public class ClientService(IDataGateway gateway) : IClientService
+public class ClientService(
+    IDataGateway gateway,
+    ISteampowerCalculationWorkflowService calculationWorkflowService) : IClientService
 {
     public SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage) =>
         ClientMapper.MapCalculationWorkflowResult(period, result, summaryMessage);
@@ -31,49 +34,46 @@ public class ClientService(IDataGateway gateway) : IClientService
     public Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.GetPortCountersAsync(portId, cancellationToken);
 
-    public Task UpdatePortSchematicCoordinatesAsync(int portId, SchematicPortCoordinates coordinates, CancellationToken cancellationToken = default) =>
-        gateway.VirtualPorts.UpdatePortSchematicCoordinates(portId, coordinates, cancellationToken);
-
-    public Task ClearPortSchematicCoordinatesAsync(int portId, CancellationToken cancellationToken = default) =>
-        gateway.VirtualPorts.ClearPortSchematicCoordinates(portId, cancellationToken);
+    public Task ApplyPortCoordinatesAsync(int portId, PortCoordinatesAction action, SchematicPortCoordinates? coordinates, CancellationToken cancellationToken = default) =>
+        gateway.VirtualPorts.ApplyPortCoordinatesAsync(portId, action, coordinates, cancellationToken);
 
     public Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-        gateway.Steampower.ArchiveExistsAsync(period, cancellationToken);
+        gateway.ArchiveExistsAsync(period, cancellationToken);
 
     public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-        gateway.Steampower.PrecheckPeriodAsync(period, cancellationToken);
+        calculationWorkflowService.PrecheckPeriodAsync(period, cancellationToken);
 
     public async Task<CalculationAuditReport> AuditArchiveCalculationAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false)
     {
-        return await gateway.Steampower.AuditArchiveCalculationAsync(period, ct, forceReload);
+        return await gateway.AuditArchiveCalculationAsync(period, ct, forceReload);
     }
 
     public Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.Steampower.AuditArchivePointStateAsync(period, ct);
+        gateway.AuditArchivePointStateAsync(period, ct);
 
-    public async Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false, bool recalculateArchived = true, bool saveNewArchive = true, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree)
+    public async Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false, bool saveNewArchive = false, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree)
     {
-        var result = await gateway.Steampower.LoadWorkspaceDataAsync(period, ct, forceReload, recalculateArchived, saveNewArchive, structureChoice);
+        var result = await gateway.LoadWorkspaceDataAsync(period, ct, forceReload, saveNewArchive, structureChoice);
         return (result.Workspace.Select(ClientMapper.ToWorkspaceModel).ToList(), result.Templates.Select(ClientMapper.ToTemplateModel).ToList());
     }
 
     public async Task<IReadOnlyList<DailyMeasurementModel>> LoadDailyMeasurementsAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false)
     {
-        return (await gateway.Steampower.LoadDailyMeasurementsAsync(period, ct, forceReload))
+        return (await gateway.LoadDailyMeasurementsAsync(period, ct, forceReload))
             .Select(ClientMapper.ToDailyMeasurementModel)
             .ToList();
     }
     public Task SaveArchiveTreeAsync(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period, CancellationToken ct = default) =>
-        gateway.Steampower.SaveArchiveTreeAsync(nodes.Select(ClientMapper.ToDto).ToList(), period, ct);
+        gateway.SaveArchiveTreeAsync(nodes.Select(ClientMapper.ToDto).ToList(), period, ct);
 
     public Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.Steampower.DeleteArchiveTreeAsync(period, ct);
+        gateway.DeleteArchiveTreeAsync(period, ct);
 
     public Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken ct = default) =>
         gateway.Steampower.DeleteArchiveTreeDataAsync(period, ct);
 
     public Task ClearCalculationCacheAsync(CancellationToken ct = default) =>
-        gateway.Steampower.ClearCalculationCacheAsync(ct);
+        calculationWorkflowService.ClearCalculationCacheAsync(ct);
 
     public Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken ct = default) =>
         gateway.Steampower.ClearPeriodCalculationCacheAsync(period, ct);
@@ -119,18 +119,19 @@ public class ClientService(IDataGateway gateway) : IClientService
         })).ToList();
     public async Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken ct = default)
     {
-        await gateway.Steampower.SaveInputAsync(id, date, value, data, ct);
+        await gateway.SaveInputAsync(id, date, value, data, ct);
     }
     public async Task MoveTemplateNodeAsync(int id, int parentId, CancellationToken ct = default)
     {
         var current = await gateway.TreeSchema.GetByIdAsync(id, ct);
         if (current is null) throw new InvalidOperationException($"Шаблонный узел {id} не найден.");
-        await gateway.TreeSchema.UpdateAsync(new UpdateTreeSchemaDto
+        var result = await gateway.TreeSchema.UpdateAsync(new UpdateTreeSchemaDto
         {
             DocId = current.DocId, Id = current.Id, ParentId = parentId, Name = current.Name, Type = current.Type,
             Sign = current.Sign, TypeId = current.TypeId, TypeIdT = current.TypeIdT,
             Koe = current.Koe, Tag = current.Tag, IsChart = current.IsChart, Kod1C = current.Kod1C
         }, ct);
+        if (result is null) throw new InvalidOperationException($"Шаблонный узел {id} не найден.");
     }
 
 }
