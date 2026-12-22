@@ -1,5 +1,22 @@
 [
   {
+    "id": "unified-calculation",
+    "title": "Единый расчёт",
+    "sheets": [{
+      "name": "Единый расчёт",
+      "columns": [
+        { "header": "Содержание", "width": 420 },
+        { "header": "ID/CA", "width": 95 },
+        { "header": "Код 1С", "width": 85 },
+        { "header": "кВт", "width": 95, "format": "0.0" },
+        { "header": "К-т", "width": 65, "format": "0.0000" },
+        { "header": "Расчёт +", "width": 90, "format": "0" },
+        { "header": "Расчёт −", "width": 90, "format": "0" },
+        { "header": "Баланс", "width": 110, "format": "0" }
+      ]
+    }]
+  },
+  {
     "id": "balance-calculation",
     "title": "Расчёт баланса подстанции",
     "sheets": [
@@ -71,6 +88,26 @@
           { "header": "кВт/ч *24", "width": 90, "format": "0" },
           { "header": "кВт/ч", "width": 90, "format": "0.00" },
           { "header": "Расчёт, кВт", "width": 100, "format": "0" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unified-template",
+    "title": "Единый шаблон",
+    "sheets": [
+      {
+        "name": "Шаблон",
+        "columns": [
+          { "header": "ID", "width": 55 },
+          { "header": "Родитель", "width": 70 },
+          { "header": "Содержание", "width": 300 },
+          { "header": "Тип", "width": 80 },
+          { "header": "Знак", "width": 55 },
+          { "header": "ID/CA", "width": 80 },
+          { "header": "type_id_t", "width": 80 },
+          { "header": "Код 1С", "width": 80 },
+          { "header": "Коэффициент", "width": 85 }
         ]
       }
     ]

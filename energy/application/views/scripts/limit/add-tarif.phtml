@@ -1,0 +1,13 @@
+<div id="title">
+  <div id="caption"><?php echo $this->escape($this->title); ?></div>
+   <div id="toolbar">
+   </div>
+</div>
+<table class="table-form">
+<tr><td><label > period :</label></td>
+     <td><strong> <?= $this->ruMonth(date("m",strtotime($this->dts)))." ".date("Y",strtotime($this->dts))?>    
+        </strong>
+     </td>
+</tr>
+<?php   echo $this->form ;?>
+</table>

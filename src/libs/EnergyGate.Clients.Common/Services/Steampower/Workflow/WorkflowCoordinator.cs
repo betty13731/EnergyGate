@@ -38,7 +38,7 @@ public class WorkflowCoordinator
             request.Reply(_calculationWorkflowService.PrecheckPeriodAsync(request.Period)));
 
         _messenger.Register<SteampowerLoadPeriodRequest>(this, (_, request) =>
-            request.Reply(ExecutePeriodLoadAsync(request.Period, request.ForceReload, request.Precheck)));
+            request.Reply(ExecutePeriodLoadAsync(request.Period, request.Precheck)));
 
         _messenger.Register<CheckDatabaseAvailabilityRequest>(this, (_, request) =>
             request.Reply(_businessService.CheckDatabaseAvailabilityAsync()));
@@ -55,20 +55,14 @@ public class WorkflowCoordinator
         _messenger.Register<SteampowerPortCoordinatesRequest>(this, (_, request) =>
             request.Reply(UpdatePortCoordinatesAsync(request)));
 
-        _messenger.Register<ClearCalculationCacheRequest>(this, (_, request) =>
-            request.Reply(ClearCalculationCacheAsync()));
-
-        _messenger.Register<SteampowerAuditPointStateRequest>(this, (_, request) =>
-            request.Reply(_businessService.AuditArchivePointStateAsync(request.Period)));
+        _messenger.Register<LoadInputWorkspaceRequest>(this, (_, request) =>
+            request.Reply(_businessService.LoadInputWorkspaceAsync(request.Period)));
 
         _messenger.Register<SteampowerSaveInputRequest>(this, (_, request) =>
             request.Reply(SaveInputAsync(request.NodeId, request.Date, request.Accounting, request.Data)));
 
-        _messenger.Register<SteampowerSaveArchiveTreeRequest>(this, (_, request) =>
-            request.Reply(SaveArchiveTreeAsync(request.Nodes, request.Period)));
-
-        _messenger.Register<SteampowerDeleteArchiveTreeRequest>(this, (_, request) =>
-            request.Reply(_businessService.DeleteArchiveTreeAsync(request.Period)));
+        _messenger.Register<SetArchiveFrozenRequest>(this, (_, request) =>
+            request.Reply(SetArchiveFrozenAsync(request)));
 
         _messenger.Register<SteampowerMoveTemplateNodeRequest>(this, (_, request) =>
             request.Reply(MoveTemplateNodeAsync(request.NodeId, request.NewParentId)));
@@ -88,10 +82,11 @@ public class WorkflowCoordinator
             request.Reply(_businessService.DeleteTemplateNodeAsync(request.DocumentType, request.NodeId)));
     }
 
-    private async Task<bool> ClearCalculationCacheAsync()
+
+    private async Task<bool> SetArchiveFrozenAsync(SetArchiveFrozenRequest request)
     {
-        await _calculationWorkflowService.ClearCalculationCacheAsync();
-        return true;
+        await _calculationWorkflowService.SetArchiveFrozenAsync(request.Period, request.Frozen, CancellationToken.None);
+        return request.Frozen;
     }
 
     private async Task<bool> CheckPortsAvailabilityAsync(Guid checkId)
@@ -111,11 +106,9 @@ public class WorkflowCoordinator
 
     /// <summary>Связывает UI-сессию с бизнес-сценарием и возвращает преобразованный результат для клиента.</summary>
     /// <param name="period">Нормализованный период, выбранный для загрузки.</param>
-    /// <param name="forceReload">Признак обновления, переданный командой клиента.</param>
     /// <returns>Результат для клиентских представлений либо <see langword="null"/>, если сценарий остановлен.</returns>
     public async Task<SteampowerLoadPeriodResult?> ExecutePeriodLoadAsync(
         ReportPeriod period,
-        bool forceReload,
         SteampowerPeriodPrecheckResult precheck)
     {
         SteampowerCalculationWorkflowResult? workflowResult = null;
@@ -131,7 +124,7 @@ public class WorkflowCoordinator
                 {
                     workflowResult = await _calculationWorkflowService.RunAsync(
                         period,
-                        session.ReplaceArchive,
+                        precheck.HasArchiveInDatabase && session.StructureChoice == CalculationStructureChoice.CurrentTree,
                         session.StructureChoice,
                         session.ConfirmAsync,
                         progressSession.ReportProgress);
@@ -139,7 +132,7 @@ public class WorkflowCoordinator
                     if (workflowResult is null)
                         return;
 
-                    progressSession.Complete(GetSummaryMessage(workflowResult));
+                    progressSession.Complete();
                 }
                 catch (Exception exception)
                 {
@@ -155,11 +148,11 @@ public class WorkflowCoordinator
     }
 
     private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result) => result.ErrorMessage ?? (result.SaveNewArchive
-        ? "Расчёт по текущей структуре сформирован, сохранён в архив и открыт на вкладке расчёта подстанции."
+        ? "Расчёт по текущей структуре сформирован, сохранён в архив и открыт."
         : result.StructureChoice switch
         {
-            CalculationStructureChoice.CurrentTree => "Расчёт по текущей структуре tree_schema открыт на вкладке расчёта подстанции; архив не изменён.",
-            CalculationStructureChoice.ArchivedTree => "Расчёт переформирован по структуре архива и открыт на вкладке расчёта подстанции; архив не изменён.",
+            CalculationStructureChoice.CurrentTree => "Расчёт по текущему шаблону открыт; архив не изменён.",
+            CalculationStructureChoice.ArchivedTree => "Расчёт переформирован по структуре архива и открыт; архив не изменён.",
             _ when result.Differences > 0 => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
             _ when result.Warnings > 0 => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
             _ => "Сохранённый архив совпадает с текущими данными и открыт без пересчёта."
@@ -168,12 +161,6 @@ public class WorkflowCoordinator
     private async Task<bool> SaveInputAsync(int nodeId, DateTime date, double accounting, DataType data)
     {
         await _businessService.SaveInputAsync(nodeId, date, accounting, data);
-        return true;
-    }
-
-    private async Task<bool> SaveArchiveTreeAsync(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period)
-    {
-        await _businessService.SaveArchiveTreeAsync(nodes, period);
         return true;
     }
 
@@ -196,9 +183,6 @@ public class WorkflowCoordinator
     {
         private int _currentStageIndex = 0;
 
-        public bool ReplaceArchive => inner.ReplaceArchive;
-        public CalculationStructureChoice StructureChoice => inner.StructureChoice;
-
         public void ReportProgress(SteampowerCalculationProgress progress)
         {
             _currentStageIndex = progress.StageIndex;
@@ -214,7 +198,7 @@ public class WorkflowCoordinator
                     ReportFailure(progress.Details);
                     break;
                 case SteampowerCalculationProgressKind.Message:
-                    AddMessage(progress.Details);
+                    ReportMessage(progress.Details);
                     break;
                 case SteampowerCalculationProgressKind.Stopped:
                     Stop(progress.Details);
@@ -256,12 +240,6 @@ public class WorkflowCoordinator
                 IsFailed: true));
         }
 
-        private void AddMessage(string message)
-        {
-            inner.AddMessage(message);
-            ReportMessage(message);
-        }
-
         private void ReportMessage(string message)
         {
             var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
@@ -272,8 +250,12 @@ public class WorkflowCoordinator
                 message));
         }
 
-        private void Stop(string message) => inner.Stop(message);
+        private void Stop(string message)
+        {
+            inner.Stop(message);
+            ReportMessage(message);
+        }
 
-        public void Complete(string message) => inner.Complete(message);
+        public void Complete() => inner.Complete();
     }
 }

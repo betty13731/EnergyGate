@@ -1,0 +1,394 @@
+@import url("../js/dojo/resources/dojo.css");
+@import url("../js/dijit/themes/dijit.css");
+@import url("../js/dojox/grid/resources/tundraGrid.css");
+@import url("../js/dojox/grid/resources/Grid.css");
+@import url("../js/dojox/grid/enhanced/resources/tundraEnhancedGrid.css");
+@import url("../js/dojo/resources/dnd.css");
+@import url("../js/dijit/themes/tundra/tundra.css");
+@import url("../js/dojox/charting/resources/Legend.css");
+.grid {
+                width: 50em;
+                height: 130em;
+            }
+.dojoTabPane {
+			padding : 5px;
+		}
+* { padding: 0; margin: 0; }
+
+body {
+ font-family: Arial, Helvetica, sans-serif;
+ font-size: 13px;
+}
+#wrapper { 
+ margin: 0 auto;
+ width: 962px;
+}
+#header {
+	color: #333;
+	width: 940px;
+	float: right;
+	padding: 10px;
+	border: 1px solid #ccc;
+	height: 70px;
+	margin: 10px 0px 0px 0px;
+	background: #F6F0E0;
+}
+#header_caption {
+	float: left;
+ /*display: block;*/
+
+}
+#header_2 {
+	/*border: 1px solid Black;*/
+	float: left;
+	/*display: inline;*/
+}
+#user_box {
+	/*float: right;*/
+	font-size: 1.0em;
+	color: #158220;
+	display: block;
+	background: url(images/user1_16x16.gif) no-repeat;
+	padding-left: 15px;
+	/*border: 1px solid #ccc;*/
+}
+#menu1 {
+	/*float: right;*/
+	display: block;
+	color: green; /*padding: 5px;*/
+	/*margin: 0px 0px 0px 0px;*/
+	background-color: #F6F0E0; /*	height: auto;*/
+	font-weight: bold; /*margin-top: 30px;*/
+	padding-top: 5px;
+	
+}
+.navigation {
+	/*list-style: circle inside;
+	border: 1px solid Black;*/
+	margin-right: 10px;
+	height: auto;
+	list-style-type: none;
+}
+.navigation li {
+	float: left;
+	width:97px;
+	/*border: 1px solid #ccc;*/
+}
+.navigation a {
+	font-weight: bold;
+	padding: 1px 5px 2px 5px;
+	/*border: 1px solid #ccc;*/
+	text-decoration: none;
+}
+.navigation a:hover, .navigation a:active {
+	border: 1px solid #2E4B73;
+	background-color: #228B22;
+	color: #fff;
+}
+/*.navigation span.current {padding: 4px 7px 4px 7px; margin: 2px; border: 1px solid #15478C; font-weight: bold; background-color: #15478C; color: #FFF}*/
+
+#menu a {
+	float: left;
+	width: 940px;
+	color: green;
+	padding: 5px;
+	border: 1px solid #ccc;
+	margin: 0px 0px 0px 0px;
+	background-color: #CCC8B3;
+	height: auto;
+	font-weight: bold;
+}
+#navigation {
+float: left;
+ width: 940px;
+ color: #333;
+ padding: 10px;
+ border: 1px solid #ccc;
+ margin: 0px 0px 0px 0px;
+ background-color:#F3F2ED;
+}
+#content { 
+ width: 940px;
+ color: #333;
+ border: 1px solid #ccc;
+ /*background:#CCC8B3;*/
+ margin: 0px 0px 5px 0px;
+ padding: 10px;
+ float: left;
+ /*height: 350px;*/
+}
+
+#leftcolumn {
+	color: #333;
+	/*border: 1px solid #ccc;
+	background:#F6F0E0;*/
+	margin: 0px 0px 0px 0px;
+	padding: 10px;
+	height: 450px;
+	width: 200px;
+	float: left;
+	border-left: 1px solid #ccc;
+}
+#content_3_col {
+	float: left;
+	color: #333;
+	/*border: 1px solid #ccc;
+ background:#CCC8B3;*/
+	margin: 0px 0px 0px 0px;
+	padding: 10px;
+	/*height: 450px;*/
+	width: 460px;
+	display: inline;
+	padding-top: 50px;
+}
+#rightcolumn { 
+ color: #333;
+ border-right: 1px solid #ccc;
+ /*background:#F6F0E0;*/
+ margin: 0px 0px 0px 0px;
+ padding: 10px;
+ height: 450px;
+ width: 200px;
+ float: left;
+ display: inline;
+}
+#footer { 
+ width: 940px;
+ clear: both;
+ color: #333;
+ border: 1px solid #ccc;
+ background-color:#F3F2ED;
+ margin: 0px 0px 10px 0px;
+ padding: 10px;
+}
+#login {
+}
+
+#login input {
+	margin-bottom: 5px;
+	padding: 2px 5px;
+	border: 1px solid #385B88;
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+}
+
+/* Boxed Style */
+
+.boxed {
+	margin-bottom: 20px;
+}
+.boxed label {
+    display: block;
+    width: 150px;
+    float: left;
+    margin: 2px 4px 6px 4px;
+    text-align: right;
+}
+.boxed .title {
+	height: 25px;
+	margin: 0;
+	padding: 4px 0 0 15px;
+	/*background: url(images/img05.gif) no-repeat;*/
+	font-size: 1.4em;
+	color: #5B62BA;
+}
+
+.boxed .content {
+	padding: 15px;
+	border: 1px solid #9FA4FF;
+}
+
+.error {
+	border: 1px solid black;
+	background-color: #f88;
+	font-weight: bold;
+	/*margin: 0 auto;*/
+	text-align: center;
+}
+.table-form {  
+	margin-left: 30px;
+  font-family: Verdana, Arial, Helvetica, sans-serif;
+}  
+   
+.table-form td{  
+	padding: 5px;
+	/*text-align: right;*/
+	/*background-color: #FFFFFF;*/
+	font-weight: normal;
+	padding-right: 2px;
+	padding-left: 2px;
+	border-collapse: collapse;
+}  
+   
+.table-form label {
+	text-align: right;
+}   
+.table-form input, .table-form text{  
+  margin-bottom: 10px;
+	padding: 2px 2px;
+	border: 1px solid #385B88;
+}  
+   
+.submit{  
+ float:right;  
+} 
+#button {
+  float: left;
+	padding-right: 10px;
+	margin-left: 10px;
+	padding-top: 20px;
+	/*width: 800px;*/
+	
+	/*border-bottom: 1px solid #bbb;*/
+} 
+#button input{
+	margin-bottom: 10px;
+	margin-left: 20px;
+	padding: 2px 2px;
+	border: 1px solid #385B88;}
+/* --------------------------------------------------- = Pagination ------------------------------------------------------ */ 
+.pagination {padding-top: 15px; height: 26px; text-align: center; font-family: Arial, Helvetica, sans-serif; font-size: 13px; border-top: 1px solid #CCCCCC}
+.pagination a {font-weight: bold; padding: 2px 5px 2px 5px; border: 1px solid #bbb; text-decoration: none;color: #000099}
+.pagination a:visited {font-weight: bold; padding: 2px 5px 2px 5px; border: 1px solid #bbb; text-decoration: none; color: #000099}
+.pagination a:hover, .pagination a:active {border: 1px solid #2E4B73; background-color: #15478C; color: #fff}
+.pagination span.current {padding: 4px 7px 4px 7px; margin: 2px; border: 1px solid #15478C; font-weight: bold; background-color: #15478C; color: #FFF}
+.pagination span.disabled {padding: 2px 5px 2px 5px; margin: 2px; border: 1px solid #ddd; color: #ddd}
+#paginationControl {
+	height: auto;
+	margin-top: 15px;
+}
+.table_main {
+	/*background-color: #bbb;*/
+	border-collapse: collapse;
+	margin-left: 5px;
+}
+
+.table_main th {
+	border: 1px solid #bbb;
+	/*font-size: 11pt;*/
+	padding: 5;
+	/*color: white;*/
+	background-color: #CCC8B3;
+/*		font-weight: normal;
+text-align: center;*/
+}
+.table_main td {
+	font-size: 12pt;
+	padding: 2px;
+	color: #333333;
+	/*text-align: right;*/
+	/*background-color: #FFFFFF;*/
+	font-weight: normal;
+	padding-right: 7px;
+	padding-left: 7px;
+	border: 1px solid #bbb;
+	border-collapse: collapse;
+max-width: 320px;
+
+}
+
+.table_volt {
+
+	/*background-color: #bbb;*/
+	border-collapse: collapse;
+	margin-left: 0px;
+	
+}
+
+.table_volt th {
+font-size: 10pt;
+	border: 1px solid #bbb;
+	/*font-size: 11pt;*/
+	padding:5;
+	/*color: white;*/
+	background-color: #CCC8B3;
+/*		font-weight: normal;
+text-align: center;*/
+}
+.table_volt td {
+	font-size: 11pt;
+	padding: 1px;
+	color: #333333;
+	/*text-align: right;*/
+	/*background-color: #FFFFFF;*/
+	font-weight: normal;
+	padding-right: 3px;
+	padding-left: 3px;
+	border: 1px solid #bbb;
+	border-collapse: collapse;
+}
+
+#title {
+	float: left;
+	padding-left: 40px;
+	padding-right: 10px;
+	border-bottom: 1px solid #bbb;
+	margin-bottom: 15px;
+	padding-bottom: 10px;
+	/*width: 800px;*/
+	
+	border-bottom: 1px solid #bbb;
+}
+#caption {
+	/*border: 1px solid #9FA4FF;*/
+	font-size: 1.4em;
+	color: #5B62BA;
+	float: left;
+	width: 518px;
+}
+#toolbar {
+	font-size: 1em;
+	/*margin-right: 600px;*/
+	float: right;
+	width: 330px;
+}
+#group {
+	background: url(images/group.gif) no-repeat; 
+}
+#group_ok {
+	background: url(images/ok_16x16.gif) no-repeat;
+	padding-left: 20px; 
+}
+#group_error {
+	background: url(images/error_16x16.gif) no-repeat; 
+	padding-left: 20px;
+}
+#grid .dojoxGrid table { 
+    width:1000px;
+    margin: 5px;
+}
+
+#grid .dojoxGridCell{
+	padding-right: 1px;
+}  
+#grid .tag
+{
+	font-size:15px;
+	padding-right: 3px;
+	text-align:right;
+} 
+#grid .dts
+{ color:#003D5C !important;
+  font-size:20px;
+	padding-right: 8px;
+  text-align:center;
+ }
+.dojoxGridSortNode{
+/*	word-wrap:break-word;*/
+white-space: normal;
+} 
+.tundra .dojoxGridHeader, .tundra .dojoxGridHeader .dojoxGridCell {
+   font:13px/13px Georgia, "Times New Roman", Times, serif;
+   color:#003D5C !important;
+}
+#grid .dojoxGridHeader						/* header (discluding top left corner)*/
+{	background-color:#fff;
+
+}  
+#grid .dojoxGridHeader .dojoxGridCell.dojoxGridCellOver{
+	color:#0C71A4;
+}
+#grid .dojoxGridHeader .tag, 
+#grid .dojoxGridHeader .dts{
+/*	text-align:center;*/
+/*	font-size:13px;	*/
+}

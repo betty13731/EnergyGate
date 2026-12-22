@@ -11,27 +11,23 @@ using EnergyGate.Core.Domen.Contracts;
 using EnergyGate.DeviceFactory.Abstractions;
 using System.Net;
 using System.Net.Http.Json;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 namespace EnergyGate.Clients.Common.Services;
 
-/// <summary>Предоставляет операции Metering через HTTP.</summary>
-public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGateway, IVirtualPortService, ISteampowerCalculationWorkflowService, ITreeSchemaCrudService
+/// <summary>Предоставляет операции Metering и Steampower через HTTP.</summary>
+public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPollingDataGateway, IVirtualPortService, ISteampowerCalculationWorkflowService, ITreeSchemaCrudService
 {
-    public IDeviceDataGateway DeviceData => this;
+    internal Task Startup { get; init; } = Task.CompletedTask;
+    public IPollingDataGateway Data => this;
     public IVirtualPortService VirtualPorts => this;
-    public ISteampowerBusinessService Steampower => throw new NotSupportedException("Операции расчёта Steampower через WebApi ещё не поддерживаются.");
+    public ISteampowerBusinessService Steampower => throw new NotSupportedException("Локальный бизнес-сервис доступен только в режиме Direct.");
     public ITreeSchemaCrudService TreeSchema => this;
     public IReadOnlyList<string> Stages => SteampowerCalculationWorkflowService.StageNames;
 
     public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
         PostJsonAsync<SteampowerPeriodPrecheckResult>("api/steampower/archive/precheck", period, cancellationToken);
 
-    public async Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default)
-    {
-        using var response = await SendAsync(HttpMethod.Post, "api/steampower/cache/clear", cancellationToken);
-    }
 
     public async Task<Guid> StartOperationAsync(
         ReportPeriod period,
@@ -49,37 +45,10 @@ public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGatew
     public async Task<SteampowerCalculationWorkflowResult?> GetOperationStatusAsync(Guid operationId, CancellationToken cancellationToken = default) =>
         await GetJsonAsync<SteampowerCalculationWorkflowResult>($"api/steampower/operations/{operationId}", cancellationToken);
 
-    public async Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default)
-    {
-        using var response = await SendAsync(HttpMethod.Get, $"api/steampower/archive/exists?{ArchivePeriodQuery(period)}", cancellationToken);
-        return await response.Content.ReadFromJsonAsync<bool>(cancellationToken: cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsAsync(
-        ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false) =>
-        await GetJsonAsync<DailyMeasurementDto[]>($"api/steampower/daily-measurements?{ArchivePeriodQuery(period)}&forceReload={forceReload}", cancellationToken);
-
-    public Task<CalculationAuditReport> AuditArchiveCalculationAsync(
-        ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false) =>
-        GetJsonAsync<CalculationAuditReport>($"api/steampower/archive/audit/calculation?{ArchivePeriodQuery(period)}&forceReload={forceReload}", cancellationToken);
-
-    public Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-        GetJsonAsync<PointStateAuditReport>($"api/steampower/archive/audit/points?{ArchivePeriodQuery(period)}", cancellationToken);
-
-    public async Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataAsync(
-        ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false,
-        bool saveNewArchive = false, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree)
-    {
-        if (saveNewArchive)
-            throw new InvalidOperationException("Для создания архива запустите расчёт с подтверждением сохранения.");
-        var result = await GetJsonAsync<WorkspaceResponse>(
-            $"api/steampower/workspace?{ArchivePeriodQuery(period)}&forceReload={forceReload}&structureChoice={structureChoice}", cancellationToken);
-        return (result.Workspace, result.Templates);
-    }
-
-    private record WorkspaceResponse(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates);
-
     private const string TreePath = "api/steampower/tree-schema";
+
+    private static string ArchivePeriodQuery(ReportPeriod period) =>
+        $"date={period.Date:yyyy-MM-dd}&choice={period.Choice}";
 
     public async Task<IReadOnlyList<TreeSchemaDto>> GetAllAsync(DocumentType? documentType = null, CancellationToken cancellationToken = default) =>
         await GetJsonAsync<TreeSchemaDto[]>(documentType is null ? TreePath : $"{TreePath}?documentType={documentType}", cancellationToken);
@@ -134,33 +103,18 @@ public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGatew
         }
     }
 
-    public async Task SaveArchiveTreeAsync(IReadOnlyList<MeasurementNodeDto> nodes, ReportPeriod period, CancellationToken cancellationToken = default)
+    public async Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken)
     {
-        var path = $"api/steampower/archive/tree?{ArchivePeriodQuery(period)}";
-        using var response = await SendAsync(HttpMethod.Put, path, cancellationToken, JsonContent.Create(nodes));
-        if (response.StatusCode != System.Net.HttpStatusCode.NoContent)
-            throw new HttpRequestException("Сервер не подтвердил сохранение архива.", null, response.StatusCode);
+        using var response = await SendAsync(HttpMethod.Put, $"api/steampower/archive/frozen?{ArchivePeriodQuery(period)}&frozen={frozen}", cancellationToken);
+        if (response.StatusCode != HttpStatusCode.NoContent)
+            throw new HttpRequestException("Сервер не подтвердил изменение защиты архива.", null, response.StatusCode);
     }
 
-    public async Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken cancellationToken = default)
-    {
-        using var response = await SendAsync(HttpMethod.Delete, $"api/steampower/archive?{ArchivePeriodQuery(period)}", cancellationToken);
-        if (response.StatusCode != HttpStatusCode.OK)
-            throw new HttpRequestException("Сервер не подтвердил удаление архива.", null, response.StatusCode);
-        var deleted = await response.Content.ReadFromJsonAsync<int?>(cancellationToken: cancellationToken);
-        return deleted is >= 0 ? deleted.Value : throw new HttpRequestException("Сервер не вернул число удалённых строк архива.");
-    }
+    public Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
+        PostJsonAsync<InputWorkspace>("api/steampower/input/workspace", period, cancellationToken);
 
-    private static string ArchivePeriodQuery(ReportPeriod period) =>
-        FormattableString.Invariant($"date={period.Date:yyyy-MM-ddTHH:mm:ss.fffffff}&choice={period.Choice}");
-
-    public async Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken cancellationToken = default)
-    {
-        using var response = await SendAsync(HttpMethod.Post, "api/steampower/inputs", cancellationToken,
-            JsonContent.Create(new SteampowerInputRequest(id, date, value, data)));
-        if (response.StatusCode != System.Net.HttpStatusCode.NoContent)
-            throw new HttpRequestException("Сервер не подтвердил сохранение показания.", null, response.StatusCode);
-    }
+    public Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken cancellationToken = default) =>
+        Data.SaveManualReadingAsync(id, date, value, data, cancellationToken);
 
     public async Task<bool> ConfirmOperationAsync(Guid operationId, bool accepted, CancellationToken cancellationToken = default)
     {
@@ -198,6 +152,7 @@ public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGatew
         return databases.Select(database => new DatabaseAvailabilityDto
         {
             Name = database.Name,
+            DatabaseName = database.DatabaseName,
             Server = database.Server,
             Port = database.Port,
             NetworkStatus = new ObjectStatus
@@ -220,43 +175,6 @@ public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGatew
     public Task<IEnumerable<VirtualPortDto>?> GetAllPorts(CancellationToken cancellationToken = default) =>
         GetPortsAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<VirtualPortDto>> GetPortsWithCounterCountsAsync(CancellationToken cancellationToken = default) =>
-        await GetJsonAsync<VirtualPortDto[]>("api/ports", cancellationToken);
-
-    public async IAsyncEnumerable<VirtualPortAvailabilityDto> CheckPortAvailabilityAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        var ports = await GetJsonAsync<VirtualPortAvailabilityDto[]>("api/ports/availability", cancellationToken);
-        foreach (var port in ports)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return port;
-        }
-    }
-
-    public async Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default) =>
-        await GetJsonAsync<PortCounterDto[]>($"api/ports/{portId}/counters", cancellationToken);
-
-    public Task ApplyPortCoordinatesAsync(
-        int portId,
-        PortCoordinatesAction action,
-        SchematicPortCoordinates? coordinates,
-        CancellationToken cancellationToken = default) =>
-        SendPortCoordinatesCommandAsync(portId, action, coordinates, cancellationToken);
-
-    private async Task SendPortCoordinatesCommandAsync(
-        int portId,
-        PortCoordinatesAction action,
-        SchematicPortCoordinates? coordinates,
-        CancellationToken cancellationToken)
-    {
-        var command = new { action = action.ToString(), coordinates };
-        using var response = await SendAsync(
-            HttpMethod.Put,
-            $"api/ports/{portId}/coordinates",
-            cancellationToken,
-            JsonContent.Create(command));
-    }
 
     public async Task<IEnumerable<(int Id, DateTime Date)>> GetLastPowerDatesAsync(CancellationToken cancellationToken = default) =>
         (await GetJsonAsync<LastPowerDateDto[]>("api/device-polling/last-power-dates", cancellationToken))
@@ -303,6 +221,7 @@ public class HttpDataGateway(HttpClient client) : IDataGateway, IDeviceDataGatew
         HttpResponseMessage response;
         try
         {
+            await Startup.WaitAsync(cancellationToken).ConfigureAwait(false);
             response = await client.SendAsync(request, cancellationToken);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested && exception.InnerException is TimeoutException)

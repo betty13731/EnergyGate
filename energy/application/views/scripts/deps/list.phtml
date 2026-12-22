@@ -1,0 +1,65 @@
+<script type="text/javascript">
+function getVolume() {
+		  date = "<?php echo $this->dts ?>";
+      dijit.byId('foo1').value = date;
+      console.log("<?php echo date('Y',strtotime($this->dts)) ?>","<?php echo date('m',strtotime($this->dts)) ?>","<?php echo date('d',strtotime($this->dts)) ?>");
+ }   
+    dojo.addOnLoad(getVolume);
+</script>
+<div id="title">
+  <div id="caption">СПП (цеха):</div>
+   <div id="toolbar">
+    <table>
+     <tr>
+     <td><strong> По :        
+				<input id="foo1"  data-dojo-type="dijit.form.DateTextBox"
+					data-dojo-props='type:"text", name:"value2",value:"<?php echo date('Y-m-d',strtotime($this->dts)) ?>",
+					constraints:{datePattern:"yyyy-MM-dd", strict:true},
+					title:"",
+					lang:"ru-ru",
+					required:true,
+						hasDownArrow: false,
+					onChange:function(){ window.location.href = "<?= $this->url(array("controller"=>"deps","action"=>"list"),"default", true)?>"+"/dts/"+dojo.date.locale.format(this.get("value"), {datePattern: "yyyy-MM-dd", selector: "date"}); },
+					promptMessage:"yyyy-MM-dd",
+					invalidMessage:"Invalid date. Use yyyy-MM-dd format."'/>				
+				</strong>
+			<td>
+     </tr>
+    </table>
+   </div>
+</div>
+  <table class="table_main">
+   <tr>
+       <th>СПП (цеха) (Потребитель)</th><th>Приборы</th> <th>ID/СА</th> <th>MВт</th>
+   </tr>
+   <?php foreach ($this->paginator as $entry): ?>
+    <tr>
+     <td><a><strong><?= $entry["group_name"] ?></strong></a></div></td>
+     <td style="text-align:center"><a><strong><?= $entry["count"] ?></strong></a></td><td></td>
+     <td style="text-align:right"><strong><?= $this->showKB($entry["itog"]) ?></strong></td>  
+    </tr>
+         <?php foreach ($entry["devices"] as $device): ?>
+ <td> </td>
+         <td>
+          <div id="tree_<?= $device["device"] ?>">
+         <?php if ($device["sign"] === "+" ) : ?>
+           <IMG SRC="<?= $this->baseUrl() ?>/css/images/add.png" ALT="+" WIDTH=16 HEIGHT=16>
+        <?php else:  ?>
+           <IMG SRC="<?= $this->baseUrl() ?>/css/images/delete.png" ALT="-" WIDTH=16 HEIGHT=16>
+         <?php  endif ?>
+         <a > <?= $device["caption"] ?></a></div> 
+         <div dojoType="dijit.Tooltip" connectId="tree_<?= $device["device"] ?>" position="below">
+          <?= $device["error"] ?>
+        </div>    
+    </td>        
+         <td style="text-align:center"><a><?= $device["device"] ?> / <?= $device["addr"] ?></a></td>
+         <td style="text-align:right"><?= $this->showKB($device["ap"]+$device["cnt"]) ?></td>
+         </tr>
+         <?php endforeach ?>  
+    <?php endforeach ?>
+</table>
+<?= $this->paginationControl($this->paginator, 'All', 'pagination.phtml'); ?>
+
+                                                                           
+                                                                          
+                                                                         

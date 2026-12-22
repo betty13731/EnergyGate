@@ -5,7 +5,7 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 
 internal static class SteampowerReadingsCompleteness
 {
-    public static string? GetWarning(SteampowerCalculationRunSnapshot snapshot)
+    public static string? GetWarning(CalculationSnapshot snapshot)
     {
         if (snapshot.DevicePoints.Count == 0)
             return "Неполные показания. Не загружено ни одной точки учёта.";
@@ -16,7 +16,7 @@ internal static class SteampowerReadingsCompleteness
         if (points.Count == 0) return null;
 
         var readings = snapshot.Readings;
-        var (start, _, end) = SteampowerPeriodHelper.GetBounds(snapshot.Period);
+        var (start, _, end) = PeriodHelper.GetBounds(snapshot.Period);
         var expectedHours = (end - start).Days * 24;
         var hours = readings.PowerReadings
             .Where(row => row.Date >= start && row.Date < end)

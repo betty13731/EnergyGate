@@ -7,7 +7,7 @@ public static class AddAutoMapperHostBuilderExtensions
 {
     public static IHostBuilder AddAutoMapper(this IHostBuilder host)
     {
-        host.ConfigureServices(ConfigureMapper); 
+        host.ConfigureServices((_, services) => ConfigureMapper(services));
         return host;
     }
     public static void ConfigureMapper(IServiceCollection services)

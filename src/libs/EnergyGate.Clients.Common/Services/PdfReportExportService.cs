@@ -97,21 +97,18 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
                 canvas.ClipRect(new SKRect(rect.Left + 4, rect.Top, rect.Right - 4, rect.Bottom));
                 var value = values[index] ?? string.Empty;
                 var textLeft = rect.Left + 4;
-                var hasIcon = alignValues && icons is not null && preview?.IconColumnIndex == index;
-                if (hasIcon)
+                var hasTreeCell = alignValues && icons is not null && preview?.IconColumnIndex == index;
+                if (hasTreeCell)
                 {
-                    var iconSize = Math.Min(16, height - 4);
-                    var iconLeft = textLeft + Math.Max(0, preview!.TreeLevel) * 14 + 16;
+                    var compact = preview!.CompactTree;
+                    var iconSize = Math.Min(compact ? 10 : 16, height - 4);
+                    var iconLeft = textLeft + Math.Max(0, preview.TreeLevel) * (compact ? 10 : 14);
                     var iconTop = rect.MidY - iconSize / 2;
-                    var icon = icons!.GetBitmap(preview);
-                    canvas.Save();
-                    canvas.Translate(iconLeft, iconTop);
-                    canvas.Scale(iconSize / (float)icon.Width, iconSize / (float)icon.Height);
-                    canvas.DrawBitmap(icon, SKPoint.Empty);
-                    canvas.Restore();
-                    textLeft = iconLeft + iconSize + 4;
+                    icons!.DrawTreeIcons(canvas, preview, iconLeft, iconTop, iconSize);
+                    var iconSlots = 1 + (preview.HasChildren ? 1 : 0) + (preview.HasSign ? 1 : 0);
+                    textLeft = iconLeft + iconSize * (compact ? 3 : iconSlots) + (compact ? 2 : 4);
                 }
-                var alignment = hasIcon ? ReportCellAlignment.Left : alignValues ? ReportColumnAlignment.GetAlignment(columns[index]) : ReportCellAlignment.Left;
+                var alignment = hasTreeCell ? ReportCellAlignment.Left : alignValues ? ReportColumnAlignment.GetAlignment(columns[index]) : ReportCellAlignment.Left;
                 var maximumWidth = Math.Max(0, rect.Right - 4 - textLeft);
                 while (value.Length > 0 && font.MeasureText(value) > maximumWidth)
                     value = value[..^1];
@@ -127,7 +124,25 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
                     ReportCellAlignment.Right => rect.Right - 4,
                     _ => textLeft
                 };
-                canvas.DrawText(value, textX, rect.Top + height - 6, textAlignment, font, text);
+                if (preview?.TemplateNameLength is int length)
+                {
+                    var split = Math.Min(length, value.Length);
+                    var name = value[..split];
+                    var original = text.Color;
+                    text.Color = SKColor.Parse(preview.TemplateColor);
+                    canvas.DrawText(name, textX, rect.Bottom - 6, SKTextAlign.Left, font, text);
+                    text.Color = SKColors.Gray;
+                    canvas.DrawText(value[split..], textX + font.MeasureText(name), rect.Bottom - 6, SKTextAlign.Left, font, text);
+                    text.Color = original;
+                }
+                else
+                {
+                    var original = text.Color;
+                    if (preview?.CompactTree == true)
+                        text.Color = SKColor.Parse(preview.TreeCellColor(columns[index]));
+                    canvas.DrawText(value, textX, rect.Top + height - 6, textAlignment, font, text);
+                    text.Color = original;
+                }
                 canvas.Restore();
             }
             left += widths[index];
@@ -141,25 +156,41 @@ public class PdfReportExportService : IReportPdfExportService, IReportExporter
         private readonly SKBitmap add = LoadBitmap("add.png");
         private readonly SKBitmap delete = LoadBitmap("delete.png");
         private readonly SKBitmap info = LoadBitmap("info.png");
-        private readonly SKBitmap folder = LoadBitmap("folder.ico");
-        private readonly SKBitmap openFolder = LoadBitmap("folder_open.ico");
+        private readonly SKBitmap openFolder = LoadBitmap("folder_open.png");
+        private readonly SKPaint arrowPaint = new() { Color = new SKColor(0x5E, 0x5E, 0x5E), IsAntialias = true };
 
-        public SKBitmap GetBitmap(ReportPreviewRow row) => row.IconSign switch
+        public void DrawTreeIcons(SKCanvas canvas, ReportPreviewRow row, float left, float top, float size)
         {
-            "+" => add,
-            "-" => delete,
-            "__" => info,
-            "" when row.IsExpanded => openFolder,
-            _ => folder
-        };
+            if (row.HasChildren)
+            {
+                using var path = new SKPath();
+                var scale = size / 20;
+                path.MoveTo(left + 4 * scale, top + 4 * scale);
+                path.LineTo(left + 16 * scale, top + 4 * scale);
+                path.LineTo(left + 10 * scale, top + 16 * scale);
+                path.Close();
+                canvas.DrawPath(path, arrowPaint);
+                canvas.DrawBitmap(openFolder, new SKRect(left + size, top, left + size * 2, top + size));
+            }
+
+            if (!row.HasSign) return;
+            var sign = row.IconSign switch
+            {
+                "+" => add,
+                "-" => delete,
+                _ => info
+            };
+            var signLeft = left + size * (row.HasChildren ? 2 : 1);
+            canvas.DrawBitmap(sign, new SKRect(signLeft, top, signLeft + size, top + size));
+        }
 
         public void Dispose()
         {
             add.Dispose();
             delete.Dispose();
             info.Dispose();
-            folder.Dispose();
             openFolder.Dispose();
+            arrowPaint.Dispose();
         }
 
         private static SKBitmap LoadBitmap(string fileName)

@@ -61,6 +61,7 @@
             <TextBlock Text="Сортировка" VerticalAlignment="Center" Margin="12,0,6,0" />
             <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" Width="110" />
             <CheckBox Content="По убыванию" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" Margin="8,0,0,0" />
+            <CheckBox DockPanel.Dock="Top" Content="Только с замечаниями" IsChecked="{Binding OnlyAuditChanges}" VerticalAlignment="Center" Margin="8,4" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -69,6 +70,7 @@
             </Grid.ColumnDefinitions>
             <DataGrid x:Name="pointsGrid" Grid.Column="0" ColumnHeaderStyle="{StaticResource PointsColumnHeaderStyle}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" FontSize="14" RowHeight="26" RowStyle="{StaticResource PointsRowStyle}" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Сверка" Width="78" IsReadOnly="True" CellTemplate="{StaticResource SteampowerAuditCell}" />
                     <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" Width="90" ElementStyle="{StaticResource PointFieldCenteredTextCellStyle}" HeaderStyle="{StaticResource PointsCenteredColumnHeaderStyle}" />
                     <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" Width="300">
                         <DataGridTextColumn.ElementStyle>

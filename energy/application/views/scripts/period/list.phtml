@@ -1,0 +1,40 @@
+<div id="title">
+  <div id="caption">Выбор периода:</div>
+  <div id="toolbar"></div>
+</div>
+<table class="table_main">
+    <!-- Loop through the entries that were provided to us by the controller -->
+   
+    <?php for ($i = 0; $i <= 19; $i++) : ?>
+    <tr>    
+      <td>
+         <?php if ($this->escape(!is_null($this->items[$i]))) : ?>
+           <?= $this->items[$i] ?>
+         <? endif ?>
+      </td>
+    <?php if(count($this->items)>20) : ?>
+      <td>
+         <?php if ($this->escape(!is_null($this->items[$i+20]))) : ?>
+	   <?= $this->items[$i+20] ?>
+         <? endif ?>
+      </td>
+    <? endif ?>
+    <?php if(count($this->items)>40) : ?>
+      <td> 
+         <?php if ($this->escape(!is_null($this->items[$i+40]))) : ?>
+           <?= $this->items[$i+40] ?>
+         <? endif ?>
+      </td>
+    <? endif ?>
+    <?php if(count($this->items)>60) : ?>
+      <td>
+         <?php if ($this->escape(!is_null($this->items[$i+60]))) : ?>
+           <?= $this->items[$i+60] ?>
+         <? endif ?>
+      </td>
+    <? endif ?>
+    </tr>
+    <? endfor ?>
+</table>
+
+<?= $this->paginationControl($this->paginator, 'All', 'pagination.phtml'); ?> 

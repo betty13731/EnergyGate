@@ -1,8 +1,9 @@
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Services;
+using EnergyGate.Common.Contracts.DevicePolling;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
-using EnergyGate.Core.BusinessLogic.Extensions;
+using EnergyGate.DeviceFactory.Abstractions;
 using EnergyGate.WebApi;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,54 +17,63 @@ namespace EnergyGate.Clients.Common.Tests;
 public class SteampowerInputApiTests
 {
     [TestMethod]
-    public async Task SaveInput_ValidatesBeforeWritingAndWaitsForCompletion()
+    public async Task ManualReading_UsesPollingGatewayAndWaitsForWrite()
     {
-        var builder = WebApplication.CreateBuilder();
-        var input = new InputService();
-        builder.Services.AddSingleton<ISteampowerInputService>(input);
-        builder.Services.AddEnergyGateCoreServices(builder.Configuration);
+        var builder = DevelopmentTestApi.CreateBuilder();
+        var committed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var points = new SteampowerInputServiceTests.RecordingPointDataService { Completion = committed.Task };
+        builder.Services.AddSingleton<IPointDataService>(points);
         await using var app = builder.Build();
         app.MapEnergyGateApi();
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
+        Assert.AreSame(points, app.Services.GetRequiredService<IPointDataService>());
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         IDataGateway gateway = new HttpDataGateway(client);
+        using var legacy = await client.PostAsJsonAsync("api/steampower/inputs", new { });
+        Assert.AreEqual(HttpStatusCode.NotFound, legacy.StatusCode);
         var date = new DateTime(2026, 12, 11);
-        foreach (var (id, day, data) in new[] { (0, date, DataType.Power), (12, date.AddDays(1), DataType.Power), (12, date, DataType.None) })
+        var reading = DevicePollingResult.Create(DbCommandType.UpdatePower, ("@id", 12), ("@date", date), ("@data0", 1));
+        var poll = DevicePollingResult.Create(DbCommandType.InsertInquiry, ("@date", date));
+        var missingValue = DevicePollingResult.Create(DbCommandType.UpdatePower, ("@id", 12), ("@date", date));
+        using var incomplete = await client.PostAsJsonAsync("api/device-polling/batches", DevicePollingBatch.Create([missingValue]));
+        Assert.AreEqual(HttpStatusCode.BadRequest, incomplete.StatusCode);
+        foreach (var other in new[] { reading, poll })
         {
-            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(id, day, 1, data));
+            using var response = await client.PostAsJsonAsync("api/device-polling/batches", DevicePollingBatch.Create([reading, other]));
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        foreach (var (id, day) in new[] { (0, date), (12, date.AddDays(1)), (12, date.AddHours(1)) })
+        {
+            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(id, day, 1, DataType.Power));
             Assert.AreEqual(HttpStatusCode.BadRequest, error.StatusCode);
         }
-        using var missing = await client.PostAsJsonAsync("api/steampower/inputs", new { id = 12, date, data = DataType.Power });
-        Assert.AreEqual(HttpStatusCode.BadRequest, missing.StatusCode);
-        Assert.AreEqual(0, input.Calls);
-
-        var save = gateway.SaveInputAsync(12, date, 0, DataType.Energy);
-        await input.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => gateway.SaveInputAsync(12, date, 1, DataType.None));
+        Assert.IsNull(points.Command);
+        foreach (var invalid in new[] { date, date.AddMinutes(-5), date.AddDays(1).AddMinutes(-4) })
+        {
+            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(12, invalid, 0, DataType.Energy));
+            Assert.AreEqual(HttpStatusCode.BadRequest, error.StatusCode);
+        }
+        Assert.IsNull(points.Command);
+        var save = gateway.SaveInputAsync(12, date.AddMinutes(-4), 0, DataType.Energy);
+        await points.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.IsFalse(save.IsCompleted);
-        input.Committed.SetResult();
+        committed.SetResult(1);
         await save;
-        Assert.AreEqual((12, date, 0d, DataType.Energy), input.Last);
-
+        Assert.AreEqual(DbCommandType.UpdateEnergy, points.Command!.CommandType);
+        points.Completion = Task.FromException<int>(new DatabaseException());
         var failure = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(12, date, 2, DataType.Power));
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
-        Assert.AreEqual(2, input.Calls);
-    }
 
-    private class InputService : ISteampowerInputService
-    {
-        public int Calls;
-        public (int, DateTime, double, DataType) Last;
-        public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Committed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken cancellationToken = default)
-        {
-            Last = (id, date, value, data);
-            if (++Calls > 1) throw new DatabaseException();
-            Started.TrySetResult();
-            return Committed.Task.WaitAsync(cancellationToken);
-        }
+        points.Completion = Task.FromResult(1);
+        IPollingDataGateway direct = new DirectPollingDataGateway(null!, points);
+        await direct.SaveManualReadingAsync(12, date, 2, DataType.Power);
+        Assert.AreEqual(DbCommandType.UpdatePower, points.Command.CommandType);
+        var parameters = points.Command.Parameters!.Cast<DbParameter>().ToDictionary(p => p.ParameterName, p => p.Value);
+        Assert.AreEqual(2d, parameters["@data0"]);
+        Assert.AreEqual(date, parameters["@date"]);
+        Assert.AreEqual(12, parameters["@id"]);
     }
 
     private class DatabaseException : DbException { }

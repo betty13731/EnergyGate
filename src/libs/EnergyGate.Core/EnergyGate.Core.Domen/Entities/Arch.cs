@@ -14,6 +14,9 @@ public class Arch
     [Column("datetimestamp")]
     public DateTime Date { get; set; }
 
+    [Column("frozen")]
+    public string Frozen { get; set; } = "";
+
     [Column("datetimestamp_f")]
     public DateTime? DateF { get; set; }
     public virtual ICollection<ArchTreeSchema> ArchTreeSchemas { get; set; } = new List<ArchTreeSchema>();

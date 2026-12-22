@@ -10,16 +10,16 @@ public class EnergyDeviceFactory
 {
     private readonly ConnectFactory _connectFactory;
     private readonly AccPointFactory _pointFactory;
-    private readonly IDeviceDataGateway _deviceDataGateway;
-    public EnergyDeviceFactory(ConnectFactory connectFactory, AccPointFactory pointFactory, IDeviceDataGateway deviceDataGateway)
+    private readonly IPollingDataGateway _pollingDataGateway;
+    public EnergyDeviceFactory(ConnectFactory connectFactory, AccPointFactory pointFactory, IPollingDataGateway pollingDataGateway)
     {
         _connectFactory = connectFactory;
         _pointFactory = pointFactory;
-        _deviceDataGateway = deviceDataGateway;
+        _pollingDataGateway = pollingDataGateway;
     }
     public IVirtualPort? GetPortDevice(VirtualPortDto? portDTO)
     {
-        IVirtualPort? port = new VirtualDevice(portDTO, _connectFactory.GetConnect(portDTO), _deviceDataGateway);
+        IVirtualPort? port = new VirtualDevice(portDTO, _connectFactory.GetConnect(portDTO), _pollingDataGateway);
       
         var points = portDTO?.AccPoints.Select(p => _pointFactory.GetPointDevice(p)).ToList();
         port?.AddPoints(points);

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               x:Class="Steampower.Avalonia.Views.Dialogs.TemplateNodeEditorView">
     <ScrollViewer>
-        <Grid Margin="8" ColumnDefinitions="Auto,280" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+        <Grid Margin="4" ColumnDefinitions="Auto,260" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="3">
             <TextBlock Text="Наименование" VerticalAlignment="Center" />
             <TextBox Grid.Column="1" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Grid.Row="1" Text="Тип" VerticalAlignment="Center" />

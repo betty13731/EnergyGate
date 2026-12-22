@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -31,7 +31,7 @@ public partial class TemplatesView : UserControl
     {
         draggedNode = null;
         if (!e.GetCurrentPoint(TemplateTree).Properties.IsLeftButtonPressed) return;
-        if (FindAncestor<ToggleButton>(e.Source) is not null) return;
+        if (FindAncestor<Button>(e.Source) is not null) return;
         if (FindAncestor<TreeViewItem>(e.Source) is not { DataContext: NodeViewModel node }) return;
 
         draggedNode = node;
@@ -65,16 +65,24 @@ public partial class TemplatesView : UserControl
         if (!dragging) draggedNode = null;
     }
 
-    private void DragOver(object? sender, DragEventArgs e) =>
-        e.DragEffects = draggedNode is not null && FindAncestor<TreeViewItem>(e.Source) is not null
-            ? DragDropEffects.Move
-            : DragDropEffects.None;
+    private void DragOver(object? sender, DragEventArgs e)
+    {
+        if (draggedNode is null || DataContext is not TemplatesViewModel viewModel)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        var target = FindAncestor<TreeViewItem>(e.Source)?.DataContext as NodeViewModel;
+        var request = new NodeMoveRequest(draggedNode, target);
+        e.DragEffects = viewModel.MoveNodeCommand.CanExecute(request) ? DragDropEffects.Move : DragDropEffects.None;
+    }
 
     private void Drop(object? sender, DragEventArgs e)
     {
-        if (draggedNode is null || FindAncestor<TreeViewItem>(e.Source) is not { DataContext: NodeViewModel target }) return;
-        if (DataContext is not TemplatesViewModel viewModel) return;
+        if (draggedNode is null || DataContext is not TemplatesViewModel viewModel) return;
 
+        var target = FindAncestor<TreeViewItem>(e.Source)?.DataContext as NodeViewModel;
         var request = new NodeMoveRequest(draggedNode, target);
         if (viewModel.MoveNodeCommand.CanExecute(request))
             viewModel.MoveNodeCommand.Execute(request);

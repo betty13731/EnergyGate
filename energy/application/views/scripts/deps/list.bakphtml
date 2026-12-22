@@ -1,0 +1,144 @@
+<script type="text/javascript">
+function getVolume() {
+			// create a new instance of a Calendar
+		
+		  date = "<?php echo $this->dts ?>";
+      dijit.byId('foo1').value = date;
+      console.log("<?php echo date('Y',strtotime($this->dts)) ?>","<?php echo date('m',strtotime($this->dts)) ?>","<?php echo date('d',strtotime($this->dts)) ?>");
+      var calendar = new dojox.widget.DailyCalendar({
+        value: new Date("<?php echo date('Y',strtotime($this->dts)) ?>","<?php echo date('m',strtotime($this->dts)) ?>"-1,"<?php echo date('d',strtotime($this->dts)) ?>"), 
+        onValueSelected: function(){
+					// when the value changes, hide the popup 
+					// and set a value to our input 
+					dijit.popup.close(calendar);
+					
+					this._pushChangeTo.value = dojo.date.locale.format(this.value, {datePattern: "yyyy-MM-dd", selector: "date"});
+					console.log(this._pushChangeTo.value);
+				   window.location.href = '<?= $this->url(array("controller"=>"deps","action"=>"list"),"default", true) ?>'+'/dts/'+document.getElementById('foo1').value;
+				},
+				destroy: function(){
+					// avoid leaving a ref in object for IE
+					delete this._pushChangeTo;
+					this.inherited(arguments);
+				}
+			});
+	
+			dojo.extend(dojo.NodeList, {
+				// the guts of the "plugin"
+				addPicker: function(args){
+					// summary: A method to add a popup calendar to some input. Only inputs are
+					// supported currently. 
+					//
+					// args: Object?
+					// unused, reserved for object-hash of possible params
+					//
+					// example:
+					// | dojo.query("input.needsCalendar").addPicker().removeClass(".needsCalendar");
+					//
+				
+					this.forEach(function(n){
+						
+						// add an image after the input we're targeting for clickage, unless it has 
+						// the class "hasIcon"
+						var img;	
+            n.value = date;	
+						console.log(n.value);
+						if(dojo.hasClass(n, "hasIcon")){
+							
+							// this only supports for="" and ID's. the target must have an id, and the
+							// intended icon must have a for="thatId". it has to be an image in this example.
+							var id = n.id;
+							
+							img = dojo.query("img[for='" + id + "']")[0]; // fails violently
+							console.log(img);
+						}else{
+							
+							// create and place the image. no class="hasIcon" found. 
+							img = dojo.doc.createElement('img');
+							dojo.attr(img, {
+								// change this to something better:
+								src:"http://stpe/main/energy/css/images/calendar.png", 
+								alt:"календарь",
+								style:{ cursor:"pointer" }
+							});
+							
+							dojo.place(img, n, "after");
+						//	console.log(n,img);
+							// in Dojo 1.3 use this instead of above:
+							// dojo.create("img", { 
+							//		src:"calendar.png",
+							//		alt:"celendar",
+							//		style:{ cursor:"pointer" } 
+							// }, n, "after");
+						}
+						
+						dojo.connect(img, "onclick", function(e){
+							// tell popup which id to send onChange value to
+							calendar._pushChangeTo = n; 
+							console.log(n.value);
+							// and open the popup below the targeted input
+							dijit.popup.open({ 
+								popup: calendar,
+								around: n
+							});
+						})
+						
+					});
+					return this; // dojo.NodeList
+				}
+			});
+			
+			// one line of code:
+			dojo.query(".datePicker").addPicker();
+  
+ }   
+    dojo.addOnLoad(getVolume);
+</script>
+<div id="title">
+  <div id="caption">СПП (цеха):</div>
+   <div id="toolbar">
+    <table>
+     <tr>
+      <td><strong> По : <?= $this->dts?>
+	       	<input class="datePicker" id="foo1" dojoType="dijit.form.TextBox" name="foo1" type="hidden"/> 
+          </strong>
+      </td>
+     </tr>
+    </table>
+   </div>
+</div>
+  <table class="table_main">
+   <tr>
+       <th>СПП (цеха) (Потребитель)</th><th>Приборы</th> <th>ID/СА</th> <th>MВт</th>
+   </tr>
+   <?php foreach ($this->paginator as $entry): ?>
+    <tr>
+     <td><a><strong><?= $entry["group_name"] ?></strong></a></div></td>
+     <td style="text-align:center"><a><strong><?= $entry["count"] ?></strong></a></td><td></td>
+     <td style="text-align:right"><strong><?= $this->showKB($entry["itog"]) ?></strong></td>  
+    </tr>
+         <?php foreach ($entry["devices"] as $device): ?>
+ <td> </td>
+         <td>
+          <div id="tree_<?= $device["device"] ?>">
+         <?php if ($device["sign"] === "+" ) : ?>
+           <IMG SRC="<?= $this->baseUrl() ?>/css/images/add.png" ALT="+" WIDTH=16 HEIGHT=16>
+        <?php else:  ?>
+           <IMG SRC="<?= $this->baseUrl() ?>/css/images/delete.png" ALT="-" WIDTH=16 HEIGHT=16>
+         <?php  endif ?>
+         <a > <?= $device["caption"] ?></a></div> 
+         <div dojoType="dijit.Tooltip" connectId="tree_<?= $device["device"] ?>" position="below">
+          <?= $device["error"] ?>
+        </div>    
+    </td>        
+         <td style="text-align:center"><a><?= $device["device"] ?> / <?= $device["addr"] ?></a></td>
+         <td style="text-align:right"><?= $this->showKB($device["ap"]+$device["cnt"]) ?></td>
+         </tr>
+         <?php endforeach ?>  
+    <?php endforeach ?>
+</table>
+<?= $this->paginationControl($this->paginator, 'All', 'pagination.phtml'); ?>
+
+                                                                           
+                                                                          
+                                                                         

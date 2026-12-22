@@ -13,6 +13,8 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 public class ArchivePeriodNotFoundException() : InvalidOperationException(
     "Для периода нет записи в archs. Сначала сформируйте расчёт через кнопку проверки архива.");
 
+public class ArchiveFrozenException() : InvalidOperationException("Архив защищён. Сначала снимите защиту.");
+
 public class ArchiveDataService : IArchiveDataService
 {
     private static readonly Expression<Func<TreeSchema, TreeSchemaDto>> TreeSchemaDtoProjection = item => new TreeSchemaDto
@@ -53,17 +55,45 @@ public class ArchiveDataService : IArchiveDataService
             .AnyAsync(item => item.Choice == choice && item.Date == date.Date, cancellationToken);
     }
 
+    public async Task<bool?> GetArchiveProtectionAsync(ArchivePeriod choice, DateTime date, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.ArchTreeSchema.Where(row => row.Choice == choice && row.Date == date.Date)
+            .Select(row => (bool?)(row.Archive!.Frozen != "")).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task SetArchiveFrozenAsync(ArchivePeriod choice, DateTime date, bool frozen, CancellationToken cancellationToken) =>
+        ExecuteArchiveTransactionAsync(async context =>
+        {
+            var header = await LockHeaderAsync(context, choice, date, cancellationToken)
+                ?? throw new ArchivePeriodNotFoundException();
+            if (!await context.ArchTreeSchema.AnyAsync(row => row.Choice == choice && row.Date == date.Date, cancellationToken))
+                throw new ArchivePeriodNotFoundException();
+            header.Frozen = frozen ? "Y" : "";
+            await context.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+
+    private static async Task<Arch?> LockHeaderAsync(ArchivesContext context, ArchivePeriod choice, DateTime date,
+        CancellationToken cancellationToken, bool requireWritable = false)
+    {
+        var query = context.Archs.Where(row => row.Choice == choice && row.Date == date.Date);
+        if (context.Database.IsMySql())
+        {
+            var code = choice == ArchivePeriod.FirstDecade ? "d1" : choice == ArchivePeriod.SecondDecade ? "d2" : "m";
+            query = context.Archs.FromSql($"SELECT * FROM archs WHERE choice = {code} AND datetimestamp = {date.Date} FOR UPDATE");
+        }
+        var header = (await query.AsTracking().ToListAsync(cancellationToken)).SingleOrDefault();
+        if (requireWritable && header is { Frozen.Length: > 0 }) throw new ArchiveFrozenException();
+        return header;
+    }
+
     public async Task<IReadOnlyList<ArchiveTreeDataDto>> GetCurrentTreeAsync(
         bool templatesOnly,
         CancellationToken cancellationToken = default)
     {
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.TreeSchema.AsNoTracking();
-        if (templatesOnly)
-            query = query.Where(item => item.DocId == DocumentType.BalanceTemplate || item.DocId == DocumentType.SppTemplate);
-
-        return await query
-            .OrderBy(item => item.Parent).ThenBy(item => item.Id)
+        var rows = await LoadSchemaAsync(cancellationToken);
+        return rows.Where(item => !templatesOnly || item.DocId is DocumentType.BalanceTemplate
+                or DocumentType.SppTemplate or DocumentType.BalanceTotal)
             .Select(item => new ArchiveTreeDataDto
             {
                 Id = item.Id,
@@ -78,22 +108,51 @@ public class ArchiveDataService : IArchiveDataService
                 Tag = item.Tag,
                 Koe = item.Koe
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
+    }
+
+    // Один снимок на фабрику архивной БД. Изменяемые DTO расчёта создаются отдельно.
+    private readonly SemaphoreSlim schemaGate = new(1, 1);
+    private (string Version, List<TreeSchemaDto> Rows)? schema;
+
+    private async Task<List<TreeSchemaDto>> LoadSchemaAsync(CancellationToken token)
+    {
+        await schemaGate.WaitAsync(token);
+        try
+        {
+            await using var context = await contextFactory.CreateDbContextAsync(token);
+            var query = context.TreeSchema.AsNoTracking().OrderBy(r => r.Parent).ThenBy(r => r.Id)
+                .Select(TreeSchemaDtoProjection);
+            if (context.Database.GetDbConnection() is not MySqlConnector.MySqlConnection)
+                return await query.ToListAsync(token);
+
+            // Проверяем также изменения, сделанные другим клиентом или напрямую в MySQL.
+            Task<string> VersionAsync() => context.Database.SqlQueryRaw<string>("""
+                SELECT COALESCE(SHA2(JSON_ARRAYAGG(JSON_ARRAY(id,name,type,parent,sign,type_id,
+                    type_id_t,doc_id,koe,tag,chart,kod_1c)),256),'empty') AS `Value` FROM tree_schema
+                """).SingleAsync(token);
+
+            if (schema is { } cached && cached.Version == await VersionAsync()) return cached.Rows;
+            return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+                var version = await VersionAsync();
+                var rows = await query.ToListAsync(token);
+                await transaction.CommitAsync(token);
+                schema = (version, rows);
+                return rows;
+            });
+        }
+        finally { schemaGate.Release(); }
     }
 
     public async Task<IReadOnlyList<TreeSchemaDto>> GetTreeSchemaAsync(
         DocumentType? documentType = null,
         CancellationToken cancellationToken = default)
     {
-        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.TreeSchema.AsNoTracking();
-        if (documentType is not null)
-            query = query.Where(item => item.DocId == documentType.Value);
-
-        return await query
-            .OrderBy(item => item.DocId).ThenBy(item => item.Parent).ThenBy(item => item.Id)
-            .Select(TreeSchemaDtoProjection)
-            .ToListAsync(cancellationToken);
+        var rows = await LoadSchemaAsync(cancellationToken);
+        return rows.Where(item => documentType is null || item.DocId == documentType.Value)
+            .OrderBy(item => item.DocId).Select(item => item.Copy()).ToList();
     }
 
     public async Task<TreeSchemaDto?> GetTreeSchemaByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -204,10 +263,7 @@ public class ArchiveDataService : IArchiveDataService
         CancellationToken cancellationToken = default) =>
         ExecuteArchiveTransactionAsync(async context =>
         {
-            var archiveExists = await context.Archs.AnyAsync(
-                item => item.Choice == choice && item.Date == date.Date,
-                cancellationToken);
-            if (!archiveExists)
+            if (await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true) is null)
                 context.Archs.Add(new Arch { Choice = choice, Date = date.Date, DateF = DateTime.Now });
 
             foreach (var level in rows.OrderBy(item => item.Level).GroupBy(item => item.Level))
@@ -224,10 +280,7 @@ public class ArchiveDataService : IArchiveDataService
         CancellationToken cancellationToken = default) =>
         ExecuteArchiveTransactionAsync(async context =>
         {
-            var archiveExists = await context.Archs.AsNoTracking().AnyAsync(
-                item => item.Choice == choice && item.Date == date.Date,
-                cancellationToken);
-            if (!archiveExists)
+            if (await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true) is null)
                 throw new ArchivePeriodNotFoundException();
 
             await DeleteArchiveTreeRowsAsync(context, choice, date, cancellationToken);
@@ -246,6 +299,7 @@ public class ArchiveDataService : IArchiveDataService
         var deleted = 0;
         await ExecuteArchiveTransactionAsync(async context =>
         {
+            await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true);
             deleted = await DeleteArchiveTreeRowsAsync(context, choice, date, cancellationToken);
             await context.Archs
                 .Where(item => item.Choice == choice && item.Date == date.Date)

@@ -4,7 +4,6 @@ using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.Messages.Dialogs;
 using EnergyGate.Clients.Common.Messages.Steampower;
-using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Dialogs;
 using EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs;
@@ -13,25 +12,10 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.Clients.Common.Services.Steampower;
 
-public class DialogService(IMessenger messenger, IClipboardService? clipboardService = null) : IDialogService
+public class DialogService(IMessenger messenger) : IDialogService
 {
     public Task<string?> SelectFileAsync(string fileName) =>
         SendAsync<SelectReportFileRequest, string?>(new SelectReportFileRequest(fileName));
-
-    public async Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows)
-    {
-        var request = new ShowReportPreviewRequest(title, columns, rows);
-        _ = await SendAsync<ShowReportPreviewRequest, bool>(request);
-    }
-
-    public async Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows)
-    {
-        var request = new ShowReportPreviewRequest(title, columns, rows);
-        _ = await SendAsync<ShowReportPreviewRequest, bool>(request);
-    }
-
-    public Task ShowAsync(PointStateAuditReport report) =>
-        ShowDialogAsync(new PointStateAuditViewModel(report, clipboardService));
 
     public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow) =>
         _ = await SendAsync<RunCalculationWorkflowRequest, bool>(new RunCalculationWorkflowRequest(title, stages, precheck, workflow));

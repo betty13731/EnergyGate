@@ -8,14 +8,11 @@ namespace EnergyGate.Clients.Common.Tests;
 public class CalculationWorkflowViewModelTests
 {
     [TestMethod]
-    public void ChangingDeleteOption_DoesNotRecreateStructureOptions()
+    public void ChangingChoice_DoesNotRecreateStructureOptions()
     {
         var viewModel = CreateViewModel();
         var options = viewModel.StructureOptions;
         viewModel.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
-
-        viewModel.ReplaceArchive = true;
-        viewModel.ReplaceArchive = false;
 
         Assert.AreSame(options, viewModel.StructureOptions);
         Assert.AreEqual(3, viewModel.StructureOptions.Count);
@@ -23,14 +20,28 @@ public class CalculationWorkflowViewModelTests
     }
 
     [TestMethod]
-    public void SelectingArchivedStructureClearsReplacement()
+    public async Task NewArchiveOffersSaveOnce()
     {
-        var viewModel = CreateViewModel();
-        viewModel.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
-        viewModel.ReplaceArchive = true;
-        viewModel.SelectedStructureChoice = CalculationStructureChoice.StoredArchive;
-        Assert.IsFalse(viewModel.ReplaceArchive);
-        Assert.IsTrue(viewModel.CanBegin);
+        var vm = new CalculationWorkflowViewModel("Расчёт", [], new(false, false, false),
+            _ => Task.CompletedTask, new SynchronizationContext());
+        var response = vm.ConfirmAsync("Сохранить новый архив?", "Сохранить?");
+        Assert.AreEqual("Сохранить расчёт", vm.ConfirmYesText);
+        Assert.IsFalse(vm.IsArchiveReplacement);
+        vm.ConfirmYesCommand.Execute(null);
+        Assert.IsTrue(await response.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.IsFalse(vm.IsConfirming);
+    }
+
+    [TestMethod]
+    public async Task FrozenArchiveOpensStoredCalculationWithoutChoice()
+    {
+        CalculationStructureChoice? opened = null;
+        var vm = new CalculationWorkflowViewModel("Расчёт", [], new(true, false, false, true),
+            session => { opened = session.StructureChoice; return Task.CompletedTask; }, new SynchronizationContext());
+        Assert.IsFalse(vm.CanStart);
+        Assert.AreEqual(1, vm.StructureOptions.Count);
+        await vm.RunWhenReadyAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.AreEqual(CalculationStructureChoice.StoredArchive, opened);
     }
 
     private static CalculationWorkflowViewModel CreateViewModel() => new(

@@ -25,8 +25,8 @@ public class ClientService(
     public Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(CancellationToken cancellationToken = default) =>
         gateway.CheckDatabaseAvailabilityAsync(DatabaseAvailabilityScope.All, cancellationToken);
 
-    public async Task<IReadOnlyList<VirtualPortDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
-        await gateway.VirtualPorts.GetPortsWithCounterCountsAsync(cancellationToken);
+    public Task<IReadOnlyList<VirtualPortDto>> GetVirtualPortsAsync(CancellationToken cancellationToken = default) =>
+        gateway.VirtualPorts.GetPortsWithCounterCountsAsync(cancellationToken);
 
     public IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.CheckPortAvailabilityAsync(cancellationToken);
@@ -37,46 +37,8 @@ public class ClientService(
     public Task ApplyPortCoordinatesAsync(int portId, PortCoordinatesAction action, SchematicPortCoordinates? coordinates, CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.ApplyPortCoordinatesAsync(portId, action, coordinates, cancellationToken);
 
-    public Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-        gateway.ArchiveExistsAsync(period, cancellationToken);
-
     public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
         calculationWorkflowService.PrecheckPeriodAsync(period, cancellationToken);
-
-    public async Task<CalculationAuditReport> AuditArchiveCalculationAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false)
-    {
-        return await gateway.AuditArchiveCalculationAsync(period, ct, forceReload);
-    }
-
-    public Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.AuditArchivePointStateAsync(period, ct);
-
-    public async Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false, bool saveNewArchive = false, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree)
-    {
-        var result = await gateway.LoadWorkspaceDataAsync(period, ct, forceReload, saveNewArchive, structureChoice);
-        return (result.Workspace.Select(ClientMapper.ToWorkspaceModel).ToList(), result.Templates.Select(ClientMapper.ToTemplateModel).ToList());
-    }
-
-    public async Task<IReadOnlyList<DailyMeasurementModel>> LoadDailyMeasurementsAsync(ReportPeriod period, CancellationToken ct = default, bool forceReload = false)
-    {
-        return (await gateway.LoadDailyMeasurementsAsync(period, ct, forceReload))
-            .Select(ClientMapper.ToDailyMeasurementModel)
-            .ToList();
-    }
-    public Task SaveArchiveTreeAsync(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period, CancellationToken ct = default) =>
-        gateway.SaveArchiveTreeAsync(nodes.Select(ClientMapper.ToDto).ToList(), period, ct);
-
-    public Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.DeleteArchiveTreeAsync(period, ct);
-
-    public Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.Steampower.DeleteArchiveTreeDataAsync(period, ct);
-
-    public Task ClearCalculationCacheAsync(CancellationToken ct = default) =>
-        calculationWorkflowService.ClearCalculationCacheAsync(ct);
-
-    public Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken ct = default) =>
-        gateway.Steampower.ClearPeriodCalculationCacheAsync(period, ct);
 
     public async Task<TemplateNodeModel?> CreateTemplateNodeAsync(DocumentType documentType, int parentId, int? sourceNodeId, string name, ObjectType type, string sign, int? typeId, int? typeIdT, double? koe, string? code1C = null, CancellationToken ct = default)
     {
@@ -105,11 +67,8 @@ public class ClientService(
         }, ct);
         if (result is null) throw new InvalidOperationException($"Шаблонный узел {node.Id} не найден.");
     }
-    public async Task<bool> DeleteTemplateNodeAsync(DocumentType documentType, int id, CancellationToken ct = default)
-    {
-        var deleted = await gateway.TreeSchema.DeleteAsync(documentType, id, ct);
-        return deleted;
-    }
+    public Task<bool> DeleteTemplateNodeAsync(DocumentType documentType, int id, CancellationToken ct = default) =>
+        gateway.TreeSchema.DeleteAsync(documentType, id, ct);
     public async Task<IReadOnlyList<TemplateNodeModel>> GetTemplateNodeChildrenAsync(DocumentType documentType, int parentId, CancellationToken ct = default) =>
         (await gateway.TreeSchema.GetChildrenAsync(documentType, parentId, ct)).Select(item => ClientMapper.ToTemplateModel(new MeasurementNodeDto
         {
@@ -117,10 +76,11 @@ public class ClientService(
             TypeId = item.TypeId ?? 0, TypeIdT = item.TypeIdT ?? 0, Sign = ClientMapper.ToDisplaySign(item.Sign),
             Code1C = item.Kod1C ?? string.Empty, Koe = item.Koe
         })).ToList();
-    public async Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken ct = default)
-    {
-        await gateway.SaveInputAsync(id, date, value, data, ct);
-    }
+    public Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken ct = default) =>
+        gateway.LoadInputWorkspaceAsync(period, ct);
+
+    public Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken ct = default) =>
+        gateway.SaveInputAsync(id, date, value, data, ct);
     public async Task MoveTemplateNodeAsync(int id, int parentId, CancellationToken ct = default)
     {
         var current = await gateway.TreeSchema.GetByIdAsync(id, ct);

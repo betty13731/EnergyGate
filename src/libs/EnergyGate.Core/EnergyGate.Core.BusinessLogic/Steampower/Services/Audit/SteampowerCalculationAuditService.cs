@@ -7,10 +7,9 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class SteampowerCalculationAuditService(
-    ISteampowerCalculationCache calculationCache,
     ISteampowerWorkspaceDataService workspaceDataService,
-    ISteampowerArchivedWorkspaceRecalculationService archivedWorkspaceRecalculationService,
-    ISteampowerArchiveComparisonService archiveComparisonService) : ISteampowerCalculationAuditService
+    IArchivedWorkspaceRecalculationService archivedWorkspaceRecalculationService,
+    IArchiveComparisonService archiveComparisonService) : ISteampowerCalculationAuditService
 {
     public async Task<PointStateAuditReport> AuditArchivePointStateAsync(
         ReportPeriod period,
@@ -24,30 +23,14 @@ public class SteampowerCalculationAuditService(
             nodes.Count > 0,
             nodes.Count > 0 ? archiveComparisonService.CompareArchivedPointState(nodes, points) : [],
             DateTime.UtcNow);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.PointStateAudit(period), report, cancellationToken);
         return report;
     }
 
-    public async Task<CalculationAuditReport> AuditArchiveCalculationAsync(
-        ReportPeriod period,
-        CancellationToken cancellationToken = default,
-        bool forceReload = false)
-    {
-        var cacheKey = SteampowerCacheKeys.GetAudit(period);
-        if (!forceReload && await calculationCache.TryGetPermanentAsync<CalculationAuditReport>(cacheKey, cancellationToken) is { } cached)
-            return cached with { PointStateChanges = null };
-
-        var snapshot = await workspaceDataService.CreateCalculationRunSnapshotAsync(
-            period, CalculationStructureChoice.ArchivedTree, cancellationToken);
-        return await AuditArchiveCalculationFromSnapshotAsync(snapshot, cancellationToken);
-    }
-
     public async Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(
-        SteampowerCalculationRunSnapshot snapshot,
+        CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
         var period = snapshot.Period;
-        var cacheKey = SteampowerCacheKeys.GetAudit(period);
 
         var process = new List<string> { $"Проверка периода {period.Choice} / {period.Date:yyyy-MM-dd}; режим только чтение." };
         var archived = snapshot.ArchiveFound;
@@ -56,35 +39,27 @@ public class SteampowerCalculationAuditService(
             process.Add("Архивный снимок отсутствует; для этой проверки загрузка структуры из tree_schema не заменяет архивный baseline.");
             var missing = new CalculationAuditReport(period.Date, period.Choice.ToString(), false, process, []);
             missing = await WriteAuditReportAsync(missing, cancellationToken);
-            await calculationCache.StoreAsync(cacheKey, missing, cancellationToken);
             return missing;
         }
         if (!snapshot.MeasurementsLoaded)
             throw new InvalidOperationException("Показания расчётного запуска не загружены для сверки архива.");
 
         process.Add($"Загружена структура arch_tree_schema: {snapshot.ArchivedWorkspace.Count} строк.");
-        var archivedWorkspace = new SteampowerWorkspaceCacheEntry(
-            snapshot.ArchivedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList());
-        await calculationCache.StoreAsync(SteampowerCacheKeys.ArchivedWorkspace(period), archivedWorkspace, cancellationToken);
+        if (snapshot.IsFrozen)
+            return new CalculationAuditReport(period.Date, period.Choice.ToString(), true, process, [],
+                PointStateChanges: archiveComparisonService.CompareArchivedPointState(snapshot.ArchivedWorkspace, snapshot.DevicePoints));
         var reconciliation = archivedWorkspaceRecalculationService.Reconcile(snapshot);
         var pointStateChanges = reconciliation.PointStateChanges;
-        var pointStateReport = new PointStateAuditReport(period.Date, period.Choice.ToString(), true, pointStateChanges, DateTime.UtcNow);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.PointStateAudit(period), pointStateReport, cancellationToken);
         var pointStateDifferenceCount = pointStateChanges.Count(row => row.IsDifference);
         process.Add("Показания power и граничные energy загружены из источника данных; структура архива не изменялась.");
         process.Add("Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
         process.Add($"Сверены показания Energy/Power точек: расхождений {reconciliation.Rows.Count(row => row.IsDifference && row.IsPointPeriodMeasurement)} из {reconciliation.Rows.Count(row => row.IsPointPeriodMeasurement)} полей.");
-        await calculationCache.StoreAsync(
-            SteampowerCacheKeys.CalculatedWorkspace(period),
-            new SteampowerWorkspaceCacheEntry(reconciliation.CalculatedWorkspace),
-            cancellationToken);
 
         var rows = reconciliation.Rows;
         process.Add($"Сверено {rows.Count} значений по счётчикам и расчётным строкам; расхождений: {rows.Count(row => row.IsDifference)}, предупреждений: {rows.Count(row => row.IsWarning)}.");
         process.Add($"Состояние точек: расхождений {pointStateDifferenceCount}, предупреждений {pointStateChanges.Count - pointStateDifferenceCount}.");
         var report = new CalculationAuditReport(period.Date, period.Choice.ToString(), true, process, rows, PointStateChanges: pointStateChanges);
         report = await WriteAuditReportAsync(report, cancellationToken);
-        await calculationCache.StoreAsync(cacheKey, report with { PointStateChanges = null }, cancellationToken);
         return report;
     }
 
@@ -112,7 +87,7 @@ public class SteampowerCalculationAuditService(
         markdown.AppendLine("|---:|---|---|---|---:|---:|---:|---|");
         foreach (var row in report.Rows)
         {
-            markdown.AppendLine($"| {row.NodeId} | {row.DocumentType} | {row.NodeName.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ")} | {row.Field} | {SteampowerAuditValueFormatter.FormatAuditValue(row.ArchivedValue)} | {SteampowerAuditValueFormatter.FormatAuditValue(row.RecalculatedValue)} | {SteampowerAuditValueFormatter.FormatAuditValue(row.Difference)} | {row.Status} |");
+            markdown.AppendLine($"| {row.NodeId} | {row.DocumentType} | {row.NodeName.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ")} | {row.Field} | {AuditValueFormatter.FormatAuditValue(row.ArchivedValue)} | {AuditValueFormatter.FormatAuditValue(row.RecalculatedValue)} | {AuditValueFormatter.FormatAuditValue(row.Difference)} | {row.Status} |");
         }
         await File.WriteAllTextAsync(path, markdown.ToString(), new UTF8Encoding(false), cancellationToken);
         return report with { ReportPath = path };

@@ -9,6 +9,8 @@ namespace EnergyGate.Clients.Common.Services.Steampower;
 
 internal static class ClientMapper
 {
+    internal static string ToDisplaySign(string? sign) => sign switch { "in" => "+", "out" => "-", "spr" => "__", _ => sign ?? string.Empty };
+
     internal static SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage) => new()
     {
         Period = period,
@@ -17,14 +19,11 @@ internal static class ClientMapper
         DailyMeasurements = result.DailyMeasurements.Select(ToDailyMeasurementModel).ToList(),
         HasArchive = result.HasArchive,
         StructureChoice = result.StructureChoice,
-        RecalculateArchived = result.StructureChoice != CalculationStructureChoice.StoredArchive,
         SaveNewArchive = result.SaveNewArchive,
-        HasDifferences = result.Differences > 0,
+        Audit = result.Audit,
         Differences = result.Differences,
         PointChanges = result.PointChanges,
         Warnings = result.Warnings,
-        DeletedArchiveRows = result.DeletedArchiveRows,
-        PeriodCacheCleared = result.PeriodCacheCleared,
         SummaryMessage = summaryMessage
     };
 
@@ -58,8 +57,6 @@ internal static class ClientMapper
         CalculatedConsumption = row.CalculatedConsumption,
         ConstantPerHour = row.ConstantPerHour
     };
-
-    internal static string ToDisplaySign(string? sign) => sign switch { "in" => "+", "out" => "-", "spr" => "__", _ => sign ?? string.Empty };
 
     internal static WorkspaceNodeModel ToWorkspaceModel(MeasurementNodeDto source) => new()
     {

@@ -10,7 +10,7 @@ namespace EnergyGate.Clients.Common.Tests;
 public class SteampowerWorkspaceServiceTests
 {
     [TestMethod]
-    public async Task LoadWorkspaceDataAsync_CurrentTreeLoadsPointsAndCachesWorkspace()
+    public async Task LoadWorkspaceDataFromSnapshotAsync_CurrentTreeLoadsPointsAndTemplates()
     {
         var workspace = new List<MeasurementNodeDto>
         {
@@ -21,25 +21,19 @@ public class SteampowerWorkspaceServiceTests
             new() { Id = 2, Name = "Template", Type = ObjectType.Group, DocId = DocumentType.BalanceTemplate }
         };
         var workspaceData = new RecordingWorkspaceDataService(workspace, templates);
-        var cache = new RecordingCalculationCache();
         var service = new SteampowerWorkspaceService(
-            cache,
             new UnusedArchiveSnapshotService(),
             workspaceData,
             new UnusedArchivedWorkspaceRecalculationService());
 
-        var result = await service.LoadWorkspaceDataAsync(
-            new ReportPeriod(new DateTime(2026, 12, 4), ArchivePeriod.Monthly),
-            forceReload: true,
-            saveNewArchive: false,
-            structureChoice: CalculationStructureChoice.CurrentTree);
+        var snapshot = await workspaceData.CreateCalculationRunSnapshotAsync(
+            new ReportPeriod(new DateTime(2026, 12, 4), ArchivePeriod.Monthly), CalculationStructureChoice.CurrentTree);
+        var result = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot, saveNewArchive: false);
 
         Assert.AreEqual(workspace[0].Id, result.Workspace.Single().Id);
         Assert.AreEqual(templates[0].Id, result.Templates.Single().Id);
         Assert.IsTrue(workspaceData.ForceCurrentTree);
         Assert.AreEqual(1, workspaceData.PointDataLoadCount);
-        Assert.AreEqual(1, cache.StoredValues.Count);
-        Assert.IsTrue(cache.StoredValues.Single().Key.Contains("current-tree-workspace-v2", StringComparison.Ordinal));
     }
 
     private sealed class RecordingWorkspaceDataService(
@@ -49,20 +43,22 @@ public class SteampowerWorkspaceServiceTests
         public bool ForceCurrentTree { get; private set; }
         public int PointDataLoadCount { get; private set; }
 
-        public Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
+        public Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<CalculationSnapshot> CreateCalculationRunSnapshotAsync(
             ReportPeriod period,
             CalculationStructureChoice structureChoice,
             CancellationToken cancellationToken = default)
         {
             ForceCurrentTree = structureChoice == CalculationStructureChoice.CurrentTree;
-            return Task.FromResult(new SteampowerCalculationRunSnapshot(period, structureChoice, false)
+            return Task.FromResult(new CalculationSnapshot(period, structureChoice, false)
             {
                 CurrentWorkspace = workspace, Templates = templates, MeasurementsLoaded = true
             });
         }
 
         public Task LoadCurrentCalculationRunDataAsync(
-            SteampowerCalculationRunSnapshot snapshot,
+            CalculationSnapshot snapshot,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<IReadOnlyList<SteampowerDevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken = default) =>
@@ -77,7 +73,7 @@ public class SteampowerWorkspaceServiceTests
         public void LoadCurrentPointDataFromSnapshot(
             List<MeasurementNodeDto> nodes,
             ReportPeriod period,
-            SteampowerCalculationRunSnapshot snapshot) => PointDataLoadCount++;
+            CalculationSnapshot snapshot) => PointDataLoadCount++;
 
         public void LoadDeviceMetadata(IEnumerable<SteampowerDevicePoint> points, List<MeasurementNodeDto> nodes) { }
         public void ApplyCurrentDeviceMetadataToArchivedNodes(IEnumerable<SteampowerDevicePoint> points, IEnumerable<MeasurementNodeDto> nodes) =>
@@ -90,44 +86,18 @@ public class SteampowerWorkspaceServiceTests
         public string GetComPort(SteampowerDevicePoint device) => throw new NotSupportedException();
     }
 
-    private sealed class RecordingCalculationCache : ISteampowerCalculationCache
-    {
-        public Dictionary<string, object> StoredValues { get; } = [];
-
-        public Task<T?> TryGetAsync<T>(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>
-            Task.FromResult<T?>(default);
-
-        public Task<T?> TryGetPermanentAsync<T>(string key, CancellationToken cancellationToken) =>
-            Task.FromResult<T?>(default);
-
-        public Task StoreAsync<T>(string key, T value, CancellationToken cancellationToken)
-        {
-            StoredValues[key] = value!;
-            return Task.CompletedTask;
-        }
-
-        public Task RemoveAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken) => Task.CompletedTask;
-        public Task ClearAllAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-    }
-
-    private sealed class UnusedArchiveSnapshotService : ISteampowerArchiveSnapshotService
+    private sealed class UnusedArchiveSnapshotService : IArchiveSnapshotService
     {
         public Task SaveArchiveSnapshotAsync(IReadOnlyList<MeasurementNodeDto> nodes, ReportPeriod period, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public Task ReplaceArchiveTreeAsync(IReadOnlyList<MeasurementNodeDto> nodes, ReportPeriod period, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-        public Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class UnusedArchivedWorkspaceRecalculationService : ISteampowerArchivedWorkspaceRecalculationService
+    private sealed class UnusedArchivedWorkspaceRecalculationService : IArchivedWorkspaceRecalculationService
     {
-        public SteampowerCalculationRunReconciliation Reconcile(SteampowerCalculationRunSnapshot snapshot) =>
+        public CalculationReconciliation Reconcile(CalculationSnapshot snapshot) =>
             throw new NotSupportedException();
     }
 }

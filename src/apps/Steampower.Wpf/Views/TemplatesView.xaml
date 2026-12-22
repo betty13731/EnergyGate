@@ -5,6 +5,7 @@
              xmlns:views="clr-namespace:Steampower.Wpf.Views">
     <UserControl.Resources>
         <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource LargeExpandTreeViewItemStyle}">
+            <Setter Property="Visibility" Value="{Binding VisibleInAudit, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Setter Property="AlternationCount" Value="2" />
             <Setter Property="Background" Value="White" />
             <Setter Property="FontWeight" Value="{Binding Converter={StaticResource ReportRowFontWeightConverter}}" />
@@ -22,6 +23,7 @@
         </Style>
         <HierarchicalDataTemplate x:Key="CalculationTemplate" DataType="{x:Type local:NodeViewModel}" ItemsSource="{Binding Children}">
             <StackPanel Orientation="Horizontal" Height="26" VerticalAlignment="Center">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SteampowerAuditCell}" />
                 <Image Width="20" Height="20" Margin="0,1,8,1" RenderOptions.BitmapScalingMode="HighQuality">
                     <Image.Source>
                         <MultiBinding Converter="{StaticResource TemplateNodeIconConverter}">
@@ -35,18 +37,6 @@
                     <TextBlock Text="{Binding Name}" FontFamily="Arial" FontSize="16" />
                     <TextBlock Text="{Binding PointInfo}" Margin="6,0,0,0" FontFamily="Arial" FontSize="16" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding SppTemplateSuffix}" Margin="6,0,0,0" FontFamily="Arial" FontSize="16" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center"
-                                Visibility="{Binding IsDocumentRoot, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
-                        <StackPanel.Resources>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="FontSize" Value="11" />
-                                <Setter Property="Foreground" Value="Gray" />
-                            </Style>
-                        </StackPanel.Resources>
-                        <TextBlock Text="Type: " /><TextBlock Text="{Binding Type, Mode=OneWay}" />
-                        <TextBlock Text=" | Node: " /><TextBlock Text="{Binding Id, Mode=OneWay}" />
-                        <TextBlock Text=" | Parent: " /><TextBlock Text="{Binding ParentId, Mode=OneWay}" />
-                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </HierarchicalDataTemplate>
@@ -63,6 +53,7 @@
                 <Button Style="{StaticResource IconButtonStyle}" Command="{Binding DeleteTemplateNodeCommand}" ToolTip="Удалить строку">
                     <Viewbox><Path Data="{DynamicResource DeleteIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" /></Viewbox>
                 </Button>
+                <CheckBox DockPanel.Dock="Top" Content="Только с замечаниями" IsChecked="{Binding OnlyAuditChanges}" VerticalAlignment="Center" Margin="8,4" />
             </WrapPanel>
             <TreeView x:Name="templateTree" ItemsSource="{Binding TemplateRoots}" ItemTemplate="{StaticResource CalculationTemplate}" AlternationCount="2"
                       AllowDrop="True" views:TreeViewDragDropBehavior.MoveCommand="{Binding MoveNodeCommand}" />

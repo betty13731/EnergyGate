@@ -4,7 +4,7 @@
              x:Class="Steampower.Avalonia.Views.Dialogs.ReportExportOptionsControl"
              x:DataType="vm:ReportExportOptionsViewModel"
              x:CompileBindings="True">
-    <StackPanel Margin="12">
+    <StackPanel Margin="6">
         <TextBlock Text="Формат файла" />
         <ComboBox ItemsSource="{Binding Providers}"
                   SelectedItem="{Binding SelectedProviderOption, Mode=TwoWay}">

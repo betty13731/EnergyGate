@@ -8,7 +8,10 @@ public record CalculationAuditReport(
     IReadOnlyList<string> Process,
     IReadOnlyList<CalculationAuditRow> Rows,
     string? ReportPath = null,
-    IReadOnlyList<PointStateAuditRow>? PointStateChanges = null);
+    IReadOnlyList<PointStateAuditRow>? PointStateChanges = null)
+{
+    public IReadOnlyList<PointStateAuditRow> TemplateChanges { get; init; } = [];
+}
 
 /// <summary>Сравнение одного расчётного поля узла.</summary>
 public record CalculationAuditRow(

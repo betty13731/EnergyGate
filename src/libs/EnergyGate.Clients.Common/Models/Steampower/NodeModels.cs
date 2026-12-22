@@ -34,7 +34,7 @@ public abstract class NodeModel
 public class TemplateNodeModel : NodeModel
 {
     // Точка шаблона показывает идентификаторы tree_schema и описание прибора одной строкой.
-    public string PointInfo => Type == ObjectType.Point ? $"[ID/CA:{TypeId}/{Address}, {Caption}]" : string.Empty;
+    public string PointInfo => Type == ObjectType.Point ? $"[ID/CA:{(TypeId != 0 ? TypeId : TypeIdT)}/{Address}, {Caption}]" : string.Empty;
     public string SppTemplateSuffix => $"{(!string.IsNullOrWhiteSpace(Sign) ? $", К-т:{Koe}" : string.Empty)}{(!string.IsNullOrWhiteSpace(Code1C) ? $" [{Code1C}]" : string.Empty)}";
     public string SppTemplateDisplayName => $"{Name}{(PointInfo.Length == 0 ? string.Empty : $" {PointInfo}")}{SppTemplateSuffix}";
 

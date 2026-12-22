@@ -2,11 +2,12 @@ namespace EnergyGate.Core.BusinessLogic.Steampower;
 
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Core.BusinessLogic.Services;
 
 /// <summary>Рассчитывает производные значения узлов после загрузки показаний приборов.</summary>
 public static class CalculationEngine
 {
-    public static void ApplyDerivedValues(IReadOnlyList<MeasurementNodeDto> nodes, bool recalculateSppValues = true)
+    public static void ApplyDerivedValues(IReadOnlyList<MeasurementNodeDto> nodes)
     {
         var byId = nodes.ToDictionary(node => node.Id);
         // Consumers are allowed to pass a flat result from the data service.  Do
@@ -15,7 +16,7 @@ public static class CalculationEngine
             .ToDictionary(group => group.Key, group => group.ToList());
         foreach (var node in nodes.Where(node => node.DocId == DocumentType.BalanceTemplate && node.Type == ObjectType.Point))
         {
-            if (!byId.TryGetValue(GetPointId(node), out var source)) continue;
+            if (!byId.TryGetValue(SteampowerWorkspaceMapper.GetCurrentPointId(node), out var source)) continue;
             node.Coefficient = source.Coefficient;
             var coefficient = source.Coefficient.GetValueOrDefault() == 0 ? 1 : source.Coefficient!.Value;
             node.Ap = source.Accounting ?? 0;
@@ -49,7 +50,7 @@ public static class CalculationEngine
             node.ReportValue = null;
             if (node.Type == ObjectType.Point)
             {
-                if (!byId.TryGetValue(GetPointId(node), out var source)) continue;
+                if (!byId.TryGetValue(SteampowerWorkspaceMapper.GetCurrentPointId(node), out var source)) continue;
                 var coefficient = source.Coefficient.GetValueOrDefault() == 0 ? 1 : source.Coefficient!.Value;
                 node.Ap = Math.Round(source.Accounting.GetValueOrDefault() * coefficient, 0, MidpointRounding.AwayFromZero);
                 node.ApP = node.Ap;
@@ -93,23 +94,12 @@ public static class CalculationEngine
             source.ReportValue = total;
         }
 
-        // Replaced by the SPP tree: 200939 is now the parent of the included
-        // top-level groups, whose signs control whether their totals reach it.
-        // Previously this special case summed every root group directly:
-        // foreach (var source in sppNodes.Where(node => node.Id == 200939))
-        // {
-        //     var total = sppNodes.Where(node => node.ParentId == 0 && node.Id != source.Id)
-        //         .Sum(node => node.ApP.GetValueOrDefault());
-        //     source.ApP = total;
-        //     source.ReportValue = total;
-        // }
-
         PopulateSppReportValues(nodes);
 
         var balanceTotals = nodes.Where(node => node.DocId == DocumentType.BalanceTotal).ToList();
         foreach (var node in balanceTotals)
         {
-            node.TotalValue = byId.TryGetValue(GetPointId(node), out var source)
+            node.TotalValue = byId.TryGetValue(SteampowerWorkspaceMapper.GetCurrentPointId(node), out var source)
                 ? GetBalanceTotalValue(source, node.Tag)
                 : 0;
         }
@@ -153,8 +143,6 @@ public static class CalculationEngine
         }
         return depth;
     }
-
-    private static int GetPointId(MeasurementNodeDto node) => node.TypeId != 0 ? node.TypeId : node.TypeIdT;
 
     /// <summary>
     /// Rebuilds the report-only columns from the values persisted in an archive.

@@ -1,5 +1,6 @@
 <UserControl x:Class="Steampower.Wpf.Views.Dialogs.CalculationWorkflowView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:icons="clr-namespace:EnergyGate.Clients.Common.Assets;assembly=EnergyGate.Clients.Common"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -15,25 +16,18 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,0" />
+        <TextBlock Text="Архив защищён. Доступен только просмотр сохранённого расчёта." Visibility="{Binding IsFrozenArchive, Converter={StaticResource BooleanToVisibilityConverter}}" TextWrapping="Wrap" />
 
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
                 Padding="10" Margin="0,0,0,6"
                 Visibility="{Binding CanStart, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
-                <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap"/>
                 <ComboBox HorizontalAlignment="Left"
                           ItemsSource="{Binding StructureOptions}"
                           DisplayMemberPath="Label"
                           SelectedValuePath="Choice"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
-                <CheckBox Margin="0,0,0,5"
-                  Content="Предложить замену архива после расчёта"
-                  IsChecked="{Binding ReplaceArchive}"
-                  IsEnabled="{Binding CanStart}"
-                  Visibility="{Binding CanOfferReplacement, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
         </Border>
         <Border Grid.Row="2" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6">
@@ -52,40 +46,52 @@
         <Grid Grid.Row="3">
             <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1"
                 Padding="10" Margin="0,0,0,0"
-                Visibility="{Binding IsBooleanConfirmation, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                Visibility="{Binding IsConfirming, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
                         <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Сохранить" MinWidth="94" Margin="0,0,8,0" Command="{Binding ConfirmYesCommand}" />
-                        <Button Content="Не сохранять" MinWidth="112" Command="{Binding ConfirmNoCommand}" />
+                    <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="{Binding ConfirmYesText}" AutomationProperties.Name="{Binding ConfirmYesText}" Command="{Binding ConfirmYesCommand}">
+                            <Viewbox>
+                                <Grid Width="22" Height="22">
+                                    <Path Data="{Binding Source={x:Static icons:AppIcons.SaveArchive}}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.7">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsArchiveReplacement}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                    <Path Data="{Binding Source={x:Static icons:AppIcons.ReplaceArchive}}" Stroke="#A15C00" StrokeThickness="1.7"
+                                          Visibility="{Binding IsArchiveReplacement, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </Grid>
+                            </Viewbox>
+                        </Button>
+                        <Button Style="{StaticResource IconButtonStyle}" ToolTip="{Binding ConfirmNoText}" AutomationProperties.Name="{Binding ConfirmNoText}" Command="{Binding ConfirmNoCommand}">
+                            <Viewbox><Path Data="{Binding Source={x:Static icons:AppIcons.Preview}}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" /></Viewbox>
+                        </Button>
                     </StackPanel>
-                </Grid>
-
+                </StackPanel>
             </Border>
-            <!-- Итоговое сообщение -->
-            <TextBlock VerticalAlignment="Center" Margin="0,0,0,0" TextWrapping="Wrap"
-    Text="{Binding FooterMessage}"
-    Visibility="{Binding IsFinished, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </Grid>
         <!-- Панель действий формирования -->
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,0">
-            <Button Content="Начать" IsDefault="True" MinWidth="100" Margin="0,0,8,0"
+            <Button Style="{StaticResource IconButtonStyle}" ToolTip="Начать" AutomationProperties.Name="Начать" IsDefault="True"
                     Command="{Binding StartCommand}"
                     IsEnabled="{Binding CanBegin}"
-                    Visibility="{Binding CanStart, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <Button Content="Отмена" IsCancel="True" MinWidth="100" Margin="0,0,8,0"
+                    Visibility="{Binding CanStart, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Viewbox><Path Data="{Binding Source={x:Static icons:AppIcons.Calculator}}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" /></Viewbox>
+            </Button>
+            <Button Style="{StaticResource IconButtonStyle}" ToolTip="Отмена" AutomationProperties.Name="Отмена" IsCancel="True"
                     Command="{Binding CancelWorkflowCommand}"
-                    Visibility="{Binding CanCancel, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <Button Content="Закрыть" IsDefault="True" MinWidth="100"
-                    Command="{Binding CloseDialogCommand}"
-                    Visibility="{Binding IsFinished, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    Visibility="{Binding CanCancel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Viewbox><Path Data="{Binding Source={x:Static icons:AppIcons.Cancel}}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" /></Viewbox>
+            </Button>
         </StackPanel>
     </Grid>
 </UserControl>

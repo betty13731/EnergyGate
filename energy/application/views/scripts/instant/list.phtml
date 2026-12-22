@@ -1,0 +1,130 @@
+<div id="title">
+  <div id="caption">Энергоблок. Текущая мощность:</div>
+    <div id="toolbar"></div>
+</div>
+<table class="table_volt">
+    <?php foreach ($this->dev as $entry): ?>
+   <tr>
+       <?php if($entry["device_id"] == 270 or $entry["device_id"] == 271 or $entry["device_id"] == 272 or $entry["device_id"] == 383 or $entry["device_id"] == 416 or $entry["device_id"] == 417 or $entry["device_id"] == 998) : ?>
+         <td nowrap="nowrap"><b><?= $entry["caption"] ?></b></td>
+         <td nowrap="nowrap" style="text-align:right"><b><font size="-1" color="<?= $entry["color"]?>"><?= $entry["dts"] ?></font></b></td>
+         <td nowrap="nowrap" style="text-align:right"><b><?= $this->showVolt($entry["ap"]) ?></b></td> 
+       <?php endif ?>
+    <?php endforeach ?>
+</tr>
+</table>
+</br>
+<table class="table_volt" >
+<tr>
+   <td colspan="2" rowspan="2"></td>
+   <td colspan="2" style="text-align:center"><b>РУ-1</b></td>
+   <td colspan="2" style="text-align:center"><b>РУ-2</b></td>
+   <td colspan="2" style="text-align:center"><b>ЦРП-1</b></td>
+   <td colspan="2" style="text-align:center"><b>ЦРП-2</b></td>
+   <td rowspan="2" style="text-align:center"><b>ТП-5</b></td>
+   <td rowspan="2" style="text-align:center"><b>ТСН</b></td>
+   <td rowspan="2" style="text-align:center"><b>Сумма</b></td>
+</tr>
+<tr>
+   <td><font size="-1" style="text-align:center"><b>I СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>II СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>I СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>II СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>I СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>II СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>I СШ</b></font></td>
+   <td><font size="-1" style="text-align:center"><b>II СШ</b></font></td>
+</tr>
+<tr>
+   <td rowspan="3"><font size="+1" color="red"><b>ЭБ</b></font></td>
+   <td><font size="-1">Uл, В</font></td>
+   <td rowspan="6"></td>
+   <td><b><?= $this->showInst($this->dev[178]["u1"])?></b></td>
+   <td rowspan="6"></td>
+   <td><b><?= $this->showInst($this->dev[179]["u1"])?></b></td>
+   <td rowspan="6"></td>
+   <td><b><?= $this->showInst($this->dev[181]["u1"])?></b></td>
+   <td rowspan="3"></td>  
+   <td><b><?= $this->showInst($this->dev[180]["u1"])?></b></td>
+   <td rowspan="3"></td>
+   <td><b><?= $this->showInst($this->dev[177]["u1"])?></b></td>
+   <td rowspan="2"></td>
+</tr>
+<tr>
+   <td rowspan="2"><font size="-1">P сум., кВт</font></td>
+   <td><font size="-1" color="<?= $this->dev[178]["color"]?>"><?= $this->dev[178]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[179]["color"]?>"><?= $this->dev[179]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[181]["color"]?>"><?= $this->dev[181]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[412]["color"]?>"><?= $this->dev[180]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[177]["color"]?>"><?= $this->dev[177]["dts"]?></font></td>
+</tr>
+<tr>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[178]["ap"])?></b></font></td>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[179]["ap"])?></b></font></td>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[181]["ap"])?></b></font></td>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[412]["ap"])?></b></font></td>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[177]["ap"])?></b></font></td>
+   <td><font size="+1" color="red"><b><?= $this->showInst($this->dev[999]["ap"])?></b></font></td>
+</tr>
+<tr>
+   <td rowspan="3"><font size="+1" color="blue"><b>ГПП</b></font></td>
+   <td><font size="-1">Uл, В</font></td>
+   <td><b><?= $this->showInst($this->dev[197]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[202]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[3]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[196]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[237]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[31]["u1"])?></b></td>
+   <td rowspan="6" colspan="2"</td>
+</tr>
+<tr>
+   <td rowspan="2"><font size="-1">P сум., кВт</font></td>
+   <td><font size="-1" color="<?= $this->dev[197]["color"]?>"><?= $this->dev[197]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[202]["color"]?>"><?= $this->dev[202]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[3]["color"]?>"><?= $this->dev[3]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[196]["color"]?>"><?= $this->dev[196]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[237]["color"]?>"><?= $this->dev[237]["dts"]?></font></td>
+    <td><font size="-1" color="<?= $this->dev[31]["color"]?>"><?= $this->dev[237]["dts"]?></font></td>
+</tr>
+<tr>
+   <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[197]["ap"])?></b></font></td>
+   <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[202]["ap"])?></b></font></td>
+   <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[3]["ap"])?></b></font></td>
+   <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[196]["ap"])?></b></font></td>
+   <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[237]["ap"])?></b></font></td>
+    <td><font size="+1" color="blue"><b><?= $this->showInst($this->dev[31]["ap"])?></b></font></td>
+</tr>
+<tr>
+   <td rowspan="3"><font size="+1"><b>ТЭЦ</b></font></td>
+   <td><font size="-1">Uл, В</font></td>
+   <td><b><?= $this->showInst($this->dev[10]["u1"])?></b></td>
+   <td rowspan="3"></td>
+   <td><b><?= $this->showInst($this->dev[9]["u1"])?></b></td>
+   <td rowspan="3"></td>
+   <td><b><?= $this->showInst($this->dev[4]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[8]["u1"])?></b></td>
+   <td><b><?= $this->showInst($this->dev[28]["u1"])?></b></td>
+   <td rowspan="3"></td>
+   <td rowspan="3"></td>
+</tr>
+<tr>
+   <td rowspan="2"><font size="-1">P сум., кВт</font></td>
+   <td><font size="-1" color="<?= $this->dev[10]["color"]?>"><?= $this->dev[10]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[9]["color"]?>"><?= $this->dev[9]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[4]["color"]?>"><?= $this->dev[4]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[8]["color"]?>"><?= $this->dev[8]["dts"]?></font></td>
+   <td><font size="-1" color="<?= $this->dev[28]["color"]?>"><?= $this->dev[28]["dts"]?></font></td>
+</tr>
+<tr>
+   <td><font size="+1"><b><?= $this->showInst($this->dev[10]["ap"])?></b></font></td>
+   <td><font size="+1"><b><?= $this->showInst($this->dev[9]["ap"])?></b></font></td>
+   <td><font size="+1"><b><?= $this->showInst($this->dev[4]["ap"])?></b></font></td>
+   <td><font size="+1"><b><?= $this->showInst($this->dev[8]["ap"])?></b></font></td>
+   <td><font size="+1"><b><?= $this->showInst($this->dev[28]["ap"])?></b></font></td>
+</tr>
+</table>
+<?= $this->paginationControl($this->paginator, 'All', 'pagination.phtml'); ?>
+
+                                                                           
+                                                                          
+                                                                         

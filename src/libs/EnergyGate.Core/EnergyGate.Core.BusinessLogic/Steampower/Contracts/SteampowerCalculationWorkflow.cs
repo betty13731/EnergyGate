@@ -7,7 +7,8 @@ namespace EnergyGate.Core.BusinessLogic.Contracts;
 public record SteampowerPeriodPrecheckResult(
     bool HasArchiveInDatabase,
     bool HasArchivedWorkspaceInCache,
-    bool HasPeriodCache)
+    bool HasPeriodCache,
+    bool IsFrozen = false)
 {
     public bool CanUseArchivedStructures => HasArchiveInDatabase;
     public CalculationStructureChoice? DefaultStructureChoice =>
@@ -28,6 +29,8 @@ public record SteampowerCalculationProgress(
     SteampowerCalculationProgressKind Kind);
 
 /// <summary>Данные расчёта и итоги аудита, необходимые клиенту для формирования представлений.</summary>
+public record InputWorkspace(IReadOnlyList<MeasurementNodeDto> Points, CalculationAuditReport Audit);
+
 public record SteampowerCalculationWorkflowResult(
     IReadOnlyList<MeasurementNodeDto> Workspace,
     IReadOnlyList<MeasurementNodeDto> Templates,

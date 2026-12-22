@@ -1,4 +1,7 @@
 using System.Data.Common;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
+using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
@@ -9,15 +12,81 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 public class SteampowerWorkspaceDataService(
     IVirtualPortService virtualPortService,
     IPointDataService pointDataService,
-    IArchiveDataService archiveDataService) : ISteampowerWorkspaceDataService
+    IArchiveDataService archiveDataService,
+    IDbContextFactory<DevicesContext>? devicesContextFactory = null,
+    IMapper? mapper = null) : ISteampowerWorkspaceDataService
 {
-    public async Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
+    public async Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default)
+    {
+        if (devicesContextFactory is null || mapper is null)
+            throw new InvalidOperationException("Источник приборов не настроен.");
+
+        await using var db = await devicesContextFactory.CreateDbContextAsync(cancellationToken);
+        var entities = await db.AccPoints.AsNoTracking()
+            .Where(point => !point.Auto)
+            .ToListAsync(cancellationToken);
+        var ports = (await LoadDevicePointsAsync(cancellationToken)).ToDictionary(d => d.Point.Id);
+        var devices = mapper.Map<List<AccPointDto>>(entities)
+            .Where(point => point.Data is DataType.Power or DataType.Energy)
+            .Select(point => ports.TryGetValue(point.Id, out var port)
+                ? new SteampowerDevicePoint(point, port.PortName, port.PortOrder)
+                : new SteampowerDevicePoint(point, string.Empty, 0)).ToList();
+        var nodes = devices.Select(device =>
+        {
+            var node = new MeasurementNodeDto { Id = device.Point.Id, DocId = DocumentType.Points, Type = ObjectType.Point };
+            ApplyDeviceMetadata(node, device, includeAccounting: true);
+            return node;
+        }).ToList();
+
+        var readings = await pointDataService.LoadCalculationRunReadingsAsync(
+            devices.Where(d => d.Point.Data == DataType.Power).Select(d => d.Point.Id).ToArray(),
+            devices.Where(d => d.Point.Data == DataType.Energy).Select(d => d.Point.Id).ToArray(),
+            [], period, cancellationToken);
+        var (monthStart, lastDay, _) = PeriodHelper.GetBounds(period);
+        var starts = readings.EnergyStartBoundaryReadings.Concat(readings.PowerStartBoundaryReadings).ToList();
+        ApplyCurrentPointData(nodes, nodes.Select(n => n.Id).ToHashSet(), lastDay, monthStart,
+            readings.PowerReadings, starts, readings.EndBoundaryReadings);
+
+        var energyStarts = readings.EnergyStartBoundaryReadings.ToDictionary(r => r.AccPointId, r => r.Ap);
+        var energyEnds = readings.EndBoundaryReadings.ToDictionary(r => r.AccPointId, r => r.Ap);
+        foreach (var node in nodes.Where(n => n.Data == DataType.Energy))
+        {
+            node.Ap1 = energyStarts.TryGetValue(node.Id, out var start) ? start : null;
+            node.Ap2 = energyEnds.TryGetValue(node.Id, out var end) ? end : null;
+        }
+
+        var archiveFound = await archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
+        var archived = archiveFound ? await LoadArchivedTreeAsync(period, cancellationToken) : [];
+        var ids = nodes.Select(n => n.Id).ToHashSet();
+        var archivedPoints = archived.Where(n => IsMeasurementPoint(n) && ids.Contains(n.Id)).ToList();
+        var comparison = new ArchiveComparisonService(this);
+        var values = archivedPoints.ToDictionary(n => n.Id, comparison.CaptureAuditValues);
+        var rows = comparison.CompareRecalculatedArchive(nodes, values).Rows;
+        var archivedIds = archivedPoints.Select(n => n.Id).ToHashSet();
+        var states = comparison.CompareArchivedPointState(archivedPoints,
+            devices.Where(d => archivedIds.Contains(d.Point.Id))).ToList();
+        foreach (var device in devices.Where(d => !archivedIds.Contains(d.Point.Id)))
+            states.Add(new(device.Point.Id, device.Point.Name ?? string.Empty, "Архив", "нет в архиве", "есть сейчас", true));
+        var powerDate = period.GetInputDates().Power;
+        var powerInputs = readings.PowerReadings.Where(r => r.Date == powerDate)
+            .ToDictionary(r => r.AccPointId, r => r.Ap);
+        foreach (var node in nodes.Where(n => n.Data == DataType.Power))
+            node.Accounting = powerInputs.TryGetValue(node.Id, out var value) ? value : null;
+
+        return new InputWorkspace(nodes, new CalculationAuditReport(period.Date, period.Choice.ToString(),
+            archiveFound, [], rows, PointStateChanges: states));
+    }
+
+    public async Task<CalculationSnapshot> CreateCalculationRunSnapshotAsync(
         ReportPeriod period,
         CalculationStructureChoice structureChoice,
         CancellationToken cancellationToken = default)
     {
-        var archiveFound = await archiveDataService.ArchiveExistsAsync(period.Choice, period.Date, cancellationToken);
-        var snapshot = new SteampowerCalculationRunSnapshot(period, structureChoice, archiveFound);
+        var frozen = await archiveDataService.GetArchiveProtectionAsync(period.Choice, period.Date, cancellationToken);
+        if (frozen == true && structureChoice != CalculationStructureChoice.StoredArchive)
+            throw new ArchiveFrozenException();
+        var archiveFound = frozen.HasValue;
+        var snapshot = new CalculationSnapshot(period, structureChoice, archiveFound) { IsFrozen = frozen == true };
         if (!archiveFound) return snapshot;
 
         snapshot.ArchivedWorkspace = await LoadArchivedTreeAsync(period, cancellationToken);
@@ -37,7 +106,7 @@ public class SteampowerWorkspaceDataService(
     }
 
     public async Task LoadCurrentCalculationRunDataAsync(
-        SteampowerCalculationRunSnapshot snapshot,
+        CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
         if (snapshot.MeasurementsLoaded) return;
@@ -49,7 +118,7 @@ public class SteampowerWorkspaceDataService(
     }
 
     private async Task LoadCalculationRunMeasurementsAsync(
-        SteampowerCalculationRunSnapshot snapshot,
+        CalculationSnapshot snapshot,
         CancellationToken cancellationToken)
     {
         var archivePoints = snapshot.ArchivedWorkspace
@@ -66,7 +135,7 @@ public class SteampowerWorkspaceDataService(
             .Distinct().ToArray();
         var devicePointIds = devicePoints.Select(device => device.Point.Id).Distinct().ToArray();
         var readings = await pointDataService.LoadCalculationRunReadingsAsync(
-            powerPointIds, energyPointIds, devicePointIds, snapshot.Period, cancellationToken);
+            powerPointIds, energyPointIds, devicePointIds, snapshot.Period, cancellationToken, refresh: true);
         snapshot.Readings = readings;
         snapshot.MeasurementsLoaded = true;
     }
@@ -76,12 +145,10 @@ public class SteampowerWorkspaceDataService(
         && node.DocId is DocumentType.Points or DocumentType.None
         && node.Data is DataType.Power or DataType.Energy;
 
-    private static List<MeasurementNodeDto> CloneNodes(IEnumerable<MeasurementNodeDto> nodes) =>
-        nodes.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
-
     private static List<MeasurementNodeDto> ExtractTemplates(IEnumerable<MeasurementNodeDto> nodes)
     {
-        var templates = CloneNodes(nodes.Where(node => node.DocId is DocumentType.BalanceTemplate or DocumentType.SppTemplate));
+        var templates = nodes.Where(node => node.DocId is DocumentType.BalanceTemplate or DocumentType.SppTemplate or DocumentType.BalanceTotal)
+            .Select(SteampowerWorkspaceMapper.CloneNode).ToList();
         SteampowerWorkspaceMapper.AssignLevels(templates);
         return templates;
     }
@@ -139,7 +206,7 @@ public class SteampowerWorkspaceDataService(
     public void LoadCurrentPointDataFromSnapshot(
         List<MeasurementNodeDto> nodes,
         ReportPeriod period,
-        SteampowerCalculationRunSnapshot snapshot)
+        CalculationSnapshot snapshot)
     {
         var pointIds = nodes.Where(IsMeasurementPoint).Select(node => node.Id).Distinct().ToArray();
         if (pointIds.Length == 0) return;
@@ -148,7 +215,7 @@ public class SteampowerWorkspaceDataService(
             .Select(node => node.Id).ToHashSet();
         var energyPointIds = nodes.Where(node => pointIdSet.Contains(node.Id) && node.Data == DataType.Energy)
             .Select(node => node.Id).ToHashSet();
-        var (monthStart, lastDay, _) = SteampowerPeriodHelper.GetBounds(period);
+        var (monthStart, lastDay, _) = PeriodHelper.GetBounds(period);
         var powerRows = snapshot.Readings.PowerReadings.Where(item => powerPointIds.Contains(item.AccPointId)).ToList();
         var startRows = snapshot.Readings.EnergyStartBoundaryReadings
             .Where(item => energyPointIds.Contains(item.AccPointId)).ToList();
@@ -169,7 +236,7 @@ public class SteampowerWorkspaceDataService(
     {
         var starts = startRows.ToDictionary(item => item.AccPointId, item => item.Ap);
         var ends = endRows.ToDictionary(item => item.AccPointId, item => item.Ap);
-        var powerByDay = SteampowerPowerReadingsAggregator.AggregateHourlyAverageSum(powerRows);
+        var powerByDay = PowerReadingsAggregator.AggregateHourlyAverageSum(powerRows);
         var powerByDevice = powerByDay.ToDictionary(device => device.Key, device => device.Value.Values.Sum());
         var days = (lastDay - monthStart).Days + 1;
 

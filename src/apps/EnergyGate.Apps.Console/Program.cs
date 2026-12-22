@@ -14,10 +14,10 @@ var app = Host.CreateDefaultBuilder()
      .AddAutoMapper()
      .AddServices()
      .AddFactories()
-     .ConfigureServices(services =>
+     .ConfigureServices((_, services) =>
      {
          services.AddScoped<IConsoleService, ConsoleService>();
-     })     
+     })
     .Build();
 
 await using var scope = app.Services.CreateAsyncScope();

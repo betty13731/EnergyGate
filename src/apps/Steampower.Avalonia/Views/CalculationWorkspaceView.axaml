@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:enums="using:EnergyGate.Common.Enums"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             xmlns:views="using:Steampower.Avalonia.Views"
+             x:Class="Steampower.Avalonia.Views.CalculationWorkspaceView"
+             x:DataType="vm:MainViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#F9FAFB" BorderBrush="#DADADA" BorderThickness="0,0,0,1" Padding="8,5">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Left">
+                    <TextBlock Text="Дата отчёта" VerticalAlignment="Center" />
+                    <CalendarDatePicker Width="140" Height="30" Margin="0,0,8,0"
+                                        DisplayDateEnd="{CompiledBinding MaxReportDate, Mode=OneWay}"
+                                        SelectedDate="{Binding SelectedDate, Mode=TwoWay}" />
+                    <TextBlock Text="Период" VerticalAlignment="Center" />
+                    <ComboBox SelectedValue="{Binding SelectedChoice}" SelectedValueBinding="{Binding Tag}" Margin="0,0,8,0">
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.FirstDecade}">Первая декада</ComboBoxItem>
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
+                        <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
+                    </ComboBox>
+                    <Button Width="36" Height="34" Padding="7" Command="{CompiledBinding RefreshCommand}"
+                            ToolTip.Tip="Сформировать расчёт" AutomationProperties.Name="Сформировать расчёт">
+                        <Button.Styles>
+                            <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="#E7F3F9" />
+                            </Style>
+                        </Button.Styles>
+                        <Viewbox Width="20" Height="20">
+                            <Path Data="{x:Static icons:AppIcons.Calculator}" Stroke="#0574AF" StrokeThickness="1.6" />
+                        </Viewbox>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                    <Button Width="36" Height="34" Padding="7" IsVisible="{CompiledBinding CanExpandTree}" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть/Свернуть">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.ExpandTree}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Width="36" Height="34" Padding="7" Command="{Binding ExportSelectedTabCommand}" ToolTip.Tip="Экспорт/Печать PDF/Excel">
+                        <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.Excel}" Fill="Transparent" Stroke="#217346" StrokeThickness="1.4" /></Viewbox>
+                    </Button>
+                    <Button Margin="6,0,0,0" Padding="4,0" Height="34" Background="Transparent" BorderThickness="0"
+                            IsVisible="{CompiledBinding ShowArchiveProtection}" IsEnabled="{Binding !IsBusy}"
+                            Command="{CompiledBinding ToggleArchiveProtectionCommand}"
+                            AutomationProperties.Name="{CompiledBinding ArchiveProtectionAction}"
+                            ToolTip.Tip="Запретить пересчёт и замену сохранённого архива">
+                        <!-- Только подтверждение от сервера меняет отметку. -->
+                        <CheckBox IsChecked="{CompiledBinding IsArchiveFrozen, Mode=OneWay}"
+                                  IsHitTestVisible="False" Focusable="False" Content="Защита от изменений">
+                            <CheckBox.Styles>
+                                <Style Selector="CheckBox:checked">
+                                    <Setter Property="Foreground" Value="#A15C00" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Style>
+                            </CheckBox.Styles>
+                        </CheckBox>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <TabControl Background="Transparent" SelectedIndex="{CompiledBinding SelectedCalculationSectionIndex, Mode=TwoWay}">
+            <TabControl.Styles>
+                <Style Selector="TabItem">
+                    <Setter Property="MinHeight" Value="36" />
+                    <Setter Property="Padding" Value="12,6" />
+                    <Setter Property="Margin" Value="0" />
+                </Style>
+                <Style Selector="TabItem:selected">
+                    <Setter Property="Foreground" Value="#0574AF" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+            </TabControl.Styles>
+            <TabControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <DockPanel LastChildFill="False" />
+                </ItemsPanelTemplate>
+            </TabControl.ItemsPanel>
+            <TabItem Header="Единый расчёт" DockPanel.Dock="Left">
+                <views:UnifiedBalanceView />
+            </TabItem>
+            <TabItem Header="Шаблон" DockPanel.Dock="Right">
+                <views:TemplatesView DataContext="{Binding Templates}" />
+            </TabItem>
+            <TabItem Header="Ввод данных" DockPanel.Dock="Right">
+                <views:InputView DataContext="{Binding Summary}" />
+            </TabItem>
+            <TabItem Header="Точки" DockPanel.Dock="Right">
+                <views:PointsView DataContext="{Binding Points}" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

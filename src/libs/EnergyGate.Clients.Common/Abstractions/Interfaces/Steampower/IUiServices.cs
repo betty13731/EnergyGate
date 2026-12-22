@@ -17,19 +17,6 @@ public interface IReportExportService
     void ExportTemplate(string filePath, string sheetName, IEnumerable<NodeViewModel> nodes);
 }
 
-/// <summary>Открывает предпросмотр обычных или иерархических отчетных строк.</summary>
-public interface IReportPreviewService
-{
-    Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows);
-    Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows);
-}
-
-/// <summary>Показывает пользователю результат аудита состояния точек.</summary>
-public interface IPointStateAuditDialogService
-{
-    Task ShowAsync(PointStateAuditReport report);
-}
-
 /// <summary>Проводит диалоговый workflow этапов расчета, подтверждений и сообщений.</summary>
 public interface ICalculationWorkflowDialogService
 {
@@ -42,15 +29,13 @@ public interface ICalculationWorkflowDialogService
 /// <summary>Передает бизнес-сценарию выборы, подтверждения и ход расчета из UI.</summary>
 public interface ICalculationWorkflowSession
 {
-    bool ReplaceArchive { get; }
     CalculationStructureChoice StructureChoice { get; }
     void StartStage(string name);
     void CompleteStage(string details);
     void FailStage(string details);
-    void AddMessage(string message);
     Task<bool> ConfirmAsync(string title, string message);
     void Stop(string message);
-    void Complete(string message);
+    void Complete();
 }
 
 /// <summary>Открывает редактор узла шаблона и возвращает подтвержденные изменения.</summary>

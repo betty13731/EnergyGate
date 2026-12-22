@@ -12,19 +12,8 @@ public class SteampowerInputService(IPointDataService pointDataService) : ISteam
         DataType data,
         CancellationToken cancellationToken = default)
     {
-        var commandType = data switch
-        {
-            DataType.Power => DbCommandType.UpdatePower,
-            DataType.Energy => DbCommandType.UpdateEnergy,
-            _ => throw new ArgumentException($"Unsupported input type: {data}", nameof(data))
-        };
-
-        return pointDataService.ExecuteBatchCommand(
-            [new DbCommandContext(commandType, new Dictionary<string, object>
-            {
-                ["@id"] = id,
-                ["@date"] = date,
-                ["@data0"] = value
-            })], cancellationToken);
+        var commandType = PollingBatchCommands.ManualCommandType(data);
+        var command = PollingBatchCommands.CreateManualReading(commandType, id, date, value);
+        return pointDataService.ExecuteBatchCommand([command], cancellationToken);
     }
 }

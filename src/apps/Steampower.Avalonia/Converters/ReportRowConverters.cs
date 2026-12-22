@@ -45,14 +45,22 @@ public class PointsViewFieldFontWeightConverter : OneWayValueConverter
 
 public class TemplateNodeIconConverter : OneWayValueConverter, IMultiValueConverter
 {
-    private static readonly Lazy<Bitmap> Folder = Load("folder.ico");
-    private static readonly Lazy<Bitmap> OpenFolder = Load("folder_open.ico");
+    private static readonly Lazy<Bitmap> Folder = Load("folder.png");
+    private static readonly Lazy<Bitmap> OpenFolder = Load("folder_open.png");
     private static readonly Lazy<Bitmap> Add = Load("add.png");
     private static readonly Lazy<Bitmap> Delete = Load("delete.png");
     private static readonly Lazy<Bitmap> Information = Load("info.png");
 
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
+        if (string.Equals(parameter as string, "Folder", StringComparison.Ordinal))
+        {
+            var hasChildren = values.Count > 0 && values[0] is true;
+            return hasChildren
+                ? GetNodeIcon(string.Empty, values.Count > 1 && values[1] is true)
+                : null;
+        }
+
         var sign = values.Count > 0 ? values[0] as string ?? string.Empty : string.Empty;
         var isExpanded = values.Count > 1 && values[1] is true;
 
@@ -79,4 +87,10 @@ public class TemplateNodeIconConverter : OneWayValueConverter, IMultiValueConver
 
     private static Lazy<Bitmap> Load(string asset) => new(() =>
         new Bitmap(AssetLoader.Open(new Uri($"avares://Steampower.Avalonia/Assets/{asset}"))));
+}
+
+public class TemplateNodeSignVisibilityConverter : OneWayValueConverter
+{
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string sign && TemplateNodeIconResolver.ResolveSignIcon(sign).HasValue;
 }

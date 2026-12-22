@@ -11,7 +11,7 @@ using EnergyGate.Core.Domen.Contracts;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 /// <summary>Читает конфигурацию портов и вложенные точки одним набором запросов.</summary>
-public class VirtualPortService:IVirtualPortService
+public class VirtualPortService : IVirtualPortService
 {
     private readonly IMapper _mapper;
     protected readonly IDbContextFactory<DevicesContext> _dbContextFactory;
@@ -37,6 +37,7 @@ public class VirtualPortService:IVirtualPortService
 
         return _mapper.Map<List<VirtualPortDto>>(entities);
     }
+
 
     public async Task<IReadOnlyList<VirtualPortDto>> GetPortsWithCounterCountsAsync(CancellationToken cancellationToken = default)
     {

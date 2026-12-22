@@ -13,7 +13,7 @@ namespace EnergyGate.Clients.Common.Services;
 
 /// <summary>Собирает клиентские операции из бизнес-сервисов текущего процесса.</summary>
 public class DirectDataGateway(
-    IDeviceDataGateway deviceData,
+    IPollingDataGateway data,
     ISteampowerBusinessService steampower,
     IVirtualPortService virtualPorts,
     ITreeSchemaCrudService treeSchema,
@@ -23,7 +23,7 @@ public class DirectDataGateway(
     ArchiveDbOptions archiveDbOptions,
     ILogger<DirectDataGateway> logger) : IDataGateway
 {
-    public IDeviceDataGateway DeviceData { get; } = deviceData;
+    public IPollingDataGateway Data { get; } = data;
     public ISteampowerBusinessService Steampower { get; } = steampower;
     public IVirtualPortService VirtualPorts { get; } = virtualPorts;
     public ITreeSchemaCrudService TreeSchema { get; } = treeSchema;
@@ -44,7 +44,7 @@ public class DirectDataGateway(
             archiveDbOptions.Server ?? string.Empty,
             archiveDbOptions.Port,
             cancellationToken,
-            logger);
+            logger, archiveDbOptions.Database);
 
         return await Task.WhenAll(primaryCheck, archiveCheck);
     }
@@ -55,5 +55,5 @@ public class DirectDataGateway(
             dbOptions.Server ?? string.Empty,
             dbOptions.Port,
             cancellationToken,
-            logger);
+            logger, dbOptions.Database);
 }

@@ -15,7 +15,8 @@ public static class DatabaseAvailabilityExtensions
         string server,
         int port,
         CancellationToken cancellationToken = default,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        string? databaseName = null)
         where TContext : DbContext
     {
         var networkTask = CheckNetworkAsync(server, cancellationToken);
@@ -25,6 +26,7 @@ public static class DatabaseAvailabilityExtensions
         return new DatabaseAvailabilityDto
         {
             Name = name,
+            DatabaseName = databaseName,
             Server = server,
             Port = port,
             NetworkStatus = networkTask.Result,

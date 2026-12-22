@@ -7,7 +7,7 @@ public static class AddConfigurationHostBuilderExtensions
 {
     public static IHostBuilder AddConfiguration(this IHostBuilder host)
     {
-        host.ConfigureAppConfiguration(ConfigureApp);         
+        host.ConfigureAppConfiguration((_, configuration) => ConfigureApp(configuration));
 
         return host;
     }

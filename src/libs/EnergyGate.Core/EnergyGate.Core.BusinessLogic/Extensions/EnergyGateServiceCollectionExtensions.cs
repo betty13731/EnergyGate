@@ -23,7 +23,7 @@ public static class EnergyGateServiceCollectionExtensions
     {
         services.AddEnergyGateDataServices(configuration);
         services.AddEnergyGateAutoMapper();
-        services.AddEnergyGateSteampowerServices(configuration);
+        services.AddEnergyGateSteampowerServices();
         return services;
     }
 
@@ -41,9 +41,6 @@ public static class EnergyGateServiceCollectionExtensions
         var dbOptions = dbSection.Get<DbConnectionOptions>() ?? new DbConnectionOptions();
         var archiveSection = configuration.GetSection($"{nameof(ArchiveDbOptions)}:{(isDevelopment ? "Development" : "Production")}");
         var archiveDbOptions = archiveSection.Get<ArchiveDbOptions>() ?? new ArchiveDbOptions();
-
-        if (!isDevelopment)
-            archiveSection.Bind(archiveDbOptions);
 
         services.AddSingleton(dbOptions);
         services.AddSingleton(archiveDbOptions);
@@ -90,25 +87,15 @@ public static class EnergyGateServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddEnergyGateSteampowerServices(
-        this IServiceCollection services,
-        IConfiguration? configuration = null)
+    public static IServiceCollection AddEnergyGateSteampowerServices(this IServiceCollection services)
     {
-        var dbProvider = configuration?["CalculationCache:DbProvider"] ?? "SQLite";
-        services.TryAddSingleton<ISteampowerCalculationCache>(dbProvider.Trim().ToLowerInvariant() switch
-        {
-            "sqlite" => _ => new SqliteSteampowerCalculationCache(),
-            "litedb" => _ => new LiteDbSteampowerCalculationCache(),
-            _ => throw new InvalidOperationException($"Неизвестный CalculationCache:DbProvider '{dbProvider}'. Допустимые значения: SQLite, LiteDB.")
-        });
-
         services.TryAddSingleton<ISteampowerWorkspaceDataService, SteampowerWorkspaceDataService>();
         services.TryAddSingleton<ITreeSchemaCrudService, TreeSchemaCrudService>();
         services.TryAddSingleton<ISteampowerDailyMeasurementService, SteampowerDailyMeasurementService>();
         services.TryAddSingleton<ISteampowerInputService, SteampowerInputService>();
-        services.TryAddSingleton<ISteampowerArchiveSnapshotService, SteampowerArchiveSnapshotService>();
-        services.TryAddSingleton<ISteampowerArchiveComparisonService, SteampowerArchiveComparisonService>();
-        services.TryAddSingleton<ISteampowerArchivedWorkspaceRecalculationService, SteampowerArchivedWorkspaceRecalculationService>();
+        services.TryAddSingleton<IArchiveSnapshotService, ArchiveSnapshotService>();
+        services.TryAddSingleton<IArchiveComparisonService, ArchiveComparisonService>();
+        services.TryAddSingleton<IArchivedWorkspaceRecalculationService, ArchivedWorkspaceRecalculationService>();
         services.TryAddSingleton<ISteampowerWorkspaceService, SteampowerWorkspaceService>();
         services.TryAddSingleton<ISteampowerPeriodPrecheckService, SteampowerPeriodPrecheckService>();
         services.TryAddSingleton<ISteampowerCalculationAuditService, SteampowerCalculationAuditService>();

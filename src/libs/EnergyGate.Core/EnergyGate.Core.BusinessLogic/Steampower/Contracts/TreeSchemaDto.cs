@@ -5,6 +5,8 @@ namespace EnergyGate.Core.BusinessLogic.Contracts;
 /// <summary>Передаёт узел текущей структуры шаблона.</summary>
 public class TreeSchemaDto
 {
+    internal TreeSchemaDto Copy() => (TreeSchemaDto)MemberwiseClone();
+
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public ObjectType Type { get; set; } = ObjectType.Object;

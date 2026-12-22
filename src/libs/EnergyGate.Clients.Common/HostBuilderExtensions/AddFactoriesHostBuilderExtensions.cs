@@ -21,7 +21,7 @@ public static class AddFactoriesHostBuilderExtensions
     {
         if (host is null) throw new ArgumentNullException(nameof(host));
 
-        host.ConfigureServices(ConfigureFactories);
+        host.ConfigureServices((_, services) => ConfigureFactories(services));
         
         return host;
     }

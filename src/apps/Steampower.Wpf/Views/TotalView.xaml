@@ -35,6 +35,7 @@
                   GridLinesVisibility="Horizontal" RowHeaderWidth="0" RowHeight="26"
                   RowStyle="{StaticResource WorkspaceDataGridRowStyle}">
             <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Сверка" Width="78" IsReadOnly="True" CellTemplate="{StaticResource SteampowerAuditCell}" />
                 <DataGridTemplateColumn Header="Содержание" Width="400" CellTemplate="{StaticResource TotalContentCellTemplate}" />
                 <DataGridTextColumn Header="кВт" Binding="{Binding TotalValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}"
                                     Width="80" ElementStyle="{StaticResource NumericCellStyle}" />

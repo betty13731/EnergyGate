@@ -27,12 +27,10 @@ public class RunCalculationWorkflowRequest(
 /// </summary>
 public class SteampowerLoadPeriodRequest(
     ReportPeriod period,
-    bool forceReload,
     SteampowerPeriodPrecheckResult precheck)
     : AsyncRequestMessage<SteampowerLoadPeriodResult?>
 {
     public ReportPeriod Period { get; } = period;
-    public bool ForceReload { get; } = forceReload;
     public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
 }
 
@@ -64,14 +62,11 @@ public class SteampowerLoadPeriodResult
     public IReadOnlyList<DailyMeasurementModel> DailyMeasurements { get; init; } = [];
     public bool HasArchive { get; init; }
     public CalculationStructureChoice StructureChoice { get; init; }
-    public bool RecalculateArchived { get; init; }
     public bool SaveNewArchive { get; init; }
-    public bool HasDifferences { get; init; }
+    public CalculationAuditReport? Audit { get; init; }
     public int Differences { get; init; }
     public int PointChanges { get; init; }
     public int Warnings { get; init; }
-    public int? DeletedArchiveRows { get; init; }
-    public bool PeriodCacheCleared { get; init; }
     public string SummaryMessage { get; init; } = string.Empty;
 }
 
@@ -109,12 +104,7 @@ public class SteampowerPortCoordinatesRequest(
     public SchematicPortCoordinates? SchematicCoordinates { get; } = schematicCoordinates;
 }
 
-public class ClearCalculationCacheRequest : AsyncRequestMessage<bool>
-{
-}
-
-public class SteampowerAuditPointStateRequest(ReportPeriod period)
-    : AsyncRequestMessage<PointStateAuditReport>
+public class LoadInputWorkspaceRequest(ReportPeriod period) : AsyncRequestMessage<InputWorkspace>
 {
     public ReportPeriod Period { get; } = period;
 }
@@ -128,17 +118,10 @@ public class SteampowerSaveInputRequest(int nodeId, DateTime date, double accoun
     public DataType Data { get; } = data;
 }
 
-public class SteampowerSaveArchiveTreeRequest(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period)
-    : AsyncRequestMessage<bool>
-{
-    public IReadOnlyList<WorkspaceNodeModel> Nodes { get; } = nodes;
-    public ReportPeriod Period { get; } = period;
-}
-
-public class SteampowerDeleteArchiveTreeRequest(ReportPeriod period)
-    : AsyncRequestMessage<int>
+public class SetArchiveFrozenRequest(ReportPeriod period, bool frozen) : AsyncRequestMessage<bool>
 {
     public ReportPeriod Period { get; } = period;
+    public bool Frozen { get; } = frozen;
 }
 
 public class SteampowerMoveTemplateNodeRequest(int nodeId, int newParentId)

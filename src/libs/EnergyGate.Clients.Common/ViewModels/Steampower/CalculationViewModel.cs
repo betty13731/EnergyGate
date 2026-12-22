@@ -14,37 +14,40 @@ namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 /// <summary>Формирует и отображает расчет баланса подстанции.</summary>
 public partial class CalculationViewModel : WorkspaceViewModel
 {
+    private bool CanExportUnified() => !Owner.IsBusy && Owner.UnifiedNodes.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanExportUnified))]
+    private async Task ExportUnifiedAsync()
+    {
+        var rows = Owner.UnifiedNodes.Select(node => (IReadOnlyList<object?>)new object?[]
+        {
+            node.ArchivedPointDisplayName, node.TypeIdDisplay, node.Code1C, node.UnifiedValue,
+            node.UnifiedFactor, node.ApPPlus, node.ApPMinus, node.BalP
+        }).ToArray();
+        var preview = Owner.UnifiedNodes.Select(node => new ReportPreviewRow(
+            [node.ArchivedPointDisplayName, node.TypeIdDisplay, node.Code1C,
+             NumberFormat.Format(node.UnifiedValue, 1), NumberFormat.Format(node.UnifiedFactor, 4),
+             NumberFormat.Format(node.ApPPlus, 0), NumberFormat.Format(node.ApPMinus, 0), NumberFormat.Format(node.BalP, 0)],
+            node.Sign, node.HasChildren, node.TreeLevel, IsPoint: node.IsPoint, IsEmphasized: node.IsReportRowEmphasized)).ToArray();
+        await SaveAndPreviewAsync(new ReportDocument("unified-calculation", [new ReportSheetData(rows, preview)]));
+    }
     private readonly HashSet<NodeViewModel> observedNodes = [];
     private bool updatingExpansion;
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
-    private readonly IReportPreviewService reportPreviewService;
     private IReadOnlyList<WorkspaceNodeViewModel> gridRows = [];
 
-    public CalculationViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, ICalculationWorkflowDialogService calculationWorkflowDialogService, IReportPreviewService reportPreviewService) : base(owner)
+    public CalculationViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.calculationWorkflowDialogService = calculationWorkflowDialogService;
-        this.reportPreviewService = reportPreviewService;
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
     {
         if (propertyName == nameof(MainViewModel.AllNodes))
             RefreshGridRows();
-
-        if (propertyName is nameof(MainViewModel.AllNodes)
-            or nameof(MainViewModel.IsBusy)
-            or nameof(MainViewModel.SelectedDate)
-            or nameof(MainViewModel.SelectedChoice)
-            or nameof(MainViewModel.SelectedPeriod))
-            RefreshArchiveCommandStates();
     }
-
-    [RelayCommand]
-    private Task PreviewReportAsync() => reportPreviewService.ShowPreviewWithIconsAsync("Расчёт баланса подстанции", ReportColumns, PrintRows);
 
     public IReadOnlyList<WorkspaceNodeViewModel> GridRows => gridRows;
     public IReadOnlyList<(string Header, double Width)> ReportColumns { get; } =
@@ -62,8 +65,8 @@ public partial class CalculationViewModel : WorkspaceViewModel
                     node => node.DocId == DocumentType.BalanceTemplate)
                 .Select(item => (IReadOnlyList<string>)[
                     $"{new string(' ', item.Level * 3)}{(item.Node.CalculationIconSign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{item.Node.ArchivedPointDisplayName}",
-                    item.Node.TypeIdDisplay, item.Node.Code1C, Format(item.Node.Ap), Format(item.Node.CalculationCoefficient, "F2"),
-                    Format(item.Node.ApPPlus), Format(item.Node.ApPMinus), Format(item.Node.BalP)
+                    item.Node.TypeIdDisplay, item.Node.Code1C, NumberFormat.Format(item.Node.Ap, 0), NumberFormat.Format(item.Node.CalculationCoefficient, 2),
+                    NumberFormat.Format(item.Node.ApPPlus, 0), NumberFormat.Format(item.Node.ApPMinus, 0), NumberFormat.Format(item.Node.BalP, 0)
                 ]).ToList();
         }
     }
@@ -78,8 +81,8 @@ public partial class CalculationViewModel : WorkspaceViewModel
                 .Select(item => new ReportPreviewRow(
                 [
                     item.Node.ArchivedPointDisplayName,
-                    item.Node.TypeIdDisplay, item.Node.Code1C, Format(item.Node.Ap), Format(item.Node.CalculationCoefficient, "F2"),
-                    Format(item.Node.ApPPlus), Format(item.Node.ApPMinus), Format(item.Node.BalP)
+                    item.Node.TypeIdDisplay, item.Node.Code1C, NumberFormat.Format(item.Node.Ap, 0), NumberFormat.Format(item.Node.CalculationCoefficient, 2),
+                    NumberFormat.Format(item.Node.ApPPlus, 0), NumberFormat.Format(item.Node.ApPMinus, 0), NumberFormat.Format(item.Node.BalP, 0)
                 ], item.Node.CalculationIconSign, item.Node.HasChildren, item.Level,
                     IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.IsReportRowEmphasized));
         }
@@ -93,85 +96,6 @@ public partial class CalculationViewModel : WorkspaceViewModel
         if (path is not null)
             await Task.Run(() => excelExportService.ExportReport(path, "Расчёт подстанции", ReportColumns.Select(column => column.Header).ToArray(), ReportRows, PrintRows));
     }
-
-    [RelayCommand(CanExecute = nameof(CanSaveArchiveTree))]
-    private async Task SaveArchiveTreeAsync()
-    {
-        if (Owner.IsBusy || Owner.AllNodes.Count == 0) return;
-        var period = Owner.Period();
-        if (!IsLoadedPeriod(period))
-        {
-            Owner.Message = "Сначала сформируйте или загрузите расчёт выбранного периода.";
-            return;
-        }
-        if (!await calculationWorkflowDialogService.ConfirmAsync(
-                "Сохранение расчёта в архив",
-                $"Заменить строки arch_tree_schema за {period.Label} {period.Date:yyyy-MM-dd} текущим расчётом? Заголовок периода в archs останется без изменений.")) return;
-
-        Owner.IsBusy = true;
-        Owner.Message = "Сохранение строк расчёта в arch_tree_schema...";
-        try
-        {
-            var nodes = Owner.AllNodes.Select(node => node.Model).OfType<WorkspaceNodeModel>().ToList();
-            await Owner.SendRequestAsync<SteampowerSaveArchiveTreeRequest, bool>(new SteampowerSaveArchiveTreeRequest(nodes, period));
-            Owner.Status = $"Архив за {period.Label} {period.Date:yyyy-MM-dd} заменён: {nodes.Count} строк.";
-            Owner.Message = "Сохранены только строки arch_tree_schema.";
-        }
-        catch (Exception exception)
-        {
-            Owner.Message = exception.Message;
-        }
-        finally { Owner.IsBusy = false; }
-    }
-
-    private bool CanSaveArchiveTree() =>
-        !Owner.IsBusy && Owner.HasArchiveForSelectedPeriod && Owner.AllNodes.Count > 0 && IsLoadedPeriod(Owner.Period());
-
-    private bool IsLoadedPeriod(ReportPeriod period) =>
-        Owner.SelectedPeriod is { } loaded
-        && loaded.Date.Date == period.Date.Date
-        && loaded.Choice == period.Choice;
-
-    [RelayCommand(CanExecute = nameof(CanDeleteArchiveTree))]
-    private async Task DeleteArchiveTreeAsync()
-    {
-        if (Owner.IsBusy) return;
-        var period = Owner.Period();
-        if (!await calculationWorkflowDialogService.ConfirmAsync(
-                "Удаление расчёта из архива",
-                $"Удалить архив и запись периода за {period.Label} {period.Date:yyyy-MM-dd}? Будут удалены строки arch_tree_schema и запись периода из archs.")) return;
-
-        Owner.IsBusy = true;
-        Owner.Message = "Удаление архива и записи периода...";
-        try
-        {
-            var deleted = await Owner.SendRequestAsync<SteampowerDeleteArchiveTreeRequest, int>(new SteampowerDeleteArchiveTreeRequest(period));
-            Owner.Status = $"Удалено строк архива за {period.Label} {period.Date:yyyy-MM-dd}: {deleted}.";
-            Owner.Message = "Строки arch_tree_schema и запись периода в archs удалены.";
-            Owner.HasArchiveForSelectedPeriod = false;
-            Owner.Calculation.RefreshArchiveCommandStates();
-        }
-        catch (Exception exception)
-        {
-            Owner.Message = exception.Message;
-        }
-        finally { Owner.IsBusy = false; }
-    }
-
-    private bool CanDeleteArchiveTree() => !Owner.IsBusy && Owner.HasArchiveForSelectedPeriod;
-
-    internal void RefreshArchiveCommandStates()
-    {
-        SaveArchiveTreeCommand.NotifyCanExecuteChanged();
-        DeleteArchiveTreeCommand.NotifyCanExecuteChanged();
-        Owner.RefreshArchiveToolbarCommandState();
-    }
-
-    private static string Format(double? value, string format = "F0") =>
-        NumberFormat.Format(value, ParseDecimals(format));
-
-    private static int ParseDecimals(string format) =>
-        format.Length > 1 && int.TryParse(format.AsSpan(1), out var decimals) ? decimals : 0;
 
     internal void ToggleTreeExpansion()
     {

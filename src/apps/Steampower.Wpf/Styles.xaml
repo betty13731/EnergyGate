@@ -11,11 +11,6 @@
     <converters:TemplateNodeIconConverter x:Key="TemplateNodeIconConverter" />
     <converters:ReportRowFontWeightConverter x:Key="ReportRowFontWeightConverter" />
     <converters:PointRowForegroundConverter x:Key="PointRowForegroundConverter" />
-    <converters:AuditBadgeBackgroundConverter x:Key="AuditBadgeBackgroundConverter" />
-    <converters:AuditBadgeBorderBrushConverter x:Key="AuditBadgeBorderBrushConverter" />
-    <converters:AuditBadgeForegroundConverter x:Key="AuditBadgeForegroundConverter" />
-    <converters:AuditStatusBackgroundConverter x:Key="AuditStatusBackgroundConverter" />
-    <converters:AuditStatusForegroundConverter x:Key="AuditStatusForegroundConverter" />
 
     <SolidColorBrush x:Key="InkBrush" Color="#5E5E5E" />
     <SolidColorBrush x:Key="MutedBrush" Color="#4F4F4F" />
@@ -179,4 +174,60 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <DataTemplate x:Key="SteampowerAuditCell">
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center"
+              Visibility="{Binding HasAuditChanges, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <ToggleButton x:Name="auditButton" Content="!" Width="22" Height="22" Margin="3,0"
+                          Foreground="White" FontWeight="Bold" Background="#B42318" BorderThickness="0"
+                          ToolTip="{Binding AuditTitle}" AutomationProperties.Name="{Binding AuditTitle}">
+                <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="11">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </ToggleButton.Template>
+            </ToggleButton>
+            <Popup PlacementTarget="{Binding ElementName=auditButton}" Placement="Bottom" StaysOpen="False"
+                   IsOpen="{Binding IsChecked, ElementName=auditButton, Mode=TwoWay}"
+                   DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <Border Background="White" BorderBrush="#98A2B3" BorderThickness="1" Padding="12" Width="480"
+                        TextElement.Foreground="#202939" TextElement.FontSize="14" TextElement.FontWeight="Normal">
+                    <StackPanel>
+                        <TextBlock Text="{Binding AuditTitle}" FontWeight="Bold" FontSize="16" />
+                        <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"><Run Text="{Binding AuditIdentity, Mode=OneWay}" />  <Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                        <Grid Margin="0,0,18,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <TextBlock Text="Поле" FontWeight="Bold" />
+                            <TextBlock Grid.Column="1" Text="В архиве" FontWeight="Bold" />
+                            <TextBlock Grid.Column="2" Text="Сейчас" FontWeight="Bold" />
+                        </Grid>
+                        <ScrollViewer MaxHeight="290" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding AuditRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding Field}" TextWrapping="Wrap" />
+                                                <TextBlock Text="Предупреждение" Foreground="#985000" FontSize="11"
+                                                           Visibility="{Binding IsWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding ArchivedValue}" Margin="0,0,6,0" TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="2" Text="{Binding CurrentValue}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasAuditDifferences}" Value="False">
+                <Setter TargetName="auditButton" Property="Background" Value="#985000" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
 </ResourceDictionary>

@@ -1,21 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               x:Class="Steampower.Avalonia.Views.Dialogs.CalculationWorkflowView">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
-        <TextBlock Text="Порядок формирования" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Text="Архив защищён. Доступен только просмотр сохранённого расчёта." IsVisible="{Binding IsFrozenArchive}" TextWrapping="Wrap" />
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
                 IsVisible="{Binding CanStart}">
             <StackPanel Spacing="6">
-                <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
                 <ComboBox ItemsSource="{Binding StructureOptions}" HorizontalAlignment="Left"
                           DisplayMemberBinding="{Binding Label}"
                           SelectedValueBinding="{Binding Choice}"
                           SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
                           IsEnabled="{Binding CanStart}" />
-              <CheckBox Content="Предложить замену архива после расчёта"
-                 IsChecked="{Binding ReplaceArchive, Mode=TwoWay}" IsEnabled="{Binding CanStart}"
-                 IsVisible="{Binding CanOfferReplacement}" />
             </StackPanel>
         </Border>
 
@@ -32,28 +28,49 @@
         </Border>
         <Grid Grid.Row="3">
             <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
-                    IsVisible="{Binding IsBooleanConfirmation}">
-                <Grid ColumnDefinitions="*,Auto">
+                    IsVisible="{Binding IsConfirming}">
+                <StackPanel>
                     <StackPanel Spacing="4">
                         <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Content="Сохранить" MinWidth="94" Command="{Binding ConfirmYesCommand}" HorizontalContentAlignment="Center"/>
-                        <Button Content="Не сохранять" MinWidth="112" Command="{Binding ConfirmNoCommand}" HorizontalContentAlignment="Center"/>
+                    <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Width="36" Height="34" Padding="7" Command="{Binding ConfirmYesCommand}"
+                                ToolTip.Tip="{Binding ConfirmYesText}" AutomationProperties.Name="{Binding ConfirmYesText}">
+                            <Viewbox Width="20" Height="20">
+                                <Grid Width="22" Height="22">
+                                    <Path IsVisible="{Binding !IsArchiveReplacement}" Data="{x:Static icons:AppIcons.SaveArchive}"
+                                          Stroke="#0574AF" StrokeThickness="1.7" />
+                                    <Path IsVisible="{Binding IsArchiveReplacement}" Data="{x:Static icons:AppIcons.ReplaceArchive}"
+                                          Stroke="#A15C00" StrokeThickness="1.7" />
+                                </Grid>
+                            </Viewbox>
+                        </Button>
+                        <Button Width="36" Height="34" Padding="7" Command="{Binding ConfirmNoCommand}"
+                                ToolTip.Tip="{Binding ConfirmNoText}" AutomationProperties.Name="{Binding ConfirmNoText}">
+                            <Viewbox Width="20" Height="20">
+                                <Path Data="{x:Static icons:AppIcons.Preview}" Stroke="#0574AF" StrokeThickness="1.7" />
+                            </Viewbox>
+                        </Button>
                     </StackPanel>
-                </Grid>
+                </StackPanel>
             </Border>
-            <TextBlock Text="{Binding FooterMessage}" TextWrapping="Wrap" VerticalAlignment="Center"
-                       IsVisible="{Binding IsFinished}" />
         </Grid>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Content="Начать" IsDefault="True" MinWidth="100" Command="{Binding StartCommand}"
-                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}" HorizontalContentAlignment="Center"/>
-            <Button Content="Отмена" IsCancel="True" MinWidth="100" Command="{Binding CancelWorkflowCommand}"
-                    IsVisible="{Binding CanCancel}" HorizontalContentAlignment="Center"/>
-            <Button Content="Закрыть" IsDefault="True" MinWidth="100" Command="{Binding CloseDialogCommand}"
-                    IsVisible="{Binding IsFinished}" HorizontalContentAlignment="Center"/>
+            <Button IsDefault="True" Width="36" Height="34" Padding="7" Command="{Binding StartCommand}"
+                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}"
+                    ToolTip.Tip="Начать" AutomationProperties.Name="Начать">
+                <Viewbox Width="20" Height="20">
+                    <Path Data="{x:Static icons:AppIcons.Calculator}" Stroke="#0574AF" StrokeThickness="1.6" />
+                </Viewbox>
+            </Button>
+            <Button IsCancel="True" Width="36" Height="34" Padding="7" Command="{Binding CancelWorkflowCommand}"
+                    IsVisible="{Binding CanCancel}"
+                    ToolTip.Tip="Отмена" AutomationProperties.Name="Отмена">
+                <Viewbox Width="20" Height="20">
+                    <Path Data="{x:Static icons:AppIcons.Cancel}" Stroke="#0574AF" StrokeThickness="1.6" />
+                </Viewbox>
+            </Button>
         </StackPanel>
     </Grid>
 </UserControl>

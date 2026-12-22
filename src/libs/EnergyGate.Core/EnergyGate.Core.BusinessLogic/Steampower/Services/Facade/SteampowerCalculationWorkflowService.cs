@@ -10,7 +10,7 @@ namespace EnergyGate.Core.BusinessLogic.Services;
 /// <summary>Выполняет расчёт Steampower и хранит состояние его длительной операции.</summary>
 public class SteampowerCalculationWorkflowService(
     ISteampowerBusinessService businessService,
-    ISteampowerArchiveSnapshotService archiveService,
+    IArchiveSnapshotService archiveService,
     ILogger<SteampowerCalculationWorkflowService> logger) : ISteampowerCalculationWorkflowService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
@@ -20,8 +20,7 @@ public class SteampowerCalculationWorkflowService(
         "Проверка архива и текущего расчёта",
         "Загрузка показаний",
         "Расчёт и дневная расшифровка",
-        "Сохранение архива",
-        "Завершение расчёта"
+        "Сохранение архива"
     ];
 
     private readonly ConcurrentDictionary<Guid, SteampowerCalculationOperation> _operations = new();
@@ -29,11 +28,24 @@ public class SteampowerCalculationWorkflowService(
 
     public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(
         ReportPeriod period,
-        CancellationToken cancellationToken = default) =>
-        businessService.PrecheckPeriodAsync(period, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        ValidatePeriod(period);
+        return businessService.PrecheckPeriodAsync(period, cancellationToken);
+    }
 
-    public Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default) =>
-        businessService.ClearCalculationCacheAsync(cancellationToken);
+    public Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken)
+    {
+        ValidatePeriod(period);
+        return archiveService.SetArchiveFrozenAsync(period, frozen, cancellationToken);
+    }
+
+    private static void ValidatePeriod(ReportPeriod period)
+    {
+        if (!period.IsCompleted(DateTime.Today))
+            throw new ArgumentException("Укажите дату окончания завершённого расчётного периода.", nameof(period));
+    }
+
 
     public Task<Guid> StartOperationAsync(
         ReportPeriod period,
@@ -41,8 +53,7 @@ public class SteampowerCalculationWorkflowService(
         bool replaceArchive,
         CancellationToken cancellationToken = default)
     {
-        if (period.Date == default || !Enum.IsDefined(period.Choice))
-            throw new ArgumentException("Укажите корректный период расчёта.", nameof(period));
+        ValidatePeriod(period);
         if (structureChoice.HasValue && !Enum.IsDefined(structureChoice.Value))
             throw new ArgumentException("Укажите корректный источник структуры расчёта.", nameof(structureChoice));
 
@@ -109,18 +120,14 @@ public class SteampowerCalculationWorkflowService(
                 }
 
                 if (status.OperationState == "Succeeded") return status;
-                if (status.OperationState == "Failed")
+                if (status.OperationState is "Failed" or "Cancelled")
                 {
+                    var failed = status.OperationState == "Failed";
+                    var stage = status.Progress.LastOrDefault()?.StageIndex ?? 0;
                     reportProgress(new SteampowerCalculationProgress(
-                        StageNames[^1], StageNames.Count - 1, StageNames.Count, status.ErrorMessage ?? "Ошибка расчёта.",
-                        SteampowerCalculationProgressKind.StageFailed));
-                    return null;
-                }
-                if (status.OperationState == "Cancelled")
-                {
-                    reportProgress(new SteampowerCalculationProgress(
-                        StageNames[^1], StageNames.Count - 1, StageNames.Count, "Расчёт остановлен.",
-                        SteampowerCalculationProgressKind.Stopped));
+                        StageNames[stage], stage, StageNames.Count,
+                        failed ? status.ErrorMessage ?? "Ошибка расчёта." : "Расчёт остановлен.",
+                        failed ? SteampowerCalculationProgressKind.StageFailed : SteampowerCalculationProgressKind.Stopped));
                     return null;
                 }
 
@@ -165,6 +172,8 @@ public class SteampowerCalculationWorkflowService(
         var structureChoice = operation.StructureChoice ?? CalculationStructureChoice.CurrentTree;
         operation.Report(SteampowerCalculationProgressKind.StageStarted, "Загрузка снимка и сверка с архивом.", 0);
         var snapshot = await businessService.CreateCalculationRunSnapshotAsync(period, structureChoice, cancellationToken);
+        if (structureChoice == CalculationStructureChoice.StoredArchive && !snapshot.ArchiveFound)
+            throw new ArchivePeriodNotFoundException();
         if (!snapshot.ArchiveFound && structureChoice != CalculationStructureChoice.CurrentTree)
         {
             structureChoice = CalculationStructureChoice.CurrentTree;
@@ -177,28 +186,14 @@ public class SteampowerCalculationWorkflowService(
             var pointAudit = await businessService.AuditArchivePointStateAsync(period, cancellationToken);
             audit = audit with { PointStateChanges = pointAudit.Rows };
         }
+        if (audit.ArchiveFound)
+            audit = audit with { TemplateChanges = ArchiveComparisonService.CompareTemplates(snapshot.ArchivedWorkspace, snapshot.Templates) };
         operation.SetAudit(audit);
 
-        var pointStateRows = audit.PointStateChanges ?? [];
+        var stateRows = (audit.PointStateChanges ?? []).Concat(audit.TemplateChanges);
         var pointChanges = audit.Rows.Count(row => row.IsDifference && row.IsPointAccounting);
-        var pointMeasurementDifferences = audit.Rows
-            .Where(row => row.IsDifference && row.IsPointPeriodMeasurement)
-            .ToList();
-        var differences = audit.Rows.Count(row => row.IsDifference);
-        var warnings = audit.Rows.Count(row => row.IsWarning) + pointStateRows.Count(row => row.IsWarning);
-        if (pointMeasurementDifferences.Count > 0)
-        {
-            operation.Report(SteampowerCalculationProgressKind.Message,
-                $"Расхождения показаний Energy/Power: {pointMeasurementDifferences.Count} полей в {pointMeasurementDifferences.Select(row => row.NodeId).Distinct().Count()} точках.", 0);
-            foreach (var row in pointMeasurementDifferences)
-                operation.Report(SteampowerCalculationProgressKind.Message, FormatAuditRow(row), 0);
-        }
-        foreach (var row in audit.Rows.Where(row => row.IsWarning || row.IsDifference && !row.IsPointPeriodMeasurement))
-            operation.Report(SteampowerCalculationProgressKind.Message, FormatAuditRow(row), 0);
-        foreach (var row in pointStateRows.Where(row => row.IsWarning || row.IsDifference))
-            operation.Report(SteampowerCalculationProgressKind.Message,
-                $"Точка {row.PointId} «{row.PointName}»: {row.Field}; архив {row.ArchivedValue}, текущее значение {row.CurrentValue} ({row.Status}).", 0);
-
+        var differences = audit.Rows.Count(row => row.IsDifference) + stateRows.Count(row => row.IsDifference);
+        var warnings = audit.Rows.Count(row => row.IsWarning) + stateRows.Count(row => row.IsWarning);
         operation.Report(SteampowerCalculationProgressKind.StageCompleted,
             audit.ArchiveFound
                 ? $"Архив найден; расхождений: {differences}, предупреждений: {warnings}."
@@ -243,10 +238,7 @@ public class SteampowerCalculationWorkflowService(
                     if (snapshot.ArchiveFound)
                         await archiveService.ReplaceArchiveTreeAsync(workspace, period, cancellationToken);
                     else
-                    {
                         await archiveService.SaveArchiveSnapshotAsync(workspace, period, cancellationToken);
-                        await archiveService.ClearPeriodCalculationCacheAsync(period, cancellationToken);
-                    }
                     saved = true;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -258,12 +250,10 @@ public class SteampowerCalculationWorkflowService(
         }
         operation.Report(SteampowerCalculationProgressKind.StageCompleted,
             saveError ?? (saved ? "Расчёт сохранён." : "Архив не изменён."), 3);
-        operation.Report(SteampowerCalculationProgressKind.StageStarted, "Подготовка результата.", 4);
-        operation.Report(SteampowerCalculationProgressKind.StageCompleted, "Результат расчёта готов.", 4);
 
         return new SteampowerCalculationWorkflowResult(
             workspace, templates, daily, structureChoice, saved, snapshot.ArchiveFound || saved,
-            differences, pointChanges, warnings, DeletedArchiveRows: null, PeriodCacheCleared: saved)
+            differences, pointChanges, warnings, DeletedArchiveRows: null, PeriodCacheCleared: false)
         {
             Audit = audit,
             ErrorMessage = saveError
@@ -276,21 +266,4 @@ public class SteampowerCalculationWorkflowService(
         foreach (var (id, operation) in _operations)
             if (operation.IsExpired(cutoff)) _operations.TryRemove(id, out _);
     }
-
-    private static string FormatAuditRow(CalculationAuditRow row)
-    {
-        var field = row.Field switch
-        {
-            "PowerProfile" => "профиль power за период",
-            "PowerStart" => "граничное energy перед power-периодом",
-            "PowerEnd" => "граничное energy после power-периода",
-            "EnergyStart" => "начальное energy",
-            "EnergyEnd" => "конечное energy",
-            _ => row.Field
-        };
-        var archived = row.ArchivedValue?.ToString("0.########") ?? "∅";
-        var current = row.RecalculatedValue?.ToString("0.########") ?? "∅";
-        return $"Узел {row.NodeId} «{row.NodeName}»: {field}; архив {archived}, текущие данные {current} ({row.Status}).";
-    }
-
-    }
+}

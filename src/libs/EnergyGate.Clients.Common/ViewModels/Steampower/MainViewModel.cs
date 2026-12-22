@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using EnergyGate.Clients.Common.Services.Steampower;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
@@ -21,32 +22,49 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     IRecipient<ServiceStatusItemMessage>
 {
     private readonly IMessenger messenger;
-    private readonly IPointStateAuditDialogService pointStateAuditDialogService;
     private readonly ICalculationWorkflowDialogService calculationWorkflowDialogService;
     internal IReportExportWorkflow? ReportExportWorkflow { get; }
     private bool hasAttemptedInitialLoad;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool isBusy;
+    private bool unifiedWorkspace;
+    private bool isSyncingNavigationSelection;
+    private bool hasAttemptedInitialPortLoad;
+
+    public void UseUnifiedWorkspace()
+    {
+        unifiedWorkspace = true;
+        SelectedTabIndex = (int)WorkspaceTab.UnifiedBalance;
+    }
+
+    public bool IsMonitoringSectionSelected => SelectedMainSectionIndex == 0;
+    public bool IsCalculationSectionSelected => SelectedMainSectionIndex == 1;
+    public object ActiveWorkspace => IsMonitoringSectionSelected ? PortWorkspace : this;
+    public bool IsDevelopment { get; }
+    public bool CanExpandTree => CanToggleActiveTree();
+
+    [RelayCommand]
+    private void ShowMonitoring() => SelectedMainSectionIndex = 0;
+
+    [RelayCommand]
+    private void ShowCalculation() => SelectedMainSectionIndex = 1;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] private bool isBusy;
     [ObservableProperty] private string status = "Готово";
     [ObservableProperty] private string message = "Готово";
     [ObservableProperty] private DateTime selectedDate;
+    [ObservableProperty] private int selectedMainSectionIndex = 1;
+    [ObservableProperty] private int selectedCalculationSectionIndex;
+    public DateTime MaxReportDate => DateTime.Today;
     
     private WorkspaceTab SelectedTab => (WorkspaceTab)SelectedTabIndex;
-    public bool IsCalculationTabSelected => SelectedTab == WorkspaceTab.Calculation;
-    public string RefreshButtonToolTip => SelectedTab == WorkspaceTab.Ports
-        ? "Обновить список портов и проверить доступность"
-        : "Повторно проверить подключения и сформировать расчёт";
     public event EventHandler? CalculationResultApplied;
     [ObservableProperty] private ArchivePeriod selectedChoice = ArchivePeriod.Monthly;
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ToggleActiveTreeCommand))]
-    [NotifyCanExecuteChangedFor(nameof(PrintSelectedTabCommand))]
+    [NotifyPropertyChangedFor(nameof(CanExpandTree))]
     [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SaveArchiveTreeToolbarCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))]
     private int selectedTabIndex;
     [ObservableProperty] private ReportPeriod? selectedPeriod;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(DeleteArchiveTreeToolbarCommand))] private bool hasArchiveForSelectedPeriod;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(SaveInputCommand))] private NodeViewModel? selectedNode;
+    [ObservableProperty] private bool hasArchiveForSelectedPeriod;
+    [ObservableProperty] private NodeViewModel? selectedNode;
     [ObservableProperty] private IReadOnlyList<WorkspaceNodeViewModel> allNodes = [];
     [ObservableProperty] private IReadOnlyList<WorkspaceNodeViewModel> pointNodes = [];
     [ObservableProperty] private IReadOnlyList<WorkspaceNodeViewModel> reportNodes = [];
@@ -57,17 +75,16 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     [ObservableProperty] private IReadOnlyList<DailyMeasurementViewModel> selectedDailyMeasurements = [];
     [ObservableProperty] private IReadOnlyList<DatabaseAvailabilityDto> databaseAvailability = [];
     public CalculationViewModel Calculation { get; }
-    public SppReportViewModel SppReport { get; }
+    private readonly Lazy<SppReportViewModel> sppReport;
+    private readonly Lazy<PortWorkspaceViewModel> portWorkspace;
+    public SppReportViewModel SppReport => sppReport.Value;
     public PointsViewModel Points { get; }
     public TemplatesViewModel Templates { get; }
     public SummaryViewModel Summary { get; }
-    public PortWorkspaceViewModel PortWorkspace { get; }
+    public PortWorkspaceViewModel PortWorkspace => portWorkspace.Value;
     public IRelayCommand EditTemplateNodeCommand => Templates.EditTemplateNodeCommand;
 
     /// <summary>Запускает предпросмотр отчета активной вкладки.</summary>
-    [RelayCommand(CanExecute = nameof(CanPrintSelectedTab))]
-    private void PrintSelectedTab() => GetSelectedTabActions().Print?.Execute(null);
-
     public void Receive(ServiceStatusItemMessage message)
     {
         Status = message.Item.ServiceStatus.ToString();
@@ -78,43 +95,28 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     [RelayCommand(CanExecute = nameof(CanExportSelectedTab))]
     private void ExportSelectedTab() => GetSelectedTabActions().Export?.Execute(null);
 
-    private (IRelayCommand? Print, IRelayCommand? Export, Action? ToggleTree) GetSelectedTabActions() => SelectedTab switch
+    private (IRelayCommand? Export, Action? ToggleTree) GetSelectedTabActions() => SelectedTab switch
     {
-        WorkspaceTab.Calculation => (Calculation.PreviewReportCommand, Calculation.ExportExcelCommand, Calculation.ToggleTreeExpansion),
-        WorkspaceTab.SppReport => (SppReport.PreviewReportCommand, SppReport.ExportExcelCommand, SppReport.ToggleTreeExpansion),
-        WorkspaceTab.Totals => (Summary.PreviewTotalsCommand, Summary.ExportTotalsCommand, Summary.ToggleTreeExpansion),
-        WorkspaceTab.Points => (Points.PreviewPointsCommand, Points.ExportExcelCommand, null),
-        WorkspaceTab.Input => (Summary.PreviewInputCommand, Summary.ExportInputCommand, null),
-        WorkspaceTab.Templates => (Templates.PreviewSelectedTemplateCommand, Templates.ExportSelectedTemplateCommand, Templates.ToggleTreeExpansion),
-        _ => (null, null, null)
+        WorkspaceTab.UnifiedBalance when unifiedWorkspace => (Calculation.ExportUnifiedCommand, ToggleUnifiedTree),
+        WorkspaceTab.Templates => (Templates.ExportSelectedTemplateCommand, Templates.ToggleTreeExpansion),
+        _ when unifiedWorkspace => (null, null),
+        WorkspaceTab.Calculation => (Calculation.ExportExcelCommand, Calculation.ToggleTreeExpansion),
+        WorkspaceTab.SppReport => (SppReport.ExportExcelCommand, SppReport.ToggleTreeExpansion),
+        WorkspaceTab.Totals => (Summary.ExportTotalsCommand, Summary.ToggleTreeExpansion),
+        WorkspaceTab.UnifiedBalance => (null, ToggleUnifiedTree),
+        WorkspaceTab.Points => (Points.ExportExcelCommand, null),
+        WorkspaceTab.Input => (Summary.ExportInputCommand, null),
+        _ => (null, null)
     };
 
-    private bool CanPrintSelectedTab() => GetSelectedTabActions().Print?.CanExecute(null) == true;
 
-    private bool CanExportSelectedTab() => GetSelectedTabActions().Export?.CanExecute(null) == true;
+    private bool CanExportSelectedTab() => (!unifiedWorkspace || !IsBusy)
+        && GetSelectedTabActions().Export?.CanExecute(null) == true;
 
     [RelayCommand(CanExecute = nameof(CanToggleActiveTree))]
     private void ToggleActiveTree() => GetSelectedTabActions().ToggleTree?.Invoke();
 
     private bool CanToggleActiveTree() => GetSelectedTabActions().ToggleTree is not null;
-
-    [RelayCommand(CanExecute = nameof(CanDeleteArchiveTreeFromToolbar))]
-    private void DeleteArchiveTreeToolbar() => Calculation.DeleteArchiveTreeCommand.Execute(null);
-
-    [RelayCommand(CanExecute = nameof(CanSaveArchiveTreeFromToolbar))]
-    private void SaveArchiveTreeToolbar() => Calculation.SaveArchiveTreeCommand.Execute(null);
-
-    private bool CanSaveArchiveTreeFromToolbar() =>
-        Calculation.SaveArchiveTreeCommand.CanExecute(null);
-
-    private bool CanDeleteArchiveTreeFromToolbar() =>
-        SelectedTab == WorkspaceTab.Calculation && Calculation.DeleteArchiveTreeCommand.CanExecute(null);
-
-    internal void RefreshArchiveToolbarCommandState()
-    {
-        SaveArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
-        DeleteArchiveTreeToolbarCommand.NotifyCanExecuteChanged();
-    }
 
     public MainViewModel(
         IUiServices uiServices,
@@ -124,26 +126,34 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
         IReportExportWorkflow? reportExportWorkflow = null)
     {
         ValidateChartProvider(configuration["Charts:Provider"]);
+        IsDevelopment = configuration.GetValue<bool>("AppOptions:Development");
         ReportExportWorkflow = reportExportWorkflow;
         this.messenger = WeakReferenceMessenger.Default;
-        PortWorkspace = new PortWorkspaceViewModel(this.messenger, portWorkspaceLogger, portScheme);
-        PortWorkspace.PropertyChanged += (_, args) =>
+        portWorkspace = new Lazy<PortWorkspaceViewModel>(() =>
         {
-            if (args.PropertyName == nameof(PortWorkspaceViewModel.IsBusy))
-                RefreshCommand.NotifyCanExecuteChanged();
-        };
-        pointStateAuditDialogService = uiServices;
+            var workspace = new PortWorkspaceViewModel(this.messenger, portWorkspaceLogger, portScheme);
+            workspace.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(PortWorkspaceViewModel.IsBusy))
+                {
+                    RefreshCommand.NotifyCanExecuteChanged();
+                    TryLoadPortWorkspaceOnce();
+                }
+            };
+            return workspace;
+        });
         calculationWorkflowDialogService = uiServices;
         this.messenger.RegisterAll(this);
         var period = ReportPeriod.Current(DateTime.Today);
         selectedDate = period.Date;
         selectedChoice = period.Choice;
         selectedPeriod = period;
-        Calculation = new(this, uiServices, uiServices, uiServices, uiServices);
-        SppReport = new(this, uiServices, uiServices, uiServices);
-        Points = new(this, uiServices, uiServices, uiServices);
-        Templates = new(this, uiServices, uiServices, uiServices, uiServices);
-        Summary = new(this, uiServices, uiServices, uiServices);
+        Calculation = new(this, uiServices, uiServices);
+        sppReport = new Lazy<SppReportViewModel>(() => new(this, uiServices, uiServices));
+        Points = new(this, uiServices, uiServices);
+        Templates = new(this, uiServices, uiServices, uiServices);
+        Summary = new(this, uiServices, uiServices);
+
     }
 
     private static void ValidateChartProvider(string? value)
@@ -186,7 +196,6 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     partial void OnSelectedNodeChanged(NodeViewModel? value)
     {
         UpdateSelectedDailyMeasurements();
-        PrintSelectedTabCommand.NotifyCanExecuteChanged();
         ExportSelectedTabCommand.NotifyCanExecuteChanged();
     }
 
@@ -201,7 +210,7 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             return Task.CompletedTask;
 
         hasAttemptedInitialLoad = true;
-        return RefreshCoreAsync(forceReload: false);
+        return RefreshCoreAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -214,65 +223,103 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             return;
         }
 
-        await RefreshCoreAsync(forceReload: true);
+        await RefreshCoreAsync();
     }
 
-    [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private async Task AuditPointStateAsync()
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArchiveProtectionAction))]
+    private bool isArchiveFrozen;
+
+    [ObservableProperty]
+    private bool showArchiveProtection;
+
+    public string ArchiveProtectionAction => IsArchiveFrozen ? "Архив защищён · Снять защиту" : "Защитить архив";
+
+    [RelayCommand]
+    private async Task ToggleArchiveProtectionAsync()
     {
+        if (IsBusy || !ShowArchiveProtection || !HasArchiveForSelectedPeriod || SelectedPeriod != Period()) return;
         IsBusy = true;
-        Message = "Сверка состояния точек архива с текущими данными...";
         try
         {
             var period = Period();
-            var report = await SendRequestAsync<SteampowerAuditPointStateRequest, PointStateAuditReport>(new SteampowerAuditPointStateRequest(period));
-            SetArchiveAvailability(report.ArchiveFound);
-            await pointStateAuditDialogService.ShowAsync(report);
-            var differences = report.Rows.Count(row => row.IsDifference);
-            var warnings = report.Rows.Count - differences;
-            Message = report.ArchiveFound
-                ? $"Сверка точек завершена: расхождений {differences}, предупреждений {warnings}."
-                : "Для выбранного периода архив не найден.";
+            var frozen = await SendRequestAsync<SetArchiveFrozenRequest, bool>(new(period, !IsArchiveFrozen));
+            if (period != Period()) return;
+            IsArchiveFrozen = frozen;
+            Message = frozen ? "Архив защищён от изменений." : "Защита снята. Для пересчёта обновите расчёт.";
         }
-        catch (Exception exception)
-        {
-            Message = exception.Message;
-        }
+        catch (Exception ex) { Message = $"Не удалось изменить защиту архива. {ex.Message}"; }
         finally { IsBusy = false; }
     }
 
-    private async Task RefreshCoreAsync(bool forceReload)
+    private async Task RefreshCoreAsync()
     {
         IsBusy = true;
         SteampowerLoadPeriodResult? loadResult = null;
         try
         {
+            var today = DateTime.Today;
+            var period = ReportPeriod.Resolve(SelectedDate, SelectedChoice, today);
+            if (!period.IsCompleted(today))
+            {
+                Message = "Расчётный период ещё не завершён. Выберите завершённый период.";
+                return;
+            }
+            SelectedDate = period.Date;
+            SelectedChoice = period.Choice;
+
             Message = "Проверка доступности серверов и подключений к базам данных...";
             var available = await UpdateDatabaseAvailabilityAsync();
             if (!available)
                 return;
 
-            await PortWorkspace.RefreshCommand.ExecuteAsync(null);
-
-            var period = ReportPeriod.Resolve(SelectedDate, SelectedChoice, DateTime.Today);
-            SelectedChoice = period.Choice;
+            if (!unifiedWorkspace)
+                await PortWorkspace.RefreshCommand.ExecuteAsync(null);
 
             var precheck = await SendRequestAsync<SteampowerPeriodPrecheckRequest, SteampowerPeriodPrecheckResult>(new SteampowerPeriodPrecheckRequest(period));
-            loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, forceReload, precheck));
+            loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, precheck));
             if (loadResult is null)
                 return;
 
+            IsArchiveFrozen = precheck.IsFrozen;
             ApplyCalculationResult(loadResult);
+            ShowArchiveProtection = loadResult.HasArchive && (loadResult.SaveNewArchive ||
+                loadResult.StructureChoice == CalculationStructureChoice.StoredArchive);
+            try { await RefreshInputWorkspaceAsync(period); }
+            catch (Exception exception) { Message = $"Не удалось загрузить ввод данных: {exception.Message}"; }
         }
         catch (Exception exception)
         {
             Message = loadResult is null
                 ? $"Ошибка проверки подключения или запуска формирования расчёта: {exception.Message}"
-                : loadResult.DeletedArchiveRows.HasValue && !loadResult.PeriodCacheCleared
-                    ? $"Архив удалён из базы ({loadResult.DeletedArchiveRows} строк), но кеш не очищен: {exception.Message}"
-                    : $"Ошибка формирования расчёта: {exception.Message}";
+                : $"Ошибка формирования расчёта: {exception.Message}";
         }
         finally { IsBusy = false; }
+    }
+
+    private int inputRefreshVersion;
+
+    internal async Task RefreshInputWorkspaceAsync(ReportPeriod period)
+    {
+        var version = Interlocked.Increment(ref inputRefreshVersion);
+        var result = await SendRequestAsync<LoadInputWorkspaceRequest, InputWorkspace>(new LoadInputWorkspaceRequest(period));
+        if (version != Volatile.Read(ref inputRefreshVersion) || SelectedPeriod != period) return;
+        var nodes = result.Points.Select(ClientMapper.ToWorkspaceModel)
+            .Select(model => new WorkspaceNodeViewModel(model)).ToList();
+        if (result.Audit.ArchiveFound)
+            PointsViewModel.BindAuditRows(nodes, result.Audit, false);
+        else
+        {
+            foreach (var node in nodes)
+                node.AuditRows = [new(node.Id, node.Name, "Архив", "нет архива", "есть сейчас", true)];
+        }
+        if (InputNodes.Count == nodes.Count && InputNodes.Select(n => n.Id).SequenceEqual(nodes.Select(n => n.Id)))
+        {
+            for (var i = 0; i < nodes.Count; i++)
+                if (!InputNodes[i].IsSavingReading) InputNodes[i].ApplyInputSnapshot(nodes[i]);
+            Summary.RefreshInputAudit();
+        }
+        else InputNodes = nodes;
     }
 
     private void ApplyCalculationResult(SteampowerLoadPeriodResult result)
@@ -280,25 +327,28 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
         var dailyMeasurements = result.DailyMeasurements.Select(model => new DailyMeasurementViewModel(model)).ToList();
         Message = "Формирование узлов рабочего пространства...";
         var tree = WorkspaceTreeBuilder.Build(result.RawWorkspace);
-        var status = $"{result.Period.Label}: {result.Period.Date:yyyy-MM-dd} | строк: {tree.AllNodes.Count} | итоги: {tree.TotalNodes.Count} | ввод: {tree.InputNodes.Count}";
-        if (result.HasDifferences || result.Warnings > 0)
-            status += $" | сверка: {result.Differences} расхождений (Accounting точек: {result.PointChanges}), {result.Warnings} предупреждений";
+        var status = $"{result.Period.Label}: {result.Period.Date:yyyy-MM-dd} | строк: {tree.AllNodes.Count} | итоги: {tree.TotalNodes.Count}";
+        if (result.Differences > 0 || result.Warnings > 0)
+            status += $" | расхождений: {result.Differences} (из них по учёту точек: {result.PointChanges}) | предупреждений: {result.Warnings}";
 
+        if (result.SaveNewArchive && result.Audit is { ArchiveFound: true })
+            status += " | сверка с архивом до замены";
         SetArchiveAvailability(result.HasArchive);
         Message = "Подготовка наборов данных для представлений...";
         AllNodes = tree.AllNodes;
+        LoadUnifiedTree(result.RawWorkspace, tree.PointNodes, result.Audit, result.SaveNewArchive);
         PointNodes = tree.PointNodes;
         ReportNodes = tree.ReportNodes;
         TotalNodes = tree.TotalNodes;
-        InputNodes = tree.InputNodes;
+        InputNodes = [];
         PointOptions = tree.PointOptions;
         DailyMeasurements = dailyMeasurements;
         UpdateSelectedDailyMeasurements();
         Message = "Загрузка и формирование шаблонов...";
-        Templates.Load(result.Templates);
+        Templates.Load(result.Templates, unifiedWorkspace, result.Audit, result.SaveNewArchive);
         SelectedPeriod = result.Period;
         Status = status;
-        SelectedTabIndex = (int)WorkspaceTab.Calculation;
+        SelectedTabIndex = (int)(unifiedWorkspace ? WorkspaceTab.UnifiedBalance : WorkspaceTab.Calculation);
         Message = result.SummaryMessage;
         CalculationResultApplied?.Invoke(this, EventArgs.Empty);
     }
@@ -308,21 +358,112 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     partial void OnSelectedDateChanged(DateTime value)
     {         SetArchiveAvailability(false);
     }
+
+    partial void OnSelectedMainSectionIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsMonitoringSectionSelected));
+        OnPropertyChanged(nameof(IsCalculationSectionSelected));
+        OnPropertyChanged(nameof(ActiveWorkspace));
+        if (isSyncingNavigationSelection)
+            return;
+
+        var tab = value switch
+        {
+            0 => WorkspaceTab.Ports,
+            1 when !unifiedWorkspace => (WorkspaceTab)SelectedCalculationSectionIndex,
+            1 => SelectedCalculationSectionIndex switch
+            {
+                1 => WorkspaceTab.Templates,
+                2 => WorkspaceTab.Input,
+                3 => WorkspaceTab.Points,
+                _ => WorkspaceTab.UnifiedBalance
+            },
+            _ => (WorkspaceTab?)null
+        };
+
+        if (tab.HasValue)
+            SelectedTabIndex = (int)tab.Value;
+    }
+
+    partial void OnSelectedCalculationSectionIndexChanged(int value)
+    {
+        if (!unifiedWorkspace || isSyncingNavigationSelection || SelectedMainSectionIndex != 1)
+            return;
+
+        SelectedTabIndex = (int)(value switch
+        {
+            1 => WorkspaceTab.Templates,
+            2 => WorkspaceTab.Input,
+            3 => WorkspaceTab.Points,
+            _ => WorkspaceTab.UnifiedBalance
+        });
+    }
+
     partial void OnSelectedTabIndexChanged(int value)
     {
-        OnPropertyChanged(nameof(IsCalculationTabSelected));
-        OnPropertyChanged(nameof(RefreshButtonToolTip));
+        isSyncingNavigationSelection = true;
+        try
+        {
+            if (SelectedTab == WorkspaceTab.Ports)
+            {
+                SelectedMainSectionIndex = 0;
+            }
+            else
+            {
+                SelectedMainSectionIndex = 1;
+                SelectedCalculationSectionIndex = !unifiedWorkspace ? value : SelectedTab switch
+                {
+                    WorkspaceTab.Templates => 1,
+                    WorkspaceTab.Input => 2,
+                    WorkspaceTab.Points => 3,
+                    _ => 0
+                };
+            }
+        }
+        finally
+        {
+            isSyncingNavigationSelection = false;
+        }
+
         RefreshCommand.NotifyCanExecuteChanged();
         if (SelectedTab == WorkspaceTab.Ports && !IsBusy)
+        {
             PortWorkspace.CheckAvailabilityCommand.Execute(null);
+            TryLoadPortWorkspaceOnce();
+        }
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (!value)
+            TryLoadPortWorkspaceOnce();
+    }
+
+    private void TryLoadPortWorkspaceOnce()
+    {
+        if (!unifiedWorkspace || SelectedTab != WorkspaceTab.Ports || hasAttemptedInitialPortLoad
+            || IsBusy || PortWorkspace.IsBusy)
+            return;
+
+        hasAttemptedInitialPortLoad = true;
+        _ = LoadPortWorkspaceAsync();
+    }
+
+    private async Task LoadPortWorkspaceAsync()
+    {
+        await PortWorkspace.RefreshCommand.ExecuteAsync(null);
+        PortWorkspace.CheckAvailabilityCommand.Execute(null);
     }
     partial void OnSelectedChoiceChanged(ArchivePeriod value) => SetArchiveAvailability(false);
 
     private void SetArchiveAvailability(bool available)
     {
         HasArchiveForSelectedPeriod = available;
-        if (Calculation is not null)
-            Calculation.RefreshArchiveCommandStates();
+        if (!available)
+        {
+            ShowArchiveProtection = false;
+            IsArchiveFrozen = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -361,18 +502,12 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
         return false;
     }
 
-    [RelayCommand(CanExecute = nameof(CanSaveInput))]
-    private async Task SaveInputAsync()
-    {
-        if (SelectedNode is not WorkspaceNodeViewModel node || node.Accounting is null) return;
-        await RunBusy(() => SendRequestAsync<SteampowerSaveInputRequest, bool>(new SteampowerSaveInputRequest(node.Id, ResolveInputDate(), node.Accounting.Value, node.Data)), $"Показание сохранено: {node.Name}");
-    }
+    internal Task<bool> SaveInputAsync(SteampowerSaveInputRequest request) =>
+        SendRequestAsync<SteampowerSaveInputRequest, bool>(request);
 
-    private bool CanSaveInput() => SelectedNode is WorkspaceNodeViewModel { Type: ObjectType.Point } && !IsBusy;
     public Task MoveNodeAsync(NodeViewModel node, NodeViewModel newParent) =>
         Templates.MoveNodeAsync(node, newParent);
     internal ICalculationWorkflowDialogService CalculationWorkflowDialogService => calculationWorkflowDialogService;
     internal ReportPeriod Period() => ReportPeriod.Resolve(SelectedDate, SelectedChoice, DateTime.Today);
-    private DateTime ResolveInputDate() { var p = Period(); return p.Choice switch { ArchivePeriod.FirstDecade => new(p.Date.Year, p.Date.Month, 1), ArchivePeriod.SecondDecade => new(p.Date.Year, p.Date.Month, 11), _ => new(p.Date.Year, p.Date.Month, 21) }; }
     internal async Task RunBusy(Func<Task> action, string message) { IsBusy = true; try { await action(); Status = message; } finally { IsBusy = false; } }
 }

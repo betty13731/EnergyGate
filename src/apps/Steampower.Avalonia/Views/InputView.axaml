@@ -1,24 +1,71 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             x:DataType="vm:SummaryViewModel"
              x:Class="Steampower.Avalonia.Views.InputView">
     <Border Classes="card">
-    <DockPanel>
-        <Button DockPanel.Dock="Top" Width="36" Height="34" Padding="7" Command="{Binding SaveInputCommand}" HorizontalAlignment="Left" Margin="0,0,0,10" ToolTip.Tip="Сохранить показание выбранного прибора">
-            <PathIcon Data="{x:Static icons:AppIcons.Save}" Width="20" Height="20" Foreground="#0574AF" />
-        </Button>
-        <DataGrid ItemsSource="{Binding InputNodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" IsReadOnly="False" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+            <CheckBox Content="Только с замечаниями" IsChecked="{Binding OnlyInputAuditChanges}" />
+            <TextBlock Text="Сверка с архивом" VerticalAlignment="Center" />
+        </StackPanel>
+        <DataGrid Grid.Row="1" BeginningEdit="BeginReadingEdit" CellEditEnding="EndReadingEdit"
+                  ItemsSource="{Binding InputAuditNodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" IsReadOnly="False" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" IsReadOnly="True" Width="120" CellStyleClasses="center" />
-                <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" IsReadOnly="True" Width="180" CellStyleClasses="point-name" />
-                <DataGridTextColumn Header="Начало" Binding="{Binding StartReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="110" CellStyleClasses="numeric" />
-                <DataGridTextColumn Header="Конец" Binding="{Binding EndReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="110" CellStyleClasses="numeric" />
-                <DataGridTextColumn Header="Показание" Binding="{Binding Accounting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="130" CellStyleClasses="numeric" />
-                <DataGridTextColumn Header="КП" Binding="{Binding Klf, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="70" CellStyleClasses="numeric" />
-                <DataGridTextColumn Header="КП × показание" Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" IsReadOnly="True" Width="140" CellStyleClasses="numeric" />
-                <DataGridTextColumn Header="Данные" Binding="{Binding DataShort}" IsReadOnly="True" Width="120" />
+                <DataGridTemplateColumn Header="Сверка" Width="72" IsReadOnly="True" CellTemplate="{StaticResource SteampowerAuditCell}" />
+                <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" IsReadOnly="True" Width="100" CellStyleClasses="center" />
+                <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" IsReadOnly="True" Width="190" CellStyleClasses="point-name" />
+                <DataGridTemplateColumn Header="Начало" Width="190" SortMemberPath="StartReading">
+                    <DataGridTemplateColumn.HeaderTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding $parent[DataGrid].DataContext.InputStartHeader}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.HeaderTemplate>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBlock Text="{CompiledBinding StartReading}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBox Text="{CompiledBinding StartReading, Mode=OneWay}" Loaded="FocusEditor" TextAlignment="Right" MinHeight="0" Padding="3,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Конец" Width="190" SortMemberPath="EndReading">
+                    <DataGridTemplateColumn.HeaderTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding $parent[DataGrid].DataContext.InputEndHeader}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.HeaderTemplate>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBlock Text="{CompiledBinding EndReading}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBox Text="{CompiledBinding InputReading, Mode=OneWay}" Loaded="FocusEditor" TextAlignment="Right" MinHeight="0" Padding="3,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Показание" Width="110" SortMemberPath="Accounting">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBlock Text="{CompiledBinding PowerInputReading}" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                    <DataGridTemplateColumn.CellEditingTemplate>
+                        <DataTemplate x:DataType="vm:WorkspaceNodeViewModel">
+                            <TextBox Text="{CompiledBinding InputReading, Mode=OneWay}" Loaded="FocusEditor" TextAlignment="Right" MinHeight="0" Padding="3,0" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellEditingTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="КП" Binding="{Binding Klf, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" IsReadOnly="True" Width="60" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="КП × показание" Binding="{Binding KlfConsumption, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" IsReadOnly="True" Width="115" CellStyleClasses="numeric" />
+                <DataGridTextColumn Header="Данные" Binding="{Binding DataShort}" IsReadOnly="True" Width="80" />
             </DataGrid.Columns>
         </DataGrid>
-    </DockPanel>
+      </Grid>
     </Border>
 </UserControl>

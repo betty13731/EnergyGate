@@ -1,3 +1,4 @@
+using EnergyGate.Core.BusinessLogic.Contracts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
@@ -18,15 +19,13 @@ public partial class PointsViewModel : WorkspaceViewModel
     private const int DeviceOrderFactor = 10000;
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly IReportPreviewService reportPreviewService;
     private PlotModel? chartModel;
     private bool chartModelIsCurrent;
 
-    public PointsViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPreviewService reportPreviewService) : base(owner)
+    public PointsViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.reportPreviewService = reportPreviewService;
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
@@ -62,12 +61,78 @@ public partial class PointsViewModel : WorkspaceViewModel
     [ObservableProperty]
     private bool sortDescending;
 
+    private IReadOnlyList<WorkspaceNodeViewModel> auditOnly = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Rows))]
+    private bool onlyAuditChanges;
+
+    internal void ApplyAudit(IReadOnlyList<WorkspaceNodeViewModel> points, CalculationAuditReport? report, bool saved, IReadOnlyList<WorkspaceNodeViewModel> unified)
+    {
+        OnlyAuditChanges = false;
+        auditOnly = BindAuditRows(points, report, saved, unified);
+    }
+
+    public static IReadOnlyList<WorkspaceNodeViewModel> BindAuditRows(
+        IReadOnlyList<WorkspaceNodeViewModel> points, CalculationAuditReport? report, bool saved,
+        IReadOnlyList<WorkspaceNodeViewModel>? unified = null)
+    {
+        var audit = report is { ArchiveFound: true } ? report : null;
+        var changes = (audit?.Rows ?? []).Where(row => row.HasChanged)
+            .Select(row => (row.IsPoint, Detail: new PointStateAuditRow(row.NodeId, row.NodeName, row.Field switch
+            {
+                "Ap" => "кВт",
+                "ApP" => "Расчёт",
+                "ApPPlus" => "Расчёт +",
+                "ApPMinus" => "Расчёт −",
+                "BalP" => "Баланс",
+                "PowerProfile" => "Профиль Power",
+                "PowerStart" => "Начало периода Power",
+                "PowerEnd" => "Конец периода Power",
+                "EnergyStart" => "Начало Energy",
+                "EnergyEnd" => "Конец Energy",
+                "Accounting" => "Учёт",
+                "ApC" => "Корректировка",
+                _ => row.Field
+            }, row.ArchivedValue?.ToString("0.########") ?? "нет данных",
+               row.RecalculatedValue?.ToString("0.########") ?? "нет данных", row.IsWarning))).ToLookup(item => item.IsPoint, item => item.Detail);
+        var pointChanges = changes[true]
+            .Concat(audit?.PointStateChanges ?? []).ToLookup(row => row.PointId);
+        var ids = points.Select(point => point.Id).ToHashSet();
+        var extra = pointChanges.Where(group => !ids.Contains(group.Key))
+            .Select(group => new WorkspaceNodeViewModel(new WorkspaceNodeModel
+            {
+                Id = group.Key, Type = ObjectType.Point, DocId = DocumentType.Points,
+                Name = group.First().PointName + " (только сверка)"
+            })).ToArray();
+        foreach (var point in points.Concat(extra))
+        {
+            point.AuditRows = pointChanges[point.Id].ToArray();
+            point.AuditBeforeReplacement = saved && audit != null;
+        }
+        if (unified != null)
+        {
+            var calculations = changes[false].ToLookup(row => row.PointId);
+            foreach (var node in unified)
+            {
+                var own = calculations[node.Id];
+                var source = node.TypeId != 0 ? node.TypeId : node.TypeIdT;
+                node.AuditRows = node.IsPoint && source != 0
+                    ? own.Concat(pointChanges[source]).ToArray()
+                    : own.ToArray();
+                node.AuditBeforeReplacement = saved && audit != null;
+            }
+        }
+        return extra;
+    }
+
     public IReadOnlyList<WorkspaceNodeViewModel> Rows
     {
         get
         {
             var search = SearchText.Trim();
-            IEnumerable<WorkspaceNodeViewModel> rows = Owner.PointNodes;
+            IEnumerable<WorkspaceNodeViewModel> rows = Owner.PointNodes.Concat(auditOnly);
+            if (OnlyAuditChanges) rows = rows.Where(point => point.HasAuditChanges);
             if (search.Length > 0)
             {
                 rows = rows.Where(point =>
@@ -134,38 +199,6 @@ public partial class PointsViewModel : WorkspaceViewModel
             row.Difference, row.ConstantValue, row.ConstantPerHour, row.CalculatedConsumption
         ]).ToArray();
         return new ReportDocument("points", [new ReportSheetData(pointRows), new ReportSheetData(dailyRows)]);
-    }
-
-    private IReadOnlyList<(string Header, double Width)> PrintColumns { get; } =
-    [
-        ("ID/CA", 90), ("Точка учета", 180), ("Начало", 100), ("Конец", 100),
-        ("Счётчик", 66), ("КП", 42), ("КП×сч.", 70), ("Архив", 65), ("+/−", 52),
-        ("кВт/ч*24*дн.", 78), ("кВт/ч", 52), ("К-т", 45), ("Расчёт", 70), ("Данные", 50), ("Порт", 60)
-    ];
-
-    private IEnumerable<IReadOnlyList<string>> PrintRows => Rows.Select(point => (IReadOnlyList<string>)
-    [
-        point.IdAddressDisplay,
-        point.Name,
-        NumberFormat.Format(point.StartReading, 1),
-        NumberFormat.Format(point.EndReading, 1),
-        NumberFormat.Format(point.MeterConsumption, 0),
-        NumberFormat.Format(point.Klf, 1),
-        NumberFormat.Format(point.KlfConsumption, 0),
-        NumberFormat.Format(point.ArchiveProfile, 0),
-        NumberFormat.Format(point.Difference, 0),
-        NumberFormat.Format(point.ApC, 0),
-        NumberFormat.Format(point.Cnst, 2),
-        NumberFormat.Format(point.Coefficient, 2),
-        NumberFormat.Format(point.CalculatedConsumption, 0),
-        point.DataShort,
-        point.ComPort
-    ]);
-
-    [RelayCommand]
-    private Task PreviewPointsAsync()
-    {
-        return reportPreviewService.ShowPreviewAsync("Точки учета электроэнергии", PrintColumns, PrintRows);
     }
 
     internal void RefreshChartData()

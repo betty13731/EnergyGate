@@ -11,11 +11,13 @@
             <TextBox Text="{Binding SearchText}" Width="150" VerticalContentAlignment="Center" ToolTip.Tip="ID, CA, название или порт" />
             <TextBlock Text="Сортировка" VerticalAlignment="Center" Margin="12,0,6,0" />
             <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" Width="130" />
+            <CheckBox Content="Только с замечаниями" IsChecked="{Binding OnlyAuditChanges}" Margin="8,0,0,0" />
             <CheckBox Content="По убыванию" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" Margin="8,0,0,0" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="3*,1.8*">
-            <DataGrid Classes="points-view-grid" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+            <DataGrid x:Name="PointsGrid" Classes="points-view-grid" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
                 <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Сверка" Width="88" CellTemplate="{StaticResource SteampowerAuditCell}" />
                     <DataGridTextColumn Header="ID/CA" Binding="{Binding IdAddressDisplay}" Width="90" CellStyleClasses="center point-field" />
                     <DataGridTextColumn Header="Точка учета" Binding="{Binding Name}" Width="300" CellStyleClasses="point-name point-field" />
                     <DataGridTextColumn Header="Начало" Binding="{Binding StartReading, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="120" CellStyleClasses="numeric" />

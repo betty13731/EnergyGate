@@ -26,6 +26,54 @@ namespace EnergyGate.Clients.Common.Tests;
 public class ClientDataGatewayTests
 {
     [TestMethod]
+    [DataRow(true, 8088, null)]
+    [DataRow(true, 8089, 8089)]
+    [DataRow(false, 5080, 8089)]
+    [DataRow(false, 5080, null)]
+    public void WebApi_DefaultAddressDependsOnDevelopment(bool development, int port, int? developmentPort)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AppOptions:Development"] = development.ToString(),
+            ["WebService:DevelopmentPort"] = developmentPort?.ToString(),
+            ["Data:Mode"] = "WebApi"
+        }).Build();
+        var services = new ServiceCollection();
+        AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
+        using var provider = services.BuildServiceProvider();
+        Assert.AreEqual(new Uri($"http://127.0.0.1:{port}/"), provider.GetRequiredService<HttpClient>().BaseAddress);
+    }
+
+    [TestMethod]
+    [DataRow("Steampower.Settings")]
+    [DataRow("Steampower.Avalonia")]
+    public async Task DevelopmentWebApi_StartsDockerBeforeReadingPorts(string settingsFolder)
+    {
+        if (Environment.GetEnvironmentVariable("EG_TEST_WEB_DOCKER") != "1")
+            Assert.Inconclusive("Для запуска Docker задайте EG_TEST_WEB_DOCKER=1.");
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "EnergyGate.sln")))
+            directory = directory.Parent;
+        Assert.IsNotNull(directory);
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(Path.Combine(directory.FullName, "src", "apps", settingsFolder))
+            .AddJsonFile("appsettings.json")
+            .AddJsonFile("appsettings.Local.json", optional: true)
+            .Build();
+        Assert.IsTrue(configuration.GetValue<bool>("AppOptions:Development"));
+        Assert.AreEqual("WebApi", configuration["Data:Mode"]);
+        Assert.IsNull(configuration["WebService:BaseUrl"]);
+        Assert.AreEqual(settingsFolder == "Steampower.Avalonia" ? "askpe1" : "askpe",
+            configuration["ArchiveDbOptions:Development:Database"]);
+        var services = new ServiceCollection();
+        AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
+        using var provider = services.BuildServiceProvider();
+        var gateway = provider.GetRequiredService<IDataGateway>();
+        Assert.IsNotNull(await gateway.VirtualPorts.GetPortsWithCounterCountsAsync());
+        Assert.IsTrue((await gateway.TreeSchema.GetAllAsync()).Count > 0);
+    }
+
+    [TestMethod]
     public async Task CheckDatabaseAvailability_PrimaryScopeChecksOnlyPrimaryDatabase()
     {
         var devicesFactory = new FailingDbContextFactory<DevicesContext>();
@@ -76,7 +124,7 @@ public class ClientDataGatewayTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi),
+                ["Data:Mode"] = nameof(DataMode.WebApi),
                 ["WebService:BaseUrl"] = "https://localhost:5443/gateway",
                 ["WebService:TimeoutSeconds"] = "12"
             })
@@ -89,13 +137,40 @@ public class ClientDataGatewayTests
         var gateway = provider.GetRequiredService<IDataGateway>();
 
         Assert.IsInstanceOfType<HttpDataGateway>(gateway);
-        Assert.AreSame<object>(gateway, gateway.DeviceData);
-        Assert.AreSame<object>(gateway, provider.GetRequiredService<IDeviceDataGateway>());
+        Assert.AreSame<object>(gateway, gateway.Data);
+        Assert.AreSame<object>(gateway, provider.GetRequiredService<IPollingDataGateway>());
         Assert.IsNull(provider.GetService<IDbContextFactory<DevicesContext>>());
         Assert.IsNull(provider.GetService<IDbContextFactory<ArchivesContext>>());
         Assert.AreEqual(new Uri("https://localhost:5443/gateway/"), provider.GetRequiredService<HttpClient>().BaseAddress);
         Assert.AreEqual(TimeSpan.FromSeconds(12), provider.GetRequiredService<HttpClient>().Timeout);
         Assert.ThrowsExactly<NotSupportedException>(() => _ = gateway.Steampower);
+    }
+
+    [TestMethod]
+    public async Task ManualInputs_SendSeparatePollingBatchesAndRequireMatchingAcknowledgement()
+    {
+        var ids = new HashSet<Guid>();
+        var date = new DateTime(2026, 12, 11);
+        using var handler = new TestHttpHandler(async request =>
+        {
+            Assert.AreEqual("/api/device-polling/batches", request.RequestUri!.AbsolutePath);
+            var batch = (await request.Content!.ReadFromJsonAsync<DevicePollingBatch>())!;
+            Assert.IsTrue(ids.Add(batch.BatchId));
+            var result = batch.Results.Single();
+            Assert.AreEqual(ids.Count == 1 ? DbCommandType.UpdateEnergy : DbCommandType.UpdatePower, result.CommandType);
+            Assert.AreEqual(12, result.Parameters.GetProperty("@id").GetInt32());
+            Assert.AreEqual(date, result.Parameters.GetProperty("@date").GetDateTime());
+            Assert.AreEqual(73.25, result.Parameters.GetProperty("@data0").GetDouble());
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new DevicePollingBatchAcknowledgement(batch.BatchId, true, ids.Count == 1 ? 1 : 0))
+            };
+        });
+        using var provider = CreateWebApiProvider(handler);
+        var gateway = provider.GetRequiredService<IDataGateway>();
+        await gateway.SaveInputAsync(12, date, 73.25, DataType.Energy);
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => gateway.SaveInputAsync(12, date, 73.25, DataType.Power));
+        Assert.AreEqual(2, handler.RequestCount);
     }
 
     [TestMethod]
@@ -118,7 +193,7 @@ public class ClientDataGatewayTests
         });
         using var provider = CreateWebApiProvider(handler);
 
-        var result = await provider.GetRequiredService<IDeviceDataGateway>().SavePollingBatchAsync(batch);
+        var result = await provider.GetRequiredService<IPollingDataGateway>().SavePollingBatchAsync(batch);
 
         Assert.IsNull(result.EnsureMatches(batch));
         Assert.AreEqual(1, handler.RequestCount);
@@ -147,7 +222,7 @@ public class ClientDataGatewayTests
         using var provider = CreateWebApiProvider(handler);
 
         var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
-            provider.GetRequiredService<IDeviceDataGateway>().SavePollingBatchAsync(DevicePollingBatch.Create([])));
+            provider.GetRequiredService<IPollingDataGateway>().SavePollingBatchAsync(DevicePollingBatch.Create([])));
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
         StringAssert.Contains(exception.Message, "Ошибка записи");
@@ -189,7 +264,7 @@ public class ClientDataGatewayTests
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
         using var provider = CreateWebApiProvider(handler);
-        var gateway = provider.GetRequiredService<IDeviceDataGateway>();
+        var gateway = provider.GetRequiredService<IPollingDataGateway>();
 
         var configuration = (await gateway.GetPortsAsync())!.Single();
         var device = configuration.AccPoints.Single();
@@ -246,7 +321,7 @@ public class ClientDataGatewayTests
     private static ServiceProvider CreateWebApiProvider(HttpMessageHandler handler)
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi) })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Data:Mode"] = nameof(DataMode.WebApi) })
             .Build();
         var services = new ServiceCollection();
         services.AddSingleton(_ => new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri("http://localhost/") });
@@ -271,7 +346,7 @@ public class ClientDataGatewayTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.Direct)
+                ["Data:Mode"] = nameof(DataMode.Direct)
             })
             .Build();
         var services = new ServiceCollection();
@@ -279,9 +354,9 @@ public class ClientDataGatewayTests
         AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
 
         var gatewayRegistration = services.Single(descriptor => descriptor.ServiceType == typeof(IDataGateway));
-        var deviceGatewayRegistration = services.Single(descriptor => descriptor.ServiceType == typeof(IDeviceDataGateway));
+        var deviceGatewayRegistration = services.Single(descriptor => descriptor.ServiceType == typeof(IPollingDataGateway));
         Assert.AreEqual(typeof(DirectDataGateway), gatewayRegistration.ImplementationType);
-        Assert.AreEqual(typeof(DirectDeviceDataGateway), deviceGatewayRegistration.ImplementationType);
+        Assert.AreEqual(typeof(DirectPollingDataGateway), deviceGatewayRegistration.ImplementationType);
     }
 
     [TestMethod]
@@ -290,13 +365,13 @@ public class ClientDataGatewayTests
         var directConfiguration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.Direct)
+                ["Data:Mode"] = nameof(DataMode.Direct)
             })
             .Build();
         var webApiConfiguration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi)
+                ["Data:Mode"] = nameof(DataMode.WebApi)
             })
             .Build();
         var services = new ServiceCollection();
@@ -312,7 +387,7 @@ public class ClientDataGatewayTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.WebApi)
+                ["Data:Mode"] = nameof(DataMode.WebApi)
             })
             .Build();
         var services = new ServiceCollection();
@@ -332,7 +407,7 @@ public class ClientDataGatewayTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.Direct),
+                ["Data:Mode"] = nameof(DataMode.Direct),
                 ["AppOptions:Development"] = "true"
             })
             .Build();
@@ -343,7 +418,7 @@ public class ClientDataGatewayTests
         var gateway = provider.GetRequiredService<IDataGateway>();
 
         Assert.IsInstanceOfType<DirectDataGateway>(gateway);
-        Assert.AreSame(provider.GetRequiredService<IDeviceDataGateway>(), gateway.DeviceData);
+        Assert.AreSame(provider.GetRequiredService<IPollingDataGateway>(), gateway.Data);
         Assert.AreSame(provider.GetRequiredService<ISteampowerBusinessService>(), gateway.Steampower);
     }
 
@@ -353,7 +428,7 @@ public class ClientDataGatewayTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DeviceData:Mode"] = nameof(DeviceDataMode.Direct),
+                ["Data:Mode"] = nameof(DataMode.Direct),
                 ["AppOptions:Development"] = "true"
             })
             .Build();
@@ -395,7 +470,7 @@ public class ClientDataGatewayTests
         Assert.IsTrue(serviceTypes.Contains(typeof(IArchiveDataService)));
         Assert.IsTrue(serviceTypes.Contains(typeof(ISteampowerBusinessService)));
         Assert.IsFalse(serviceTypes.Contains(typeof(IDataGateway)));
-        Assert.IsFalse(serviceTypes.Contains(typeof(IDeviceDataGateway)));
+        Assert.IsFalse(serviceTypes.Contains(typeof(IPollingDataGateway)));
         Assert.IsFalse(serviceTypes.Contains(typeof(IPollService)));
         Assert.IsFalse(serviceTypes.Any(type => type.Assembly == typeof(IDataGateway).Assembly));
         Assert.IsFalse(serviceTypes.Any(type => type.Assembly == typeof(IPollService).Assembly));

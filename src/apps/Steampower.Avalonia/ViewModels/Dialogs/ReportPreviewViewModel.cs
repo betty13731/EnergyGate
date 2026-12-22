@@ -101,8 +101,8 @@ public partial class ReportPreviewViewModel : DialogViewModelBase
         ShowOkButton = false;
         ShowCancelButton = false;
         CanResize = true;
-        WindowWidth = 1200;
-        WindowHeight = 740;
+        WindowWidth = 1000;
+        WindowHeight = 620;
         MinWindowWidth = 720;
         MinWindowHeight = 420;
     }
@@ -118,6 +118,9 @@ public partial class ReportPreviewViewModel : DialogViewModelBase
                 column.Header,
                 Math.Max(55, column.Width),
                 GetTextAlignment(ReportColumnAlignment.GetAlignment(column)),
+                false,
+                false,
+                null,
                 null,
                 new Thickness(0))).ToArray();
             var items = CreateItems(document.Sheets[sheetIndex], sheet, headers);
@@ -137,13 +140,20 @@ public partial class ReportPreviewViewModel : DialogViewModelBase
                 ReportCellFormatter.Format(value, sheet.Columns[index].Format)).ToArray();
             var cells = values.Select((value, columnIndex) =>
             {
-                var hasIcon = preview?.IconColumnIndex == columnIndex;
+                var hasTreeIconLayout = preview?.IconColumnIndex == columnIndex;
+                var hasChildren = hasTreeIconLayout && preview!.HasChildren;
                 return new ReportPreviewCell(
                     value,
                     headers[columnIndex].Width,
                     headers[columnIndex].TextAlignment,
-                    hasIcon ? TemplateNodeIconConverter.GetNodeIcon(preview!.IconSign, preview.IsExpanded) : null,
-                    new Thickness(hasIcon ? Math.Max(0, preview!.TreeLevel) * 14 : 0, 0, 0, 0));
+                    hasTreeIconLayout,
+                    hasChildren,
+                    hasChildren ? TemplateNodeIconConverter.GetNodeIcon(string.Empty, isExpanded: true) : null,
+                    hasTreeIconLayout ? TemplateNodeIconConverter.GetSignIcon(preview!.IconSign) : null,
+                    new Thickness(hasTreeIconLayout ? Math.Max(0, preview!.TreeLevel) * 14 : 0, 0, 0, 0),
+                    preview?.CompactTree == true,
+                    preview?.TemplateNameLength,
+                    preview?.CompactTree == true ? preview.TreeCellColor(sheet.Columns[columnIndex]) : "#4F4F4F");
             }).ToArray();
             return new ReportPreviewItem(cells);
         }).ToArray();
@@ -162,8 +172,24 @@ public record ReportPreviewPage(string Header, IReadOnlyList<ReportPreviewCell> 
 /// <summary>Строка, составленная из ячеек предпросмотра.</summary>
 public record ReportPreviewItem(IReadOnlyList<ReportPreviewCell> Cells);
 
-/// <summary>Текстовая ячейка предпросмотра с выравниванием, иконкой и отступом.</summary>
-public record ReportPreviewCell(string Text, double Width, TextAlignment TextAlignment, Bitmap? Icon, Thickness Indent)
+/// <summary>Текстовая ячейка предпросмотра с иконками дерева, выравниванием и отступом.</summary>
+public record ReportPreviewCell(
+    string Text,
+    double Width,
+    TextAlignment TextAlignment,
+    bool HasTreeIconLayout,
+    bool HasChildren,
+    Bitmap? FolderIcon,
+    Bitmap? SignIcon,
+    Thickness Indent,
+    bool CompactTree = false,
+    int? TemplateNameLength = null,
+    string TextColor = "#4F4F4F")
 {
-    public bool HasIcon => Icon is not null;
+    public string Label => TemplateNameLength is int length ? Text[..length] : Text;
+    public string Details => TemplateNameLength is int length ? Text[length..] : string.Empty;
+    public double IconAreaWidth => CompactTree ? 70 : double.NaN;
+    public double IconAreaHeight => CompactTree ? 13 : 20;
+    public bool HasFolderIcon => FolderIcon is not null;
+    public bool HasSignIcon => SignIcon is not null;
 }

@@ -23,6 +23,6 @@ public partial class ReportExportOptionsViewModel : DialogViewModelBase
     public ReportExportOptionsViewModel()
     {
         OkButtonText = "ОК";
-        WindowWidth = 420;
+        WindowWidth = 340;
     }
 }

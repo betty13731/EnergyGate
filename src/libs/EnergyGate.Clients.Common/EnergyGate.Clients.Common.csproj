@@ -11,19 +11,23 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="EnergyGate.Clients.Common.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="CommunityToolkit.Common" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="DotPdfium" Version="4.1.0.7" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-    <PackageReference Include="OxyPlot.Core" Version="2.2.0" />
-    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
+    <PackageReference Include="OxyPlot.Core" Version="2.2.1" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +42,7 @@
     <EmbeddedResource Include="Assets\add.png" LogicalName="EnergyGate.Clients.Common.Assets.add.png" />
     <EmbeddedResource Include="Assets\delete.png" LogicalName="EnergyGate.Clients.Common.Assets.delete.png" />
     <EmbeddedResource Include="Assets\info.png" LogicalName="EnergyGate.Clients.Common.Assets.info.png" />
+    <EmbeddedResource Include="Assets\folder_open.png" LogicalName="EnergyGate.Clients.Common.Assets.folder_open.png" />
     <EmbeddedResource Include="Assets\folder.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder.ico" />
     <EmbeddedResource Include="Assets\folder_open.ico" LogicalName="EnergyGate.Clients.Common.Assets.folder_open.ico" />
     <EmbeddedResource Include="Resources\Схема предприятия.pdf" LogicalName="EnergyGate.Clients.Common.Resources.Схема предприятия.pdf" />

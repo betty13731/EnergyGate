@@ -17,14 +17,13 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
     private readonly ITemplateNodeEditorService templateNodeEditorDialogService;
-    private readonly IReportPreviewService reportPreviewService;
+    private bool isUnifiedTemplate;
 
-    public TemplatesViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, ITemplateNodeEditorService templateNodeEditorDialogService, IReportPreviewService reportPreviewService) : base(owner)
+    public TemplatesViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, ITemplateNodeEditorService templateNodeEditorDialogService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
         this.templateNodeEditorDialogService = templateNodeEditorDialogService;
-        this.reportPreviewService = reportPreviewService;
     }
 
     private Task<TemplateNodeEdit?> ShowTemplateNodeEditorAsync(
@@ -63,11 +62,14 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     }
 
     [ObservableProperty] private IReadOnlyList<TemplateNodeViewModel> templateRoots = [];
+
     [ObservableProperty] private int selectedPointId;
     public IReadOnlyList<WorkspaceNodeViewModel> PointOptions => Owner.PointOptions;
     public bool IsSppSelected => Owner.SelectedNode is { DocId: DocumentType.SppTemplate };
     public string ExportName => IsSppSelected ? "Шаблон СПП" : "Шаблон баланса";
-    public IEnumerable<NodeViewModel> SelectedTemplateNodes => GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None)?.Children ?? [];
+    public IEnumerable<NodeViewModel> SelectedTemplateNodes => isUnifiedTemplate
+        ? TemplateRoots
+        : GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None)?.Children ?? [];
     public IReadOnlyList<(string Header, double Width)> ReportColumns { get; } =
     [
         ("ID", 55), ("Родитель", 70), ("Содержание", 300), ("Тип", 80), ("Знак", 55),
@@ -87,8 +89,6 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     {
         foreach (var node in TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node))
             node.IsExpanded = expanded;
-        foreach (var root in TemplateRoots)
-            root.IsExpanded = expanded;
     }
 
     [RelayCommand(CanExecute = nameof(CanExport))]
@@ -96,7 +96,8 @@ public partial class TemplatesViewModel : WorkspaceViewModel
     {
         try
         {
-            var layoutId = IsSppSelected ? "spp-template" : "balance-template";
+            var layoutId = isUnifiedTemplate ? "unified-template"
+                : IsSppSelected ? "spp-template" : "balance-template";
             if (await SaveAndPreviewAsync(new ReportDocument(layoutId, [CreateReportSheet(ReportRows, TemplateReportPreviewRows)]))) return;
             var filePath = await saveDialogService.SelectFileAsync(ExportName);
             if (filePath is null) return;
@@ -110,32 +111,6 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             Owner.Message = $"Ошибка экспорта шаблона: {exception.Message}";
         }
     }
-
-    [RelayCommand(CanExecute = nameof(CanExport))]
-    private async Task PreviewSelectedTemplateAsync()
-    {
-        try
-        {
-            await reportPreviewService.ShowPreviewWithIconsAsync(ExportName, CompletePrintColumns, CompletePrintRows);
-        }
-        catch (Exception exception)
-        {
-            Owner.Message = $"Ошибка предпросмотра/печати шаблона: {exception.Message}";
-        }
-    }
-
-    private static readonly IReadOnlyList<(string Header, double Width)> CompletePrintColumns =
-    [
-        ("Содержание", 1000)
-    ];
-
-    // Печать включает все дочерние узлы независимо от экранного раскрытия и сохраняет уровень дерева для отступа.
-    private IEnumerable<ReportPreviewRow> CompletePrintRows => TemplateTreeTraversal.Flatten(SelectedTemplateNodes)
-        .Select(item =>
-        {
-            var content = item.Node is TemplateNodeViewModel template ? template.TemplateViewText : item.Node.Name;
-            return new ReportPreviewRow([content], item.Node.Sign, item.Node.HasChildren, item.Level);
-        });
 
     private IEnumerable<ReportPreviewRow> TemplateReportPreviewRows => TemplateTreeTraversal.Flatten(SelectedTemplateNodes)
         .Select(item => new ReportPreviewRow(
@@ -169,7 +144,10 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         ];
     }
 
-    private bool CanExport() => !Owner.IsBusy && GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None) is not null;
+    private bool CanExport() => !Owner.IsBusy
+        && (isUnifiedTemplate
+            ? TemplateRoots.Count > 0
+            : GetDocumentRoot(Owner.SelectedNode?.DocId ?? DocumentType.None) is not null);
 
     [RelayCommand(CanExecute = nameof(CanMoveNode))]
     private async Task MoveNodeAsync(NodeMoveRequest? request)
@@ -179,10 +157,14 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         await MoveNodeAsync(request.Node, request.NewParent);
     }
 
-    internal async Task MoveNodeAsync(NodeViewModel node, NodeViewModel newParent)
+    internal async Task MoveNodeAsync(NodeViewModel node, NodeViewModel? newParent)
     {
-        if (node is not TemplateNodeViewModel || newParent is not TemplateNodeViewModel
-            || node.Id == newParent.Id || IsDescendant(newParent, node)) return;
+        if (node is not TemplateNodeViewModel || IsUnifiedRoot(node)) return;
+        newParent ??= GetUnifiedRoot();
+        if (newParent is not TemplateNodeViewModel templateParent
+            || node.Id == templateParent.Id
+            || IsDescendant(templateParent, node)
+            || node.DocId != templateParent.DocId) return;
 
         var treeNodes = TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node).ToList();
         var oldParent = treeNodes.FirstOrDefault(candidate => candidate.Children.Contains(node));
@@ -191,10 +173,10 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         Owner.IsBusy = true;
         try
         {
-            await Owner.SendRequestAsync<SteampowerMoveTemplateNodeRequest, bool>(new SteampowerMoveTemplateNodeRequest(node.Id, newParent.Id));
+            await Owner.SendRequestAsync<SteampowerMoveTemplateNodeRequest, bool>(new SteampowerMoveTemplateNodeRequest(node.Id, templateParent.Id));
             oldParent.RemoveChild(node);
-            node.ParentId = newParent.Id;
-            newParent.AddChild(node);
+            node.ParentId = templateParent.Id;
+            templateParent.AddChild(node);
             Owner.SelectedNode = node;
             Owner.Status = $"Перемещено: {node.Name}";
         }
@@ -208,35 +190,88 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         }
     }
 
-    private bool CanMoveNode(NodeMoveRequest? request) => !Owner.IsBusy
-        && request is not null
-        && !request.Node.IsDocumentRoot
-        && request.Node.DocId == request.NewParent.DocId;
+    private bool CanMoveNode(NodeMoveRequest? request)
+    {
+        if (Owner.IsBusy || request is null || request.Node.IsDocumentRoot || IsUnifiedRoot(request.Node)) return false;
+        var newParent = request.NewParent ?? GetUnifiedRoot();
+        return newParent is TemplateNodeViewModel && request.Node.DocId == newParent.DocId;
+    }
 
     private static bool IsDescendant(NodeViewModel candidate, NodeViewModel ancestor) =>
         ancestor.Children.Any(child => child.Id == candidate.Id || IsDescendant(candidate, child));
 
-    public void Load(IEnumerable<TemplateNodeModel> models)
+    [ObservableProperty] private bool onlyAuditChanges;
+    [ObservableProperty] private bool hasTemplateAudit;
+    private readonly HashSet<int> expandedBeforeAudit = [];
+
+    partial void OnOnlyAuditChangesChanged(bool value)
     {
-        TemplateRoots = TemplateTreeBuilder.Build(models, PointOptions);
+        foreach (var node in TemplateTreeTraversal.Flatten(TemplateRoots).Select(item => item.Node).OfType<TemplateNodeViewModel>().Reverse())
+        {
+            if (value && node.IsExpanded) expandedBeforeAudit.Add(node.Id);
+            var childVisible = value && node.Children.OfType<TemplateNodeViewModel>().Any(child => child.VisibleInAudit);
+            node.VisibleInAudit = !value || node.HasAuditChanges || childVisible;
+            if (node.HasChildren) node.IsExpanded = value ? childVisible : expandedBeforeAudit.Contains(node.Id);
+        }
+        if (!value) expandedBeforeAudit.Clear();
+    }
+
+    public void Load(IEnumerable<TemplateNodeModel> models, bool showFullTemplate = false,
+        EnergyGate.Core.BusinessLogic.Contracts.CalculationAuditReport? audit = null, bool saved = false)
+    {
+        isUnifiedTemplate = showFullTemplate;
+        OnlyAuditChanges = false;
+        var roots = TemplateTreeBuilder.Build(models, PointOptions, showFullTemplate);
+        HasTemplateAudit = audit is { ArchiveFound: true };
+        if (HasTemplateAudit)
+        {
+            var changes = audit!.TemplateChanges.ToLookup(row => row.PointId);
+            foreach (var item in TemplateTreeTraversal.Flatten(roots))
+            {
+                if (item.Node.IsDocumentRoot) continue;
+                item.Node.AuditRows = changes[item.Node.Id].ToArray();
+                item.Node.AuditBeforeReplacement = saved;
+            }
+        }
+        TemplateRoots = roots;
+        if (showFullTemplate)
+            SetTreeExpansion(true);
     }
 
     internal void RefreshPointNames() => TemplateTreeBuilder.RefreshPointNames(TemplateRoots, PointOptions);
 
     [RelayCommand(CanExecute = nameof(CanAddTemplateNode))]
-    private Task AddTemplateNodeAsync() => Owner.SelectedNode is { DocId: DocumentType.BalanceTemplate or DocumentType.SppTemplate } selected
+    private Task AddTemplateNodeAsync() => Owner.SelectedNode is { } selected && CanAddToTemplateNode(selected)
         ? AddSelectedTemplateNodeAsync(selected)
         : Task.CompletedTask;
 
     private bool CanAddTemplateNode() => !Owner.IsBusy
-        && Owner.SelectedNode is { DocId: DocumentType.BalanceTemplate or DocumentType.SppTemplate };
+        && Owner.SelectedNode is { } selected
+        && CanAddToTemplateNode(selected);
+
+    private bool CanAddToTemplateNode(NodeViewModel selected) => isUnifiedTemplate
+        || selected.DocId is DocumentType.BalanceTemplate or DocumentType.SppTemplate;
 
     private async Task AddSelectedTemplateNodeAsync(NodeViewModel selected)
     {
-        var documentRoot = GetDocumentRoot(selected.DocId);
+        var documentRoot = isUnifiedTemplate ? null : GetDocumentRoot(selected.DocId);
         var parent = selected.IsDocumentRoot ? documentRoot : FindNode(selected.DocId, selected.ParentId);
-        var newParent = selected.IsDocumentRoot || selected.Type == ObjectType.Group ? selected : parent ?? documentRoot;
+        var isUnifiedRoot = IsUnifiedRoot(selected);
+        var newParent = selected.IsDocumentRoot || selected.Type == ObjectType.Group || isUnifiedRoot
+            ? selected
+            : parent ?? documentRoot;
         var source = selected.IsDocumentRoot ? null : (TemplateNodeModel)selected.Model;
+        if (isUnifiedRoot && source is not null)
+        {
+            source = new TemplateNodeModel
+            {
+                DocId = source.DocId,
+                Type = ObjectType.Group,
+                Sign = source.Sign,
+                Koe = source.Koe,
+                Code1C = source.Code1C
+            };
+        }
         var draft = await ShowTemplateNodeEditorAsync(source, selected.DocId, clearName: true);
         if (draft is null) return;
 
@@ -251,7 +286,15 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             if (added is null) return;
             var node = new TemplateNodeViewModel(added);
             nodeId = node.Id;
-            newParent?.AddChild(node);
+            if (newParent is not null)
+                newParent.AddChild(node);
+            else if (isUnifiedTemplate && parentId == 0)
+            {
+                var roots = TemplateRoots.ToList();
+                var insertIndex = roots.FindIndex(root => root.Id == selected.Id);
+                roots.Insert(insertIndex < 0 ? roots.Count : insertIndex, node);
+                TemplateRoots = roots;
+            }
             RefreshPointNames();
             Owner.SelectedNode = node;
         }, "");
@@ -363,14 +406,18 @@ public partial class TemplatesViewModel : WorkspaceViewModel
             "Подтверждение удаления",
             $"Строка ID {selected.Id} ({selected.Name}) не имеет дочерних записей и будет удалена. Продолжить?")) return;
 
-        var parent = FindNode(selected.DocId, selected.ParentId) ?? GetDocumentRoot(selected.DocId);
+        var parent = FindNode(selected.DocId, selected.ParentId)
+            ?? (isUnifiedTemplate ? null : GetDocumentRoot(selected.DocId));
         try
         {
             await Owner.RunBusy(async () =>
             {
                 if (!await Owner.SendRequestAsync<SteampowerDeleteTemplateNodeRequest, bool>(new SteampowerDeleteTemplateNodeRequest(selected.DocId, selected.Id))) return;
-                parent?.RemoveChild(selected);
-                Owner.SelectedNode = parent;
+                if (parent is not null)
+                    parent.RemoveChild(selected);
+                else if (isUnifiedTemplate && selected.ParentId == 0)
+                    TemplateRoots = TemplateRoots.Where(root => !ReferenceEquals(root, selected)).ToArray();
+                Owner.SelectedNode = parent ?? TemplateRoots.FirstOrDefault();
             }, $"Строка удалена: {selected.Name}");
         }
         catch (Exception exception)
@@ -392,7 +439,6 @@ public partial class TemplatesViewModel : WorkspaceViewModel
         SetPointCommand.NotifyCanExecuteChanged();
         MoveNodeCommand.NotifyCanExecuteChanged();
         ExportSelectedTemplateCommand.NotifyCanExecuteChanged();
-        PreviewSelectedTemplateCommand.NotifyCanExecuteChanged();
     }
 
     internal void OnSelectionChanged()
@@ -404,15 +450,28 @@ public partial class TemplatesViewModel : WorkspaceViewModel
 
     partial void OnTemplateRootsChanged(IReadOnlyList<TemplateNodeViewModel> value)
     {
+        OnPropertyChanged(nameof(SelectedTemplateNodes));
         RefreshCommandStates();
     }
 
-    private TemplateNodeViewModel? GetDocumentRoot(DocumentType documentType) => TemplateRoots.FirstOrDefault(root => root.DocId == documentType);
+    private TemplateNodeViewModel? GetDocumentRoot(DocumentType documentType) =>
+        TemplateRoots.FirstOrDefault(root => root.IsDocumentRoot && root.DocId == documentType);
 
-    private TemplateNodeViewModel? FindNode(DocumentType documentType, int id) =>
-        TemplateTreeTraversal.Flatten(GetDocumentRoot(documentType)?.Children ?? [])
+    private TemplateNodeViewModel? GetUnifiedRoot() => isUnifiedTemplate
+        ? TemplateRoots.FirstOrDefault(root => root.ParentId == 0 && root.Type == ObjectType.Object)
+        : null;
+
+    private bool IsUnifiedRoot(NodeViewModel node) => ReferenceEquals(GetUnifiedRoot(), node);
+
+    private TemplateNodeViewModel? FindNode(DocumentType documentType, int id)
+    {
+        IEnumerable<NodeViewModel> roots = isUnifiedTemplate
+            ? TemplateRoots
+            : GetDocumentRoot(documentType)?.Children ?? [];
+        return TemplateTreeTraversal.Flatten(roots)
             .Select(item => item.Node)
             .OfType<TemplateNodeViewModel>()
             .FirstOrDefault(node => node.Id == id);
+    }
 
 }

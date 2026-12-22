@@ -2,7 +2,7 @@ using EnergyGate.Clients.Common.Services;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Extensions;
+using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.Domen.Contracts;
@@ -42,10 +42,8 @@ public class ArchiveCompletenessTests
             new DbContextOptionsBuilder<ArchivesContext>().UseSqlite(connection).Options);
         await using var db = await factory.CreateDbContextAsync();
         await db.Database.EnsureCreatedAsync();
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddSingleton<ISteampowerCalculationCache>(new SteampowerDailyMeasurementServiceTests.EmptyCalculationCache());
+        var builder = DevelopmentTestApi.CreateBuilder();
         builder.Services.AddSingleton<ISteampowerCalculationAuditService>(new SnapshotAudit());
-        builder.Services.AddEnergyGateCoreServices(builder.Configuration);
         builder.Services.AddSingleton<IDbContextFactory<ArchivesContext>>(factory);
         builder.Services.AddSingleton<IPointDataService>(points);
         builder.Services.AddSingleton<IVirtualPortService>(new Ports());
@@ -104,10 +102,8 @@ public class ArchiveCompletenessTests
             new DbContextOptionsBuilder<ArchivesContext>().UseSqlite(connection).Options);
         await using var db = await factory.CreateDbContextAsync();
         await db.Database.EnsureCreatedAsync();
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddSingleton<ISteampowerCalculationCache>(new SteampowerDailyMeasurementServiceTests.EmptyCalculationCache());
+        var builder = DevelopmentTestApi.CreateBuilder();
         builder.Services.AddSingleton<ISteampowerCalculationAuditService>(new SnapshotAudit());
-        builder.Services.AddEnergyGateCoreServices(builder.Configuration);
         builder.Services.AddSingleton<IDbContextFactory<ArchivesContext>>(factory);
         builder.Services.AddSingleton<IPointDataService>(points);
         builder.Services.AddSingleton<IVirtualPortService>(new Ports());
@@ -140,6 +136,19 @@ public class ArchiveCompletenessTests
             return result;
         }
 
+        await service.SetArchiveFrozenAsync(period, true, timeout.Token);
+        Assert.IsTrue((await service.PrecheckPeriodAsync(period)).IsFrozen);
+        await Run(CalculationStructureChoice.StoredArchive, false, false);
+        foreach (var blocked in new[] { CalculationStructureChoice.CurrentTree, CalculationStructureChoice.ArchivedTree })
+            Assert.IsNull(await service.RunAsync(period, true, blocked, (_, _) => throw new AssertFailedException(),
+                _ => { }, timeout.Token));
+        await Assert.ThrowsExactlyAsync<ArchiveFrozenException>(() =>
+            archive.DeleteArchiveSnapshotAsync(period.Choice, period.Date));
+        await Assert.ThrowsExactlyAsync<ArchiveFrozenException>(() =>
+            archive.ReplaceArchiveTreeAsync(period.Choice, period.Date, []));
+        await service.SetArchiveFrozenAsync(period, false, timeout.Token);
+        Assert.IsFalse((await service.PrecheckPeriodAsync(period)).IsFrozen);
+
         foreach (var choice in new[] { CalculationStructureChoice.StoredArchive, CalculationStructureChoice.ArchivedTree })
             await Run(choice, false, false);
         var original = await Run(CalculationStructureChoice.CurrentTree, false, false);
@@ -164,10 +173,9 @@ public class ArchiveCompletenessTests
 
     private class SnapshotAudit : ISteampowerCalculationAuditService
     {
-        public Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(SteampowerCalculationRunSnapshot snapshot, CancellationToken cancellationToken) =>
+        public Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(CalculationSnapshot snapshot, CancellationToken cancellationToken) =>
             Task.FromResult(new CalculationAuditReport(snapshot.Period.Date, snapshot.Period.Choice.ToString(), snapshot.ArchiveFound, [], [], PointStateChanges: []));
         public Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<CalculationAuditReport> AuditArchiveCalculationAsync(ReportPeriod period, CancellationToken cancellationToken, bool forceReload) => throw new NotSupportedException();
     }
 
     private class Ports : IVirtualPortService

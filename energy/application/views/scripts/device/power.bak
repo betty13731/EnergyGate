@@ -1,0 +1,163 @@
+<center>
+  <table><tr>
+  <td><a href="<?= $this->url(array('controller'=>'device','action'=>'list','page'=>$this->page),'default', true) ?>">
+      <IMG SRC="<?= $this->baseUrl() ?>/css/images/resultset_previous.png" ALT="Вернуться к списку приборов" WIDTH=16 HEIGHT=16>
+      </a>
+      </td>
+
+  <td>
+  <strong>
+    <?= $this->caption ?>,
+  </strong>
+  </td>
+  <td>
+     <select name = "elv" id="elv" onChange=" window.location.href = '<?= $this->url(array("controller"=>"device","action"=>"power","dts"=>$this->dts,"id"=>$this->id,"page"=>$this->page),"default", true) ?>'+'/elv/'+document.getElementById('elv').value;">
+         <option value="ap" <?php echo (($this->elv == "ap") ? 'selected':'')?>>A+</option>
+         <option value="an" <?php echo (($this->elv == "an") ? 'selected':'')?>>A-</option>      
+         <option value="rp" <?php echo (($this->elv == "rp") ? 'selected':'')?>>R+</option>
+         <option value="rn" <?php echo (($this->elv == "rn") ? 'selected':'')?>>R-</option> 
+         <option value="cosf" <?php echo (($this->elv == "cosf") ? 'selected':'')?>>cos(Fi)</option>       
+     </select>
+  </td>
+  </tr></table>
+<?php $i = 0 ?>
+<?php $avgHour = array() ?>
+<?php $zones = array() ?>
+<?php $avgDate = array() ?>
+<table class="table_power">
+  <tr><th>Дата</th>
+    <?php for ($j = 0; $j !=24; $j++) : ?>
+        <th><?= $j ?>-<?= $j+1 ?></th>
+    <?php endfor ?>
+    <th> <?= ($this->elv!='cosf') ? 'Итого' : 'Ср.суточн.' ?></th>
+  </tr>
+  <tr>
+<?php $sumDay = 0 ?>
+<?php $sum    = 0 ?>
+<?php $countDay = 0 ?>
+<?php foreach ($this->items as $item): ?>
+    <?php if ($i == 0) : ?>
+        <th nowrap>
+                  <a href="<?= $this->url(array('controller'=>'chart','action'=>'barday','dts'=>date('Y-m-d',strtotime($item['dts'])),'d'=>$this->id,'elv'=>$this->elv),'default', true) ?>"> 
+                  <?= date('Y-m-d',strtotime($item['dts'])) ?>
+        </th>
+        <?php if (date('H',strtotime($item['dts']))!=0) : ?>
+                <?php  for ( $j = 0 ;$j != (int)date('H',strtotime($item['dts'])); $j++ ) : ?>
+                     <td></td>
+                <?php endfor ?>
+        <?php endif ?>
+    <?php endif ?>
+    <td bgcolor=#<?= $this->getZoneColor($item['dts'])?> ><?= ($this->elv!='cosf') ? $this->showM($item[$this->elv]) : number_format($item[$this->elv],5) ?></td> 
+    <?php $sumDay = $sumDay + $item[$this->elv] ?>
+    <?php $countDay = $countDay + 1?>
+    <?php $sum = $sum + $item[$this->elv] ?>
+    
+    <?php $zones[$this->getZoneId($item['dts'])]["sum"] = $zones[$this->getZoneId($item['dts'])]["sum"] + $item[$this->elv] ?>
+    <?php $zones[$this->getZoneId($item['dts'])]["count"] = $zones[$this->getZoneId($item['dts'])]["count"] + 1 ?>
+    <?php $avgHour[(int)date('H',strtotime($item['dts']))]["sum"] = $avgHour[(int)date('H',strtotime($item['dts']))]["sum"] + $item[$this->elv] ?>
+    <?php $avgHour[(int)date('H',strtotime($item['dts']))]["count"] = $avgHour[(int)date('H',strtotime($item['dts']))]["count"] + 1 ?>
+    <?php $avgDate[(int)date('d',strtotime($item['dts']))]["sum"] = $avgDate[(int)date('d',strtotime($item['dts']))]["sum"] + $item[$this->elv] ?>
+    <?php $avgDate[(int)date('d',strtotime($item['dts']))]["count"] = $avgDate[(int)date('d',strtotime($item['dts']))]["count"] + 1 ?>
+    
+    <?php $i++; ?>
+    <?php if ($i>23) : ?>
+        <?php $i = 0 ?>
+        <th> <?= ($this->elv!='cosf') ? $this->showM($sumDay) : number_format($sumDay/$countDay,5) ?> </th></tr>
+        <tr>
+        <?php $sumDay = 0; $countDay = 0; ?>
+    <?php endif ?>
+<?php endforeach ?>
+<!-- print blank columns -->
+<?php if ($i < 23 && $i!==0 ) : ?>
+    <?php for ( $j = $i; $j != 24; $j++) : ?>
+        <td>&nbsp;</td>
+    <?php endfor ?>  
+    <th> <?= ($this->elv!='cosf') ? $this->showM($sumDay) : number_format($sumDay/$countDay,5)?> </th></tr><tr>
+<?php endif ?>
+<?php if (($this->elv != "cosf")) : ?>
+<td colspan="25">Итого</td>
+<td> 
+    <a href="<?= $this->url(array('controller'=>'chart','action'=>'barsum','dts'=>$this->dts,'d'=>$this->id,'elv'=>$this->elv),'default', true) ?>"> 
+    <?= $this->showM($sum)?></td></tr>
+<?php endif ?>
+<tr>
+   <td>Ср. часовая</td>
+   <?php for ( $j = 0; $j != 24; $j++) : ?>
+       <td><?= ($this->elv!='cosf') ? $this->showM($avgHour[$j]['sum']/$avgHour[$j]['count']) : number_format($avgHour[$j]['sum']/$avgHour[$j]['count'],5)?></td>
+   <?php endfor ?>
+   <td>
+      <a href="<?= $this->url(array('controller'=>'chart','action'=>'bar','dts'=>$this->dts,'d'=>$this->id,'elv'=>$this->elv),'default', true) ?>"> 
+      <IMG SRC="<?= $this->baseUrl() ?>/css/images/chart_line.png" ALT="График средних значений" WIDTH=16 HEIGHT=16>
+   </td>
+</tr>
+</table>
+
+<br>
+<?php if (($this->elv != "cosf")) : ?>
+<?php $j = 1 ?>
+<table class="table_power">
+<tr>
+   <th rowspan="2">Зона</th>
+   <th rowspan="2">Кол. часов в зоне</th>
+   <th colspan="2">Тариф (руб)</th>
+   <th colspan="2">Потребление</th>
+   <?php if (($this->elv == "ap")) : ?>
+        <th colspan="2">Стоимость (руб)</th>
+    <?php endif ?>
+   
+</tr>
+<tr>
+   <th>План.</th>
+   <th>Факт.</th>
+   <th>МВт</th>
+   <th>%</th>
+   <?php if (($this->elv == "ap")) : ?>
+        <th>План.</th>
+        <th>Факт.</th>
+    <?php endif ?>
+</tr> 
+<?php $sumMoneyPl = 0 ?>
+<?php $sumMoneyFc = 0 ?>
+<?php for ($j=1;$j != count($zones)+1;$j++) : ?>
+    <?php $tPl = 0 ?>
+    <?php $tFc = 0 ?>
+
+    <?php foreach ($this->zones as $z): ?>
+      <?php if ($z["zone_id"] == $j) : ?>
+         <?php $zCaption = $z["caption"] ?>
+         <?php $zColor   = $z["color"]  ?>
+      <?php endif?>
+    <?php endforeach ?>
+    <?php foreach ($this->tarif as $t): ?>
+      <?php if ($t["zone_id"] == $j) : ?>
+         <?php $tPl = $t["rate_pl"] ?>
+         <?php $tFc = $t["rate_fc"] ?>
+      <?php endif?>
+    <?php endforeach ?>
+
+    <tr>
+        <td bgcolor="#<?= ($zColor=='' ? 'FFFFFF' : $zColor) ?>" ><?= $zCaption ?> </td>
+        <td> <?= $zones[$j]["count"] ?> </td>
+        <td><?= $tPl ?></td> <td><?= $tFc ?></td>
+        <td><?= $this->showM($zones[$j]["sum"]) ?></td>
+        <td><?= number_format(100*$zones[$j]["sum"]/$sum,2) ?> %</td>
+        <?php if (($this->elv == "ap")) : ?>
+           <td><?= number_format($zones[$j]["sum"]*$tPl,2) ?></td>
+           <td><?= number_format($zones[$j]["sum"]*$tFc,2) ?></td>
+        <?php endif?>
+    </tr>
+    <?php $sumMoneyPl = $sumMoneyPl + $zones[$j]["sum"]*$tPl ?>
+    <?php $sumMoneyFc = $sumMoneyFc + $zones[$j]["sum"]*$tFc ?>
+<?php endfor ?>    
+    <tr>
+       <td colspan="4"> Итого </td>
+       <td><?= $this->showM($sum) ?></td>
+       <td>100%</td>
+       <?php if (($this->elv == "ap")) : ?>
+          <td><?= number_format($sumMoneyPl,2) ?></td>
+          <td><?= number_format($sumMoneyFc,2) ?></td>
+        <?php endif?>   
+    </tr>
+</table>
+ <?php endif ?>
+</center>

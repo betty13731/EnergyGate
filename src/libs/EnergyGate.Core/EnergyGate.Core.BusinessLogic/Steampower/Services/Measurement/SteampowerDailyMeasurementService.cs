@@ -6,53 +6,10 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class SteampowerDailyMeasurementService(
-    ISteampowerWorkspaceDataService workspaceDataService,
-    IPointDataService pointDataService,
-    ISteampowerCalculationCache calculationCache) : ISteampowerDailyMeasurementService
+    ISteampowerWorkspaceDataService workspaceDataService) : ISteampowerDailyMeasurementService
 {
-    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(1);
-
-    public async Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsAsync(
-        ReportPeriod period,
-        CancellationToken cancellationToken = default,
-        bool forceReload = false)
-    {
-        var cacheKey = SteampowerCacheKeys.DailyMeasurements(period);
-        if (!forceReload && await calculationCache.TryGetAsync<List<DailyMeasurementDto>>(cacheKey, CacheLifetime, cancellationToken) is { } cached)
-            return cached;
-
-        try
-        {
-            var (monthStart, lastDay, endExclusive) = SteampowerPeriodHelper.GetBounds(period);
-            var sourcePoints = await workspaceDataService.LoadDevicePointsAsync(cancellationToken);
-            var devices = GetMeasurementDevices(sourcePoints);
-            var powerDeviceIds = devices.Where(device => device.Data == DataType.Power)
-                .Select(device => device.Id).ToArray();
-            var deviceIds = devices.Select(device => device.Id).ToArray();
-            var powerRows = await pointDataService.GetPowerReadingsAsync(
-                powerDeviceIds, monthStart, endExclusive, cancellationToken);
-            IReadOnlyList<EnergyReadingDto> energyRows = [];
-            if (deviceIds.Length > 0)
-            {
-                var monthlyRows = await pointDataService.GetEnergyReadingsAsync(
-                    deviceIds, monthStart, endExclusive, cancellationToken);
-                var previousRows = await pointDataService.GetLatestEnergyReadingsBeforeAsync(
-                    deviceIds, monthStart, cancellationToken);
-                energyRows = previousRows.Concat(monthlyRows).ToList();
-            }
-
-            return await CreateAndCacheDailyMeasurementsAsync(
-                period, devices, powerRows, energyRows, cancellationToken);
-        }
-        catch (Exception exception) when (SteampowerDatabaseExceptionHelper.IsDatabaseException(exception))
-        {
-            throw new InvalidOperationException(
-                "Не удалось загрузить дневные измерения Steampower из базы данных.", exception);
-        }
-    }
-
-    public async Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsFromSnapshotAsync(
-        SteampowerCalculationRunSnapshot snapshot,
+    public Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsFromSnapshotAsync(
+        CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
         if (!snapshot.MeasurementsLoaded)
@@ -68,8 +25,8 @@ public class SteampowerDailyMeasurementService(
             .Concat(snapshot.Readings.MonthlyEnergyReadings)
             .Where(reading => deviceIds.Contains(reading.AccPointId))
             .ToList();
-        return await CreateAndCacheDailyMeasurementsAsync(
-            snapshot.Period, devices, powerRows, energyRows, cancellationToken);
+        return Task.FromResult(CreateDailyMeasurements(
+            snapshot.Period, devices, powerRows, energyRows, cancellationToken));
     }
 
     private List<MeasurementDevice> GetMeasurementDevices(IEnumerable<SteampowerDevicePoint> sourcePoints) =>
@@ -86,21 +43,22 @@ public class SteampowerDailyMeasurementService(
                 workspaceDataService.GetComPort(device)))
             .ToList();
 
-    private async Task<IReadOnlyList<DailyMeasurementDto>> CreateAndCacheDailyMeasurementsAsync(
+    private static IReadOnlyList<DailyMeasurementDto> CreateDailyMeasurements(
         ReportPeriod period,
         IReadOnlyList<MeasurementDevice> devices,
         IReadOnlyList<PowerReadingDto> powerRows,
         IReadOnlyList<EnergyReadingDto> energyRows,
         CancellationToken cancellationToken)
     {
-        var (monthStart, lastDay, _) = SteampowerPeriodHelper.GetBounds(period);
-        var powerByDevice = SteampowerPowerReadingsAggregator.AggregateHourlyAverageSum(powerRows);
+        var (monthStart, lastDay, _) = PeriodHelper.GetBounds(period);
+        var powerByDevice = PowerReadingsAggregator.AggregateHourlyAverageSum(powerRows);
         var energyByDevice = energyRows.GroupBy(item => item.AccPointId)
             .ToDictionary(group => group.Key, group => group.OrderBy(item => item.Date).ToList());
         var result = new List<DailyMeasurementDto>();
 
         foreach (var device in devices)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             powerByDevice.TryGetValue(device.Id, out var powerByDay);
             energyByDevice.TryGetValue(device.Id, out var energy);
             powerByDay ??= new Dictionary<DateTime, double>();
@@ -148,7 +106,6 @@ public class SteampowerDailyMeasurementService(
 
         var ordered = result.OrderBy(item => item.Date).ThenBy(item => item.DeviceId).ToList();
         ApplyPeriodTotals(ordered);
-        await calculationCache.StoreAsync(SteampowerCacheKeys.DailyMeasurements(period), ordered, cancellationToken);
         return ordered;
     }
 

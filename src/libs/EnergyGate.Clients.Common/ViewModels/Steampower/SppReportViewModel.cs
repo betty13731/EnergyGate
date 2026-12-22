@@ -16,14 +16,12 @@ public partial class SppReportViewModel : WorkspaceViewModel
     private bool updatingExpansion;
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly IReportPreviewService reportPreviewService;
     private IReadOnlyList<WorkspaceNodeViewModel> rows = [];
 
-    public SppReportViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService, IReportPreviewService reportPreviewService) : base(owner)
+    public SppReportViewModel(MainViewModel owner, IReportExportService excelExportService, IReportFileDialogService saveDialogService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.reportPreviewService = reportPreviewService;
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
@@ -31,9 +29,6 @@ public partial class SppReportViewModel : WorkspaceViewModel
         if (propertyName == nameof(MainViewModel.ReportNodes))
             RefreshRows();
     }
-
-    [RelayCommand]
-    private Task PreviewReportAsync() => reportPreviewService.ShowPreviewWithIconsAsync("Отчёт СПП", ReportColumns, PrintRows);
 
     public IReadOnlyList<WorkspaceNodeViewModel> Rows => rows;
     public IReadOnlyList<(string Header, double Width)> ReportColumns { get; } =
@@ -50,7 +45,7 @@ public partial class SppReportViewModel : WorkspaceViewModel
                     node => node.DocId == DocumentType.SppTemplate)
                 .Select(item => (IReadOnlyList<string>)[
                     $"{new string(' ', item.Level * 3)}{(item.Node.Sign switch { "+" => "+ ", "-" => "− ", "__" => "! ", _ => string.Empty })}{item.Node.SppReportName}",
-                    item.Node.TypeIdDisplay, item.Node.SppReportCode1C, Format(item.Node.SppDetailValue), Format(item.Node.SppTotalValue)
+                    item.Node.TypeIdDisplay, item.Node.SppReportCode1C, NumberFormat.Format(item.Node.SppDetailValue, 0), NumberFormat.Format(item.Node.SppTotalValue, 0)
                 ]).ToList();
         }
     }
@@ -65,7 +60,7 @@ public partial class SppReportViewModel : WorkspaceViewModel
                 .Select(item => new ReportPreviewRow(
                 [
                     item.Node.SppReportName,
-                    item.Node.TypeIdDisplay, item.Node.SppReportCode1C, Format(item.Node.SppDetailValue), Format(item.Node.SppTotalValue)
+                    item.Node.TypeIdDisplay, item.Node.SppReportCode1C, NumberFormat.Format(item.Node.SppDetailValue, 0), NumberFormat.Format(item.Node.SppTotalValue, 0)
                 ], item.Node.Sign, item.Node.HasChildren, item.Level,
                     IsPoint: item.Node.IsPoint, IsEmphasized: item.Node.IsReportRowEmphasized));
         }
@@ -79,9 +74,6 @@ public partial class SppReportViewModel : WorkspaceViewModel
         if (path is not null)
             await Task.Run(() => excelExportService.ExportReport(path, "Отчёт СПП", ReportColumns.Select(column => column.Header).ToArray(), ReportRows, PrintRows));
     }
-
-    private static string Format(double? value) =>
-        NumberFormat.Format(value, 0);
 
     internal void ToggleTreeExpansion()
     {

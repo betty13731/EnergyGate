@@ -15,23 +15,23 @@ public class ReliablePollService : IPollService
     private const int MaxDegreeOfParallelism = 10;
     private static readonly TimeSpan CycledPollInterval = TimeSpan.FromSeconds(1);
 
-    private readonly IDeviceDataGateway _deviceDataGateway;
+    private readonly IPollingDataGateway _pollingDataGateway;
     private readonly EnergyDeviceFactory _deviceFactory;
     private readonly ILogger<ReliablePollService> _logger;
 
     public ReliablePollService(
-        IDeviceDataGateway deviceDataGateway,
+        IPollingDataGateway pollingDataGateway,
         EnergyDeviceFactory deviceFactory,
         ILogger<ReliablePollService> logger)
     {
-        _deviceDataGateway = deviceDataGateway;
+        _pollingDataGateway = pollingDataGateway;
         _deviceFactory = deviceFactory;
         _logger = logger;
     }
 
     public async Task<List<IVirtualPort>> GetPorts(PortsFamily family, CancellationToken cancellationToken = default)
     {
-        var ports = await _deviceDataGateway.GetPortsAsync(cancellationToken)
+        var ports = await _pollingDataGateway.GetPortsAsync(cancellationToken)
             ?? throw new InvalidOperationException("The device-data gateway returned no port configuration.");
 
         return ports
@@ -94,7 +94,7 @@ public class ReliablePollService : IPollService
     {
         var energyDate = pollDate?.Minute == (int)TimerPolling.Energy ? pollDate : null;
         IEnumerable<(int id, DateTime date)>? powerDates = energyDate is null
-            ? await _deviceDataGateway.GetLastPowerDatesAsync(cancellationToken)
+            ? await _pollingDataGateway.GetLastPowerDatesAsync(cancellationToken)
             : null;
 
         await PollPortsAsync(ports, energyDate, powerDates, cancellationToken);
@@ -104,7 +104,7 @@ public class ReliablePollService : IPollService
             var inquiryBatch = DevicePollingBatch.Create([
                 DevicePollingResult.Create(DbCommandType.InsertInquiry, ("@date", energyDate.Value))
             ]);
-            await _deviceDataGateway.SavePollingBatchAsync(inquiryBatch, cancellationToken);
+            await _pollingDataGateway.SavePollingBatchAsync(inquiryBatch, cancellationToken);
         }
     }
 
@@ -159,7 +159,7 @@ public class ReliablePollService : IPollService
             {
                 try
                 {
-                    await _deviceDataGateway.UpdatePointsAsync(items, cancellationToken);
+                    await _pollingDataGateway.UpdatePointsAsync(items, cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

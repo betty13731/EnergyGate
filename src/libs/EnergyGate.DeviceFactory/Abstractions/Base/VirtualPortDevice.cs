@@ -16,7 +16,7 @@ public abstract class VirtualPortDevice : IVirtualPort
     public int Id => _portDto.Id;
     public ObjectStatus UnitStatus { get; private set; } = new();
     public Status IsPoll { get; set; } = Status.Unknown;
-    private readonly IDeviceDataGateway _deviceDataGateway;
+    private readonly IPollingDataGateway _pollingDataGateway;
     public PortsFamily Family => _portDto.Family;
     public Intervals ReqInterval => (Intervals)_portDto.ReqInterval;
     protected VirtualPortDto _portDto;   
@@ -35,12 +35,12 @@ public abstract class VirtualPortDevice : IVirtualPort
     public IEnumerable<IAccPointDevice>? AccPoints => _points?.AsReadOnly();
     public Status GetStatus() => UnitStatus.ObjStatus;
    
-    public VirtualPortDevice(VirtualPortDto portDto, IVirtualPortConnect portConnect, IDeviceDataGateway deviceDataGateway)
+    public VirtualPortDevice(VirtualPortDto portDto, IVirtualPortConnect portConnect, IPollingDataGateway pollingDataGateway)
     {
         _portDto = portDto;
         Connect = portConnect;
        
-        _deviceDataGateway = deviceDataGateway;
+        _pollingDataGateway = pollingDataGateway;
      }
         
     public async Task<Status> Poll(DateTime? energyDate, IEnumerable<(int, DateTime)>? powerDates, CancellationToken Cancel = default)
@@ -99,7 +99,7 @@ public abstract class VirtualPortDevice : IVirtualPort
                 if (results.Count > 0)
                 {
                     var batch = DevicePollingBatch.Create(results);
-                    var acknowledgement = await _deviceDataGateway.SavePollingBatchAsync(batch, Cancel);
+                    var acknowledgement = await _pollingDataGateway.SavePollingBatchAsync(batch, Cancel);
                     var acknowledgementMessage = acknowledgement.EnsureMatches(batch);
                     if (acknowledgementMessage is not null) ChangeStatus(null, acknowledgementMessage);
                 }

@@ -207,7 +207,7 @@ public class DevicesProcessingServiceTests
         public SequentialDataGateway(bool firstCheckFails = true) => _firstCheckFails = firstCheckFails;
 
         public int CheckCount => Volatile.Read(ref _checkCount);
-        public IDeviceDataGateway DeviceData => throw new NotSupportedException();
+        public IPollingDataGateway Data => throw new NotSupportedException();
         public ISteampowerBusinessService Steampower => throw new NotSupportedException();
         public IVirtualPortService VirtualPorts => throw new NotSupportedException();
         public ITreeSchemaCrudService TreeSchema => throw new NotSupportedException();

@@ -1,0 +1,30 @@
+<?php
+class Model_ListGroup extends Zend_Db_Table
+{
+
+    protected $_name = 'groups';
+    //protected $_primary = 'group_id';
+ 
+
+    public function fetchEntries()
+    {
+        /*SELECT gr.group_id,gr.caption,COUNT(dtg.device_id) as dev_count, COUNT(er.device_id)
+	FROM groups as gr  
+    		LEFT JOIN dev_to_grop as dtg ON dtg.group_id  = gr.group_id 
+    		LEFT JOIN `errors` as er ON er.device_id = dtg.device_id 
+	GROUP by gr.group_id 
+	ORDER BY gr.caption*/
+        $sql = $this->getAdapter()->select()
+		                  ->from(array('gr' => $this->_name))
+                                  ->joinLeft(array('dtg' => 'dev_to_grop'), 'dtg.group_id  = gr.group_id',array('COUNT(dtg.device_id)'))
+                                  //->joinLeft(array('er'  => 'errors'), 'er.device_id = dtg.device_id',array('COUNT(er.device_id)'))
+                                  ->group('gr.group_id')
+                                  ->order('gr.caption');
+	//echo $sql->__toString(); 
+	//Zend_Debug::dump($this->getAdapter()->query($sql)->fetchAll(),'ddd');
+        return $this->getAdapter()->query($sql)->fetchAll();
+
+    }
+
+}
+ 

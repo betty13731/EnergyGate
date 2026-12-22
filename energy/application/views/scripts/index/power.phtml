@@ -1,0 +1,80 @@
+<center>
+  <table><tr>
+  <td><a href="<?= $this->url(array('controller'=>'index','action'=>'index','page'=>$this->page),'default', true) ?>">
+      <IMG SRC="<?= $this->baseUrl() ?>/css/images/resultset_previous.png" ALT="Вернуться к списку потребителей" WIDTH=16 HEIGHT=16>
+      </a>
+      </td>
+
+  <td>
+  <strong>
+    <!--Профиль мощности - <?= $this->device ?> за, <a href=#> 
+    <?= $this->ruMonth(date("m",strtotime($this->dts)))." ".date("Y",strtotime($this->dts)) ?></a>-->
+    <?= $this->caption ?>
+  </strong>
+  </td>
+  </tr></table>
+<?php $i = 0 ?>
+<?php $avgHour = array() ?>
+<table class="table_power">
+  <tr><th>Дата</th>
+    <?php for ($j = 0; $j !=24; $j++) : ?>
+        <th><?= $j ?>-<?= $j+1 ?></th>
+    <?php endfor ?>
+    <th>Итого</th>
+  </tr>
+  <tr>
+<?php $sumDay = 0 ?>
+<?php $sum    = 0 ?>
+<?php foreach ($this->items as $item): ?>
+    <?php if ($i == 0) : ?>
+        <th nowrap>
+                   <a href="<?= $this->url(array('controller'=>'chart','action'=>'barday','dts'=>date('Y-m-d',strtotime($item['dts'])),'g'=>$this->id),'default', true) ?>"> 
+                   <?= date('Y-m-d',strtotime($item['dts'])) ?>
+        </th>
+        <?php if (date('H',strtotime($item['dts']))!=0) : ?>
+                <?php  for ( $j = 0 ;$j != (int)date('H',strtotime($item['dts'])); $j++ ) : ?>
+                     <td></td>
+                <?php endfor ?>
+        <?php endif ?>
+    <?php endif ?>
+    <td bgcolor=#<?= $this->getZoneColor($item['dts']) ?> ><?= $this->showM($item['ap']) ?></td> 
+    <?php $sumDay = $sumDay + $item['ap'] ?>
+    <?php $sum = $sum + $item['ap'] ?>
+    <?php $avgHour[(int)date('H',strtotime($item['dts']))]["sum"] = $avgHour[(int)date('H',strtotime($item['dts']))]["sum"] + $item['ap'] ?>
+    <?php $avgHour[(int)date('H',strtotime($item['dts']))]["count"] = $avgHour[(int)date('H',strtotime($item['dts']))]["count"] + 1 ?>
+    <?php $i++; ?>
+    <?php if ($i>23) : ?>
+        <?php $i = 0 ?>
+        <th> <?= $this->showM($sumDay) ?> </th></tr>
+        <tr>
+        <?php $sumDay = 0 ?>
+    <?php endif ?>
+<?php endforeach ?>
+<!-- print blank columns -->
+<?php if ($i < 23 && $i!==0 ) : ?>
+    <?php for ( $j = $i; $j != 24; $j++) : ?>
+        <td>&nbsp;</td>
+    <?php endfor ?>  
+    <th><?= $this->showM($sumDay) ?></th></tr>
+<tr>
+    <?php endif ?>
+    <td colspan="25">Итого</td>
+    <td>
+        <a href="<?= $this->url(array('controller'=>'chart','action'=>'barsum','dts'=>$this->dts,'g'=>$this->id),'default', true) ?>"> 
+        <?= $this->showM($sum) ?>
+    </td>
+</tr>
+<tr>
+   <td>Ср. часовая</td>
+   <?php for ( $j = 0; $j != 24; $j++) : ?>
+       <td><?= $this->showM($avgHour[$j]['sum']/$avgHour[$j]['count']) ?></td>
+   <?php endfor ?>
+   <td>
+    <a href="<?= $this->url(array('controller'=>'chart','action'=>'bar','dts'=>$this->dts,'g'=>$this->id),'default', true) ?>"> 
+      <IMG SRC="<?= $this->baseUrl() ?>/css/images/chart_line.png" ALT="График средних значений" WIDTH=16 HEIGHT=16>
+    </a>
+   </td>
+</tr>
+</table>
+<br>
+</center>

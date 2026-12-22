@@ -5,5 +5,6 @@
 **/artifacts/
 .git/
 docker/
+**/appsettings.Local.json
 *.sln
 *.sln.DotSettings.user

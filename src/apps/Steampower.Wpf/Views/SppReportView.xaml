@@ -22,6 +22,7 @@
                   GridLinesVisibility="Horizontal" RowHeaderWidth="0" RowHeight="26"
                   RowStyle="{StaticResource WorkspaceDataGridRowStyle}">
             <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Сверка" Width="78" IsReadOnly="True" CellTemplate="{StaticResource SteampowerAuditCell}" />
                 <DataGridTemplateColumn Header="Содержание" Width="400" CellTemplate="{StaticResource SppContentCellTemplate}" />
                 <DataGridTextColumn Header="ID/CA" Binding="{Binding TypeIdDisplay}" Width="95" ElementStyle="{StaticResource CenteredTextCellStyle}" HeaderStyle="{StaticResource CenteredHeaderStyle}" />
                 <DataGridTextColumn Header="Код 1С" Binding="{Binding SppReportCode1C}" Width="85" ElementStyle="{StaticResource CenteredTextCellStyle}" HeaderStyle="{StaticResource CenteredHeaderStyle}" />

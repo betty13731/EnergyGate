@@ -16,9 +16,6 @@
         <DataTemplate DataType="{x:Type steampowerVm:TemplateNodeEditorViewModel}">
             <views:TemplateNodeEditorView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type steampowerVm:PointStateAuditViewModel}">
-            <views:PointStateAuditView />
-        </DataTemplate>
         <DataTemplate DataType="{x:Type steampowerVm:CalculationWorkflowViewModel}">
             <views:CalculationWorkflowView />
         </DataTemplate>
@@ -54,24 +51,18 @@
                     Visibility="{Binding HasStandardButtons, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Button Command="{Binding AcceptCommand}"
                     IsDefault="True"
-                    MinWidth="90"
+                    Style="{StaticResource IconButtonStyle}" ToolTip="{Binding OkButtonText}" AutomationProperties.Name="{Binding OkButtonText}"
                     Margin="0,0,8,0"
                     Visibility="{Binding ShowOkButton, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Data="{DynamicResource AcceptIcon}" Stroke="{StaticResource AccentBrush}"
-                          StrokeThickness="2" Width="16" Height="16" Margin="0,0,6,0" />
-                    <TextBlock Text="{Binding OkButtonText}" />
-                </StackPanel>
+                
+                <Viewbox><Path Data="{DynamicResource AcceptIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" /></Viewbox>
             </Button>
             <Button Command="{Binding CancelCommand}"
                     IsDefault="{Binding ShowOkButton, Converter={StaticResource InverseBooleanConverter}}"
-                    MinWidth="90"
+                    Style="{StaticResource IconButtonStyle}" ToolTip="{Binding CancelButtonText}" AutomationProperties.Name="{Binding CancelButtonText}"
                     Visibility="{Binding ShowCancelButton, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Data="{DynamicResource CancelIcon}" Stroke="{StaticResource InkBrush}"
-                          StrokeThickness="2" Width="16" Height="16" Margin="0,0,6,0" />
-                    <TextBlock Text="{Binding CancelButtonText}" />
-                </StackPanel>
+                
+                <Viewbox><Path Data="{DynamicResource CancelIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" /></Viewbox>
             </Button>
         </StackPanel>
     </Grid>

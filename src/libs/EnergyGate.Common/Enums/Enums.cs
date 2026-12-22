@@ -64,11 +64,11 @@ public enum DataType
 /// <summary>Структура, используемая для формирования расчёта.</summary>
 public enum CalculationStructureChoice
 {
-    [Description("Текущая структура (tree_schema).")]
+    [Description("Пересчитать по текущему шаблону")]
     CurrentTree,
-    [Description("Структура архива (arch_tree_schema)")]
+    [Description("Пересчитать по структуре архива")]
     ArchivedTree,
-    [Description("Сохранённый архив:без пересчёта")]
+    [Description("Показать сохранённый расчёт без пересчёта")]
     StoredArchive
 }
 
@@ -136,7 +136,7 @@ public enum PortsFamily
     MOXA2
 }
 /// <summary>Способ доступа клиента опроса к данным устройств.</summary>
-public enum DeviceDataMode
+public enum DataMode
 {
     Direct,
     WebApi
@@ -245,5 +245,6 @@ public enum WorkspaceTab
     Points = 3,
     Input = 4,
     Templates = 5,
-    Ports = 6
+    Ports = 6,
+    UnifiedBalance = 7
 }

@@ -16,48 +16,14 @@ namespace Steampower.Wpf.Services;
 /// <summary>Создаёт WPF-предпросмотр и отправляет документ на печать.</summary>
 public static class TreeReportPrintService
 {
-    /// <summary>Асинхронно формирует и показывает предпросмотр обычной таблицы.</summary>
-    /// <param name="title">Заголовок окна и печатного документа.</param>
-    /// <param name="columns">Заголовки и ширины колонок.</param>
-    /// <param name="rows">Строки табличного отчёта.</param>
-    /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows, IDialogService dialogs, Func<string, Task> showWarning) =>
-        ShowDocumentPreviewAsync(
-            title,
-            pageSize => CreateReportDocumentAsync(columns, rows.Select(values => new PreviewRow(values)), false, pageSize),
-            dialogs,
-            showWarning);
-
     /// <summary>Строит постраничный документ из модели отчета и открывает его предпросмотр.</summary>
-    public static Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning) =>
-        ShowDocumentPreviewAsync(
-            layout.Title,
-            pageSize => CreateReportDocumentAsync(layout, report, pageSize),
-            dialogs,
-            showWarning);
-
-    /// <summary>Асинхронно формирует и показывает иерархический предпросмотр с иконками.</summary>
-    /// <param name="title">Заголовок окна и печатного документа.</param>
-    /// <param name="columns">Заголовки и ширины колонок.</param>
-    /// <param name="rows">Строки отчёта с уровнями дерева и параметрами иконок.</param>
-    /// <param name="showWarning">Показ предупреждения при ошибке печати.</param>
-    public static Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows, IDialogService dialogs, Func<string, Task> showWarning) =>
-        ShowDocumentPreviewAsync(
-            title,
-            pageSize => CreateReportDocumentAsync(columns, rows.Select(row => new PreviewRow(row.Values, row)), true, pageSize),
-            dialogs,
-            showWarning);
-
-    private static async Task ShowDocumentPreviewAsync(
-        string title,
-        Func<Size, Task<FixedDocument>> createDocumentAsync,
-        IDialogService dialogs,
-        Func<string, Task> showWarning)
+    public static async Task ShowPreviewAsync(ReportLayout layout, ReportDocument report, IDialogService dialogs, Func<string, Task> showWarning)
     {
         try
         {
+            var title = layout.Title;
             var pageSize = new Size(1122.52, 793.70);
-            var document = await createDocumentAsync(pageSize);
+            var document = await CreateReportDocumentAsync(layout, report, pageSize);
             var reportPaginator = new ReportDocumentPaginator(document.DocumentPaginator, title);
             var fixedDocument = await CreateFixedDocumentAsync(reportPaginator, pageSize);
             var preview = new ReportPreviewViewModel(
@@ -160,7 +126,7 @@ public static class TreeReportPrintService
         IEnumerable<PreviewRow> rows,
         bool showIcons,
         Size pageSize,
-        double topOffset = 32)
+        double topOffset)
     {
         const double margin = 24;
         const double rowHeight = 26;
@@ -364,7 +330,7 @@ public static class TreeReportPrintService
         return new DataTemplate(typeof(PreviewGridItem)) { VisualTree = content };
     }
 
-    private sealed record PreviewRow(IReadOnlyList<string> Values, ReportPreviewRow? Icon = null)
+    private sealed record PreviewRow(IReadOnlyList<string> Values, ReportPreviewRow? Icon)
     {
         public PreviewGridItem ToGridItem() => new(
             Values,

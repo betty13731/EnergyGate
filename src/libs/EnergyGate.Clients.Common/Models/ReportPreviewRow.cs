@@ -10,6 +10,14 @@ public sealed record ReportPreviewRow(
     bool IsPoint = false,
     bool IsEmphasized = false)
 {
+    public bool HasChildren => IsExpanded;
+    public bool CompactTree { get; init; }
+    public int? TemplateNameLength { get; init; }
+    public string TemplateColor => IsPoint ? "#0574AF" : "#4F4F4F";
+    public string TreeCellColor(ReportColumnDefinition column) =>
+        string.IsNullOrEmpty(column.Format) ? TemplateColor : "#000000";
+    public bool HasSign => IconSign is "+" or "-" or "__";
+
     public string[] ToPdfValues()
     {
         var values = Values.ToArray();

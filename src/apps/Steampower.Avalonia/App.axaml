@@ -1,5 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             xmlns:audit="using:EnergyGate.Core.BusinessLogic.Contracts"
              x:Class="Steampower.Avalonia.App"
              RequestedThemeVariant="Light">
     <Application.Resources>
@@ -7,6 +9,49 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://AvaloniaPdfiumViewer/Themes/Generic.axaml" />
             </ResourceDictionary.MergedDictionaries>
+        <DataTemplate x:Key="SteampowerAuditCell" x:DataType="vm:NodeViewModel" x:CompileBindings="True">
+            <Button IsVisible="{Binding HasAuditChanges}" HorizontalAlignment="Center"
+                    Width="22" Height="22" MinHeight="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="0" CornerRadius="11"
+                    Classes.warning="{Binding !HasAuditDifferences}" Foreground="White" FontWeight="Bold" Content="!"
+                    AutomationProperties.Name="Расхождения с архивом" ToolTip.Tip="Показать сверку строки">
+                <Button.Styles>
+                    <Style Selector="Button"><Setter Property="Background" Value="#B42318" /></Style>
+                    <Style Selector="Button.warning"><Setter Property="Background" Value="#A15C00" /></Style>
+                </Button.Styles>
+                <Button.Flyout>
+                    <Flyout Placement="Right">
+                        <StackPanel Width="410" Spacing="8">
+                            <TextBlock Text="{Binding AuditTitle}" FontWeight="Bold" FontSize="16" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Text="{Binding AuditIdentity}" />
+                                <TextBlock Text="{Binding Name}" MaxWidth="290" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="150,*,*">
+                                <TextBlock Text="Параметр" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="Архив" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="Сейчас" FontWeight="SemiBold" />
+                            </Grid>
+                            <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding AuditRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="audit:PointStateAuditRow">
+                                            <Grid ColumnDefinitions="150,*,*" Margin="0,4">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Field}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="Предупреждение" IsVisible="{Binding IsWarning}" Foreground="#985000" FontSize="11" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding ArchivedValue}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding CurrentValue}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

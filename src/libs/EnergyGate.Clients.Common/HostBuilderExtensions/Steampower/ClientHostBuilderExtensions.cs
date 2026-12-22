@@ -17,9 +17,8 @@ public static class ClientHostBuilderExtensions
         services.AddSingleton<IConfiguration>(configuration);
 
         AddLoggerHostBuilderExtensions.ConfigureLogger(services, configuration);
-        var dataOptions = AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
-        if (dataOptions.Mode == EnergyGate.Common.Enums.DeviceDataMode.Direct)
-            AddDbContextHostBuilderExtensions.ConfigureDbContext(services, configuration);
+        AddServicesHostBuilderExtensions.ConfigureClientDataGateway(services, configuration);
+        AddDbContextHostBuilderExtensions.ConfigureDbContext(services, configuration);
         AddAutoMapperHostBuilderExtensions.ConfigureMapper(services);
         ServicesRegistrationExtensions.ConfigureSteampowerServices(services, configuration);
 

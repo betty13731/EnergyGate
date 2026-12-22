@@ -43,8 +43,9 @@ public static class TreeViewDragDropBehavior
 
     private static void Drop(object sender, DragEventArgs e)
     {
-        if (sender is not TreeView treeView || draggedNode is null || FindItem(e.OriginalSource as DependencyObject) is not { DataContext: NodeViewModel target }) return;
+        if (sender is not TreeView treeView || draggedNode is null) return;
         var command = GetMoveCommand(treeView);
+        var target = FindItem(e.OriginalSource as DependencyObject)?.DataContext as NodeViewModel;
         var request = new NodeMoveRequest(draggedNode, target);
         if (command?.CanExecute(request) == true) command.Execute(request);
     }

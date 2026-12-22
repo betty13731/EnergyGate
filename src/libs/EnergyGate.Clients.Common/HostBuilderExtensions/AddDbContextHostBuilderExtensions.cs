@@ -18,8 +18,8 @@ public static class AddDbContextHostBuilderExtensions
     }
     public static void ConfigureDbContext(IServiceCollection services, IConfiguration config)
     {
-        var mode = config.GetSection("DeviceData").Get<DeviceDataOptions>()?.Mode ?? DeviceDataMode.Direct;
-        if (mode == DeviceDataMode.Direct)
+        var mode = config.GetSection("Data").Get<DataOptions>()?.Mode ?? DataMode.Direct;
+        if (mode == DataMode.Direct)
             services.AddEnergyGateDataServices(config);
     }
 }

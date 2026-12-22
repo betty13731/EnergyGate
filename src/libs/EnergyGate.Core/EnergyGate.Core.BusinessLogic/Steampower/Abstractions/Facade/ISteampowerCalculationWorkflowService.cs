@@ -8,6 +8,7 @@ namespace EnergyGate.Core.BusinessLogic.Abstractions;
 /// <remarks>Не зависит от UI: подтверждения и обновления прогресса предоставляются вызывающей стороной.</remarks>
 public interface ISteampowerCalculationWorkflowService
 {
+    Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken);
     /// <summary>Упорядоченный список этапов, отображаемый клиентом до запуска сценария.</summary>
     IReadOnlyList<string> Stages { get; }
 
@@ -28,7 +29,6 @@ public interface ISteampowerCalculationWorkflowService
         CancellationToken cancellationToken = default);
 
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
-    Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default);
     Task<Guid> StartOperationAsync(
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,

@@ -22,10 +22,10 @@ public static class ServicesRegistrationExtensions
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(IMessenger)))
             services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
 
-        var dataMode = configuration?.GetSection("DeviceData").Get<DeviceDataOptions>()?.Mode ?? DeviceDataMode.Direct;
-        if (dataMode == DeviceDataMode.Direct)
+        var dataMode = configuration?.GetSection("Data").Get<DataOptions>()?.Mode ?? DataMode.Direct;
+        if (dataMode == DataMode.Direct)
         {
-            services.AddEnergyGateSteampowerServices(configuration);
+            services.AddEnergyGateSteampowerServices();
         }
         services.TryAddSingleton<ISteampowerCalculationWorkflowService, SteampowerCalculationWorkflowService>();
         services.TryAddSingleton<IClientService, ClientService>();

@@ -3,7 +3,6 @@ using EnergyGate.Clients.Common.Services;
 using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
-using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.WebApi;
 using Microsoft.AspNetCore.Builder;
@@ -44,8 +43,7 @@ public class TreeSchemaApiTests
             new DbContextOptionsBuilder<ArchivesContext>().UseSqlite(connection).Options);
         await using var db = await factory.CreateDbContextAsync();
         await db.Database.EnsureCreatedAsync();
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddEnergyGateCoreServices(builder.Configuration);
+        var builder = DevelopmentTestApi.CreateBuilder();
         builder.Services.AddSingleton<IDbContextFactory<ArchivesContext>>(factory);
         await using var app = builder.Build();
         app.MapEnergyGateApi();

@@ -8,4 +8,7 @@ public sealed record DatabaseAvailabilityResponse(
     bool ConnectionAvailable,
     string? NetworkMessage,
     string? ConnectionMessage,
-    DateTime CheckedAt);
+    DateTime CheckedAt)
+{
+    public string? DatabaseName { get; init; }
+}

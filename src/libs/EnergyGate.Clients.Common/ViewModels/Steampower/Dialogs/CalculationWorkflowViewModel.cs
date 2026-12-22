@@ -21,30 +21,33 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     private TaskCompletionSource<bool>? _confirmation;
     private int _currentStage = -1;
 
-    [ObservableProperty] private bool replaceArchive;
     [ObservableProperty] private bool isStarted;
     [ObservableProperty] private bool isFinished;
     [ObservableProperty] private bool isConfirming;
-    [ObservableProperty] private bool isBooleanConfirmation;
     [ObservableProperty] private CalculationStructureChoice? selectedStructureChoice;
+    [NotifyPropertyChangedFor(nameof(ConfirmYesText))]
+    [NotifyPropertyChangedFor(nameof(IsArchiveReplacement))]
     [ObservableProperty] private string promptTitle = string.Empty;
     [ObservableProperty] private string promptMessage = string.Empty;
-    [ObservableProperty] private string footerMessage = string.Empty;
 
     public ObservableCollection<string> Stages { get; }
-    public ObservableCollection<string> LogEntries { get; } = [];
     public IReadOnlyList<CalculationStructureOption> StructureOptions { get; }
     public CalculationStructureChoice StructureChoice => SelectedStructureChoice
         ?? throw new InvalidOperationException("Выберите структуру расчёта.");
-    public bool CanStart => _precheck.HasArchiveInDatabase && !IsStarted;
+    public bool IsFrozenArchive => _precheck.IsFrozen;
+    public bool IsArchiveReplacement => PromptTitle.StartsWith("Заменить", StringComparison.OrdinalIgnoreCase);
+    public string ConfirmYesText => IsArchiveReplacement
+        ? "Заменить архив"
+        : "Сохранить расчёт";
+    public string ConfirmNoText => "Показать без сохранения";
+    public bool CanStart => _precheck.HasArchiveInDatabase && !_precheck.IsFrozen && !IsStarted;
     public bool CanBegin => !IsStarted && SelectedStructureChoice.HasValue;
     public bool CanCancel => CanStart;
     public override bool CanClose => !IsStarted || IsFinished;
-    public bool CanOfferReplacement => CanStart && SelectedStructureChoice == CalculationStructureChoice.CurrentTree;
 
     public async Task RunWhenReadyAsync()
     {
-        if (!_precheck.HasArchiveInDatabase)
+        if (!_precheck.HasArchiveInDatabase || _precheck.IsFrozen)
             await StartAsync();
         await _workflowCompletion.Task;
     }
@@ -57,15 +60,13 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
         _precheck = precheck;
         _uiContext = uiContext;
         Stages = new ObservableCollection<string>(stages.Select(stage => $"○ {stage} — ожидает"));
-        PromptTitle = "Выбор структуры расчёта";
-        PromptMessage = "Архив за выбранный период найден. Выберите источник расчёта.";
         StructureOptions = CreateStructureOptions();
         SelectedStructureChoice = _precheck.DefaultStructureChoice;
 
-        WindowWidth = 780;
-        WindowHeight = 540;
-        MinWindowWidth = 680;
-        MinWindowHeight = 480;
+        WindowWidth = 560;
+        WindowHeight = 360;
+        MinWindowWidth = 500;
+        MinWindowHeight = 300;
         CanResize = true;
         ShowOkButton = false;
         ShowCancelButton = false;
@@ -79,12 +80,9 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     {
         if (!CanBegin) return;
         IsStarted = true;
-        OnPropertyChanged(nameof(CanOfferReplacement));
-
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanCancel));
         OnPropertyChanged(nameof(CanBegin));
-        AddMessage("Формирование запущено.");
         try
         {
             await _workflow(this);
@@ -108,12 +106,6 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     }
 
     [RelayCommand]
-    private void CloseDialog()
-    {
-        Close(true);
-    }
-
-    [RelayCommand]
     private void ConfirmYes() => ResolveConfirmation(true);
 
     [RelayCommand]
@@ -122,22 +114,15 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     partial void OnSelectedStructureChoiceChanged(CalculationStructureChoice? value)
     {
         OnPropertyChanged(nameof(CanBegin));
-        OnPropertyChanged(nameof(CanOfferReplacement));
-        if (value != CalculationStructureChoice.CurrentTree)
-            ReplaceArchive = false;
-        if (!value.HasValue) return;
-        var option = StructureOptions.FirstOrDefault(item => item.Choice == value.Value);
-        var label = option?.Label ?? value.Value.GetDescription();
-        AddMessage($"Выбран вариант: {label}.");
     }
 
     private void ResolveConfirmation(bool answer)
     {
-        _confirmation?.TrySetResult(answer);
+        var confirmation = _confirmation;
+        if (confirmation is null) return;
         _confirmation = null;
         IsConfirming = false;
-        IsBooleanConfirmation = false;
-        AddMessage(answer ? "Подтверждено." : "Отклонено.");
+        confirmation.TrySetResult(answer);
     }
 
     public void StartStage(string name)
@@ -147,7 +132,6 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
             _currentStage = FindStage(name);
             if (_currentStage >= 0)
                 Stages[_currentStage] = $"▶ {name} — выполняется";
-            AddMessage(name);
         });
     }
 
@@ -158,7 +142,6 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
             if (_currentStage >= 0)
                 Stages[_currentStage] = $"✓ {_stageNames[_currentStage]} — {details}";
             _currentStage = -1;
-            AddMessage(details);
         });
     }
 
@@ -169,14 +152,8 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
             if (_currentStage >= 0)
                 Stages[_currentStage] = $"✗ {_stageNames[_currentStage]} — ошибка";
             _currentStage = -1;
-            AddMessage(details);
             Finish();
         });
-    }
-
-    public void AddMessage(string message)
-    {
-        RunOnUiThread(() => LogEntries.Add($"{DateTime.Now:HH:mm:ss}  {message}"));
     }
 
     public async Task<bool> ConfirmAsync(string title, string message)
@@ -184,11 +161,10 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
         PromptTitle = title;
         PromptMessage = message;
 
-        IsBooleanConfirmation = true;
+        var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _confirmation = confirmation;
         IsConfirming = true;
-        AddMessage($"{title}: требуется подтверждение.");
-        _confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        return await _confirmation.Task;
+        return await confirmation.Task;
     }
 
     public void Stop(string message)
@@ -198,18 +174,13 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
             if (_currentStage >= 0)
                 Stages[_currentStage] = $"■ {_stageNames[_currentStage]} — остановлено";
             _currentStage = -1;
-            AddMessage(message);
             Finish();
         });
     }
 
-    public void Complete(string message)
+    public void Complete()
     {
-        RunOnUiThread(() =>
-        {
-            AddMessage(message);
-            Finish();
-        });
+        RunOnUiThread(Finish);
     }
 
     private int FindStage(string name)
@@ -229,8 +200,6 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
             if (Stages[index].StartsWith("○ ", StringComparison.Ordinal))
                 Stages[index] = $"— {_stageNames[index]} — пропущено";
         IsConfirming = false;
-        IsBooleanConfirmation = false;
-        FooterMessage = LogEntries.LastOrDefault() ?? string.Empty;
     }
 
     private void RunOnUiThread(Action action)
@@ -246,6 +215,8 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
 
     private IReadOnlyList<CalculationStructureOption> CreateStructureOptions()
     {
+        if (_precheck.IsFrozen)
+            return [new(CalculationStructureChoice.StoredArchive, CalculationStructureChoice.StoredArchive.GetDescription())];
         var choices = new List<CalculationStructureChoice> { CalculationStructureChoice.CurrentTree };
         if (_precheck.CanUseArchivedStructures)
         {

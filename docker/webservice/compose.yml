@@ -1,16 +1,23 @@
 services:
   webservice:
+    image: webservice-webservice
+    pull_policy: never
     build:
       context: ../..
       dockerfile: docker/webservice/Dockerfile
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: Development
       Urls: http://+:8080
       AppOptions__Development: "true"
       DbConnectionOptions__Development__Server: host.docker.internal
       DbConnectionOptions__Development__Port: "3307"
       DbConnectionOptions__Development__User: ${ENERGYGATE_DB_USER:-asutpEnergy}
       DbConnectionOptions__Development__Password: ${ENERGYGATE_DB_PASSWORD:?Set ENERGYGATE_DB_PASSWORD in docker/webservice/.env}
+      ArchiveDbOptions__Development__Server: host.docker.internal
+      ArchiveDbOptions__Development__Port: "3307"
+      ArchiveDbOptions__Development__Database: ${ENERGYGATE_ARCHIVE_DATABASE:-askpe}
+      ArchiveDbOptions__Development__User: ${ENERGYGATE_ARCHIVE_USER:-${ENERGYGATE_DB_USER:-asutpEnergy}}
+      ArchiveDbOptions__Development__Password: ${ENERGYGATE_ARCHIVE_PASSWORD:-${ENERGYGATE_DB_PASSWORD:?Set ENERGYGATE_DB_PASSWORD}}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
@@ -22,7 +29,7 @@ services:
     depends_on:
       - webservice
     ports:
-      - "0.0.0.0:8088:80"
+      - "127.0.0.1:${ENERGYGATE_HTTP_PORT:-8088}:80"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped

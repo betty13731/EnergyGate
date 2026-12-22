@@ -17,21 +17,12 @@ public interface IClientService
     IAsyncEnumerable<VirtualPortAvailabilityDto> CheckVirtualPortAvailabilityAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PortCounterDto>> GetPortCountersAsync(int portId, CancellationToken cancellationToken = default);
     Task ApplyPortCoordinatesAsync(int portId, PortCoordinatesAction action, SchematicPortCoordinates? coordinates, CancellationToken cancellationToken = default);
-    Task<bool> ArchiveExistsAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
-    Task<(IReadOnlyList<WorkspaceNodeModel> Workspace, IReadOnlyList<TemplateNodeModel> Templates)> LoadWorkspaceDataAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false, bool saveNewArchive = false, CalculationStructureChoice structureChoice = CalculationStructureChoice.ArchivedTree);
-    Task<CalculationAuditReport> AuditArchiveCalculationAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false);
-    Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<DailyMeasurementModel>> LoadDailyMeasurementsAsync(ReportPeriod period, CancellationToken cancellationToken = default, bool forceReload = false);
-    Task SaveArchiveTreeAsync(IReadOnlyList<WorkspaceNodeModel> nodes, ReportPeriod period, CancellationToken cancellationToken = default);
-    Task<int> DeleteArchiveTreeAsync(ReportPeriod period, CancellationToken cancellationToken = default);
-    Task<int> DeleteArchiveTreeDataAsync(ReportPeriod period, CancellationToken cancellationToken = default);
-    Task ClearCalculationCacheAsync(CancellationToken cancellationToken = default);
-    Task ClearPeriodCalculationCacheAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<TemplateNodeModel?> CreateTemplateNodeAsync(DocumentType documentType, int parentId, int? sourceNodeId, string name, ObjectType type, string sign, int? typeId, int? typeIdT, double? koe, string? code1C = null, CancellationToken cancellationToken = default);
     Task UpdateTemplateNodeAsync(TemplateNodeModel node, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TemplateNodeModel>> GetTemplateNodeChildrenAsync(DocumentType documentType, int parentId, CancellationToken cancellationToken = default);
     Task<bool> DeleteTemplateNodeAsync(DocumentType documentType, int id, CancellationToken cancellationToken = default);
+    Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken cancellationToken = default);
     Task MoveTemplateNodeAsync(int id, int parentId, CancellationToken cancellationToken = default);
 }

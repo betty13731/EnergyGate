@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower" x:DataType="vm:MainViewModel" xmlns:controls="using:Steampower.Avalonia.Controls"
+             x:Class="Steampower.Avalonia.Views.UnifiedBalanceView">
+    <Border Classes="card">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top">
+                <CheckBox DockPanel.Dock="Right" Content="Только с замечаниями" IsChecked="{Binding OnlyUnifiedAuditChanges}" Margin="8,0" />
+                <TextBlock Text="{Binding UnifiedStatus}" Margin="8" />
+            </DockPanel>
+            <DataGrid ItemsSource="{Binding UnifiedRows}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Сверка" Width="88" CellTemplate="{StaticResource SteampowerAuditCell}" />
+                    <DataGridTemplateColumn Header="Содержание" Width="*" MaxWidth="420">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:WorkspaceNodeViewModel" x:CompileBindings="True">
+                                <controls:TreeNodeCell Text="{Binding ArchivedPointDisplayName}" Sign="{Binding Sign}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="ID/CA" Binding="{Binding TypeIdDisplay}" Width="95" CellStyleClasses="center" />
+                    <DataGridTextColumn Header="Код 1С" Binding="{Binding Code1C}" Width="85" CellStyleClasses="center" />
+                    <DataGridTextColumn Header="кВт" Binding="{Binding UnifiedValue, Converter={StaticResource NumberFormatConverter}, ConverterParameter=1}" Width="95" CellStyleClasses="numeric" />
+                    <DataGridTextColumn Header="К-т" Binding="{Binding UnifiedFactor, Converter={StaticResource NumberFormatConverter}, ConverterParameter=4}" Width="65" CellStyleClasses="numeric" />
+                    <DataGridTextColumn Header="Расчёт +" Binding="{Binding ApPPlus, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="125" CellStyleClasses="numeric" />
+                    <DataGridTextColumn Header="Расчёт −" Binding="{Binding ApPMinus, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="125" CellStyleClasses="numeric" />
+                    <DataGridTextColumn Header="Баланс" Binding="{Binding BalP, Converter={StaticResource NumberFormatConverter}, ConverterParameter=0}" Width="110" CellStyleClasses="numeric" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Border>
+</UserControl>

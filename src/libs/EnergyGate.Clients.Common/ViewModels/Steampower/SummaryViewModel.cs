@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnergyGate.Common.Enums;
 using EnergyGate.Clients.Common.Models;
@@ -17,17 +18,14 @@ public partial class SummaryViewModel : WorkspaceViewModel
     private IReadOnlyList<WorkspaceNodeViewModel> totalRows = [];
     private readonly IReportExportService excelExportService;
     private readonly IReportFileDialogService saveDialogService;
-    private readonly IReportPreviewService reportPreviewService;
 
     public SummaryViewModel(
         MainViewModel owner,
         IReportExportService excelExportService,
-        IReportFileDialogService saveDialogService,
-        IReportPreviewService reportPreviewService) : base(owner)
+        IReportFileDialogService saveDialogService) : base(owner)
     {
         this.excelExportService = excelExportService;
         this.saveDialogService = saveDialogService;
-        this.reportPreviewService = reportPreviewService;
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
@@ -39,12 +37,72 @@ public partial class SummaryViewModel : WorkspaceViewModel
         }
 
         if (propertyName == nameof(MainViewModel.InputNodes))
+        {
+            OnlyInputAuditChanges = false;
             OnPropertyChanged(nameof(InputNodes));
+            OnPropertyChanged(nameof(InputAuditNodes));
+            OnPropertyChanged(nameof(HasInputAuditChanges));
+        }
+        if (propertyName == nameof(MainViewModel.SelectedPeriod))
+        {
+            OnPropertyChanged(nameof(InputStartHeader));
+            OnPropertyChanged(nameof(InputEndHeader));
+        }
     }
 
     public IReadOnlyList<WorkspaceNodeViewModel> TotalNodes => totalRows;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InputAuditNodes))]
+    private bool onlyInputAuditChanges;
+
     public IReadOnlyList<WorkspaceNodeViewModel> InputNodes => Owner.InputNodes;
-    public IRelayCommand SaveInputCommand => Owner.SaveInputCommand;
+    public bool HasInputAuditChanges => InputNodes.Any(row => row.HasAuditChanges);
+    public IReadOnlyList<WorkspaceNodeViewModel> InputAuditNodes => OnlyInputAuditChanges
+        ? InputNodes.Where(row => row.HasAuditChanges).ToList() : InputNodes;
+    internal void RefreshInputAudit()
+    {
+        if (OnlyInputAuditChanges) OnPropertyChanged(nameof(InputAuditNodes));
+        OnPropertyChanged(nameof(HasInputAuditChanges));
+    }
+
+    public string InputStartHeader => Owner.SelectedPeriod is { } period
+        ? $"Начало {period.GetInputDates().Start:dd.MM.yyyy HH:mm:ss}" : "Начало";
+    public string InputEndHeader => Owner.SelectedPeriod is { } period
+        ? $"Конец {period.GetInputDates().End:dd.MM.yyyy HH:mm:ss}" : "Конец";
+
+    public async Task CommitReadingAsync(WorkspaceNodeViewModel row, string column, string? text)
+    {
+        if (Owner.SelectedPeriod is not { } period || !InputNodes.Contains(row) || Owner.Period() != period)
+        {
+            Owner.Status = "Показание не сохранено. Сначала загрузите выбранный период.";
+            return;
+        }
+        try
+        {
+            if (await row.SaveReadingAsync(period, column, text, Owner.SaveInputAsync))
+            {
+                var label = column switch
+                {
+                    nameof(row.StartReading) => InputStartHeader,
+                    nameof(row.EndReading) => InputEndHeader,
+                    _ => "Показание"
+                };
+                Owner.Status = $"Сохранено в БД: ID {row.Id}, {row.Name}, {label} — {text}";
+                try
+                {
+                    await Owner.RefreshInputWorkspaceAsync(period);
+                }
+                catch (Exception exception)
+                {
+                    Owner.Status += $". Обновить сверку не удалось: {exception.Message}";
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Owner.Status = $"Запись не подтверждена: {row.Name}. {exception.Message}";
+        }
+    }
 
     internal void ToggleTreeExpansion()
     {
@@ -111,9 +169,9 @@ public partial class SummaryViewModel : WorkspaceViewModel
         ("Содержание", 400), ("кВт", 80)
     ];
 
-    private static readonly IReadOnlyList<(string Header, double Width)> InputColumns =
+    private IReadOnlyList<(string Header, double Width)> InputColumns =>
     [
-        ("ID/CA", 120), ("Точка учета", 180), ("Начало", 110), ("Конец", 110),
+        ("ID/CA", 120), ("Точка учета", 180), (InputStartHeader, 230), (InputEndHeader, 230),
         ("Показание", 130), ("КП", 70), ("КП × показание", 140), ("Данные", 75)
     ];
 
@@ -162,9 +220,6 @@ public partial class SummaryViewModel : WorkspaceViewModel
         .ToList();
 
     [RelayCommand]
-    private Task PreviewTotalsAsync() => reportPreviewService.ShowPreviewWithIconsAsync("Итоги баланса", TotalColumns, TotalPrintRows);
-
-    [RelayCommand]
     private async Task ExportTotalsAsync()
     {
         if (await SaveAndPreviewAsync(new ReportDocument("balance-totals", [CreateReportSheet(TotalRows, TotalPrintRows)]))) return;
@@ -172,9 +227,6 @@ public partial class SummaryViewModel : WorkspaceViewModel
         if (filePath is not null)
             await Task.Run(() => excelExportService.ExportReport(filePath, "Итоги баланса", TotalColumns.Select(column => column.Header).ToArray(), TotalRows, TotalPrintRows));
     }
-
-    [RelayCommand]
-    private Task PreviewInputAsync() => reportPreviewService.ShowPreviewAsync("Ввод данных", InputColumns, InputRows);
 
     [RelayCommand]
     private async Task ExportInputAsync()

@@ -1,0 +1,28 @@
+<?php echo $this->doctype() ?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<?php echo $this->headMeta() ?>
+<?= $this->headTitle()->setSeparator(' - ') ?>
+
+<?php echo $this->headLink()->appendStylesheet($this->baseUrl() .'/css/power.css') ?>
+<?php if ($this->dojo()->isEnabled()) {
+    $this->dojo()->setLocalPath($this->baseUrl().'/js/dojo/dojo.js')
+                 ->addStyleSheetModule('dijit.themes.tundra')
+                 ->requireModule('dijit.Dialog')
+		 ->requireModule('dojo.parser')
+		 ->requireModule('dijit.form.Button')
+                 ->setDjConfigOption('parseOnLoad', true)
+                 ->setDjConfigOption('debug', true);
+    echo $this->dojo();
+   }
+?>
+<!--<?php echo $this->headScript() ?>-->
+</head>
+
+
+<body class="tundra">
+  <form id="gggg">
+    <div id="content_3_col1"> <?= $this->layout()->content ?> </div>
+  </form>
+</body>
+</html>

@@ -6,6 +6,8 @@ namespace EnergyGate.Core.BusinessLogic.Abstractions;
 
 public interface IArchiveDataService
 {
+    Task<bool?> GetArchiveProtectionAsync(ArchivePeriod choice, DateTime date, CancellationToken cancellationToken);
+    Task SetArchiveFrozenAsync(ArchivePeriod choice, DateTime date, bool frozen, CancellationToken cancellationToken);
     Task<bool> ArchiveExistsAsync(ArchivePeriod choice, DateTime date, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ArchiveTreeDataDto>> GetCurrentTreeAsync(bool templatesOnly, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ArchiveTreeDataDto>> GetArchivedTreeAsync(ArchivePeriod choice, DateTime date, CancellationToken cancellationToken = default);

@@ -31,16 +31,8 @@ public abstract class SteampowerUiServicesBase(
 
     public Task<string?> SelectFileAsync(string fileName) => dialogService.SelectFileAsync(fileName);
 
-    public virtual Task ShowPreviewAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<IReadOnlyList<string>> rows) =>
-        dialogService.ShowPreviewAsync(title, columns, rows);
-
-    public virtual Task ShowPreviewWithIconsAsync(string title, IReadOnlyList<(string Header, double Width)> columns, IEnumerable<ReportPreviewRow> rows) =>
-        dialogService.ShowPreviewWithIconsAsync(title, columns, rows);
-
     public Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false) =>
         dialogService.ShowAsync(node, documentType, points, clearName);
-
-    public Task ShowAsync(PointStateAuditReport report) => dialogService.ShowAsync(report);
 
     public Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow) =>
         dialogService.RunAsync(title, stages, precheck, workflow);

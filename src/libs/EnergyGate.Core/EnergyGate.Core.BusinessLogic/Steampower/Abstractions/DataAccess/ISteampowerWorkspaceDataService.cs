@@ -8,20 +8,21 @@ public record SteampowerDevicePoint(AccPointDto Point, string PortName, int Port
 
 public interface ISteampowerWorkspaceDataService
 {
-    Task<SteampowerCalculationRunSnapshot> CreateCalculationRunSnapshotAsync(
+    Task<CalculationSnapshot> CreateCalculationRunSnapshotAsync(
         ReportPeriod period,
         CalculationStructureChoice structureChoice,
         CancellationToken cancellationToken = default);
     Task LoadCurrentCalculationRunDataAsync(
-        SteampowerCalculationRunSnapshot snapshot,
+        CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SteampowerDevicePoint>> LoadDevicePointsAsync(CancellationToken cancellationToken = default);
+    Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<List<MeasurementNodeDto>> LoadCurrentTreeAsync(CancellationToken cancellationToken, bool templatesOnly = false);
     Task<List<MeasurementNodeDto>> LoadArchivedTreeAsync(ReportPeriod period, CancellationToken cancellationToken);
     void LoadCurrentPointDataFromSnapshot(
         List<MeasurementNodeDto> nodes,
         ReportPeriod period,
-        SteampowerCalculationRunSnapshot snapshot);
+        CalculationSnapshot snapshot);
     void LoadDeviceMetadata(IEnumerable<SteampowerDevicePoint> points, List<MeasurementNodeDto> nodes);
     void ApplyCurrentDeviceMetadataToArchivedNodes(IEnumerable<SteampowerDevicePoint> points, IEnumerable<MeasurementNodeDto> nodes);
     void ApplyCurrentPointNamesToArchivedTemplates(IEnumerable<SteampowerDevicePoint> points, IEnumerable<MeasurementNodeDto> nodes);

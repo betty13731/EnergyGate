@@ -23,6 +23,22 @@ public class SteampowerInputServiceTests
     }
 
     [TestMethod]
+    [DataRow(0, 1d)]
+    [DataRow(-1, 0d)]
+    [DataRow(12, double.NaN)]
+    [DataRow(12, double.PositiveInfinity)]
+    public async Task SaveInputAsync_InvalidReadingDoesNotWrite(int id, double value)
+    {
+        var points = new RecordingPointDataService();
+        var service = new SteampowerInputService(points);
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            service.SaveInputAsync(id, new DateTime(2026, 12, 11), value, DataType.Power));
+
+        Assert.IsNull(points.Command);
+    }
+
+    [TestMethod]
     public async Task SaveInputAsync_UnsupportedDataTypeDoesNotWrite()
     {
         var pointData = new RecordingPointDataService();
@@ -52,9 +68,11 @@ public class SteampowerInputServiceTests
         Assert.AreEqual(73.25, Convert.ToDouble(parameters["@data0"]));
     }
 
-    private sealed class RecordingPointDataService : IPointDataService
+    internal sealed class RecordingPointDataService : IPointDataService
     {
         public IDbCommandContext? Command { get; private set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<int> Completion { get; set; } = Task.FromResult(1);
         public CancellationToken CancellationToken { get; private set; }
 
         public Task<IEnumerable<(int id, DateTime date)>> GetLastPowerDates(CancellationToken Cancel = default) =>
@@ -77,24 +95,19 @@ public class SteampowerInputServiceTests
             DateTime beforeExclusive,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsInRangeAsync(
-            IReadOnlyCollection<int> accPointIds,
-            DateTime fromInclusive,
-            DateTime toInclusive,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<SteampowerCalculationRunReadings> LoadCalculationRunReadingsAsync(
+        public Task<CalculationReadings> LoadCalculationRunReadingsAsync(
             IReadOnlyCollection<int> powerPointIds,
             IReadOnlyCollection<int> energyPointIds,
             IReadOnlyCollection<int> dailyPointIds,
             ReportPeriod period,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default, bool refresh = false) => throw new NotSupportedException();
 
         public Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> pointDatas, CancellationToken Cancel = default)
         {
             Command = pointDatas.Single();
             CancellationToken = Cancel;
-            return Task.FromResult(1);
+            Started.TrySetResult();
+            return Completion;
         }
     }
 }

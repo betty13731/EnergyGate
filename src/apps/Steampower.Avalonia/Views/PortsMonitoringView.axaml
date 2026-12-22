@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower"
+             xmlns:device="using:EnergyGate.Clients.Common.ViewModels"
+             xmlns:icons="using:EnergyGate.Clients.Common.Assets"
+             x:Class="Steampower.Avalonia.Views.PortsMonitoringView"
+             x:DataType="vm:PortWorkspaceViewModel">
+    <Grid Margin="0,8,0,0" ColumnDefinitions="380,*" ColumnSpacing="12">
+        <Border Classes="card" Margin="0" Grid.Column="0">
+            <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                <DockPanel LastChildFill="False">
+                    <TextBlock Text="Порты" FontSize="18" FontWeight="SemiBold" />
+                    <Button DockPanel.Dock="Right" Width="36" Height="34" Padding="7"
+                            ToolTip.Tip="Обновить порты" AutomationProperties.Name="Обновить порты"
+                            Command="{Binding $parent[Window].DataContext.RefreshCommand}">
+                        <Viewbox Width="20" Height="20">
+                            <Path Data="{x:Static icons:AppIcons.Load}" Fill="Transparent" Stroke="#0574AF" StrokeThickness="1.5" />
+                        </Viewbox>
+                    </Button>
+                </DockPanel>
+                <DataGrid Grid.Row="1" ItemsSource="{CompiledBinding Ports}"
+                          SelectedItem="{CompiledBinding SelectedPort, Mode=OneWay}"
+                          IsReadOnly="True" AutoGenerateColumns="False"
+                          GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Порт" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="device:DeviceItemViewModel" x:CompileBindings="False">
+                                    <Button Content="{Binding Description}"
+                                            Command="{Binding $parent[DataGrid].DataContext.SelectPortCommand}"
+                                            CommandParameter="{Binding Id}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Padding="6,2" Background="Transparent" BorderThickness="0"
+                                            ToolTip.Tip="Показать счётчики порта" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Доступны" Binding="{Binding AvailableCounterCount}" Width="Auto" />
+                        <DataGridTextColumn Header="Недоступны" Binding="{Binding UnavailableCounterCount}" Width="Auto" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+        <Border Classes="card" Margin="0" Grid.Column="1">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Электросчётчики порта" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SelectedPort.Description}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SelectedPort.Location}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SelectedPort.CounterAvailabilitySummary}" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Text="{Binding SelectedPort.CounterLoadMessage}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+                <DataGrid Grid.Row="2" ItemsSource="{CompiledBinding SelectedPort.Children}"
+                          IsReadOnly="True" AutoGenerateColumns="False"
+                          GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="Auto" />
+                        <DataGridTextColumn Header="Счётчик" Binding="{Binding Description}" Width="*" />
+                        <DataGridTextColumn Header="Состояние" Binding="{Binding Status}" Width="Auto" />
+                        <DataGridTextColumn Header="Сообщение" Binding="{Binding FullMessage}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

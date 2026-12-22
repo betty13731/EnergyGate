@@ -16,7 +16,7 @@ using Steampower.Avalonia.Views.Dialogs;
 namespace Steampower.Avalonia.Services;
 
 /// <summary>Реализует диалоги, выбор файлов, предпросмотр и печать для Avalonia.</summary>
-public class AvaloniaDialogService(IClipboardService clipboardService) : IReportExportDialogService
+public class AvaloniaDialogService : IReportExportDialogService
 {
     private static Window Owner => App.MainWindow ?? throw new InvalidOperationException("Главное окно ещё не создано.");
 
@@ -73,12 +73,6 @@ public class AvaloniaDialogService(IClipboardService clipboardService) : IReport
     {
         var editor = new TemplateNodeEditorViewModel(node, documentType, points, clearName);
         return await ShowViewModelAsync(editor) == true ? editor.Edit : null;
-    }
-
-    public async Task ShowAsync(PointStateAuditReport report)
-    {
-        var audit = new PointStateAuditViewModel(report, clipboardService);
-        await ShowViewModelAsync(audit);
     }
 
     public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow)

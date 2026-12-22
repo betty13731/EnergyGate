@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
@@ -7,12 +7,10 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Abstractions.Interfaces;
 using EnergyGate.Clients.Common.Abstractions.Interfaces.Steampower;
 using EnergyGate.Clients.Common.HostBuilderExtensions;
 using EnergyGate.Clients.Common.HostBuilderExtensions.Steampower;
-using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using Microsoft.Extensions.Configuration;
@@ -47,14 +45,14 @@ public partial class App : Application
             var startupWindow = CreateStartupWindow();
             desktop.MainWindow = startupWindow;
             base.OnFrameworkInitializationCompleted();
-            _ = InitializeDesktopAsync(desktop, startupWindow);
+            InitializeDesktop(desktop, startupWindow);
             return;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private async Task InitializeDesktopAsync(
+    private void InitializeDesktop(
         IClassicDesktopStyleApplicationLifetime desktop,
         Window startupWindow)
     {
@@ -62,16 +60,11 @@ public partial class App : Application
         {
             var configurationBuilder = new ConfigurationBuilder();
             AddConfigurationHostBuilderExtensions.ConfigureApp(configurationBuilder);
-            configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["DeviceData:Mode"] = "WebApi",
-                ["WebService:BaseUrl"] = "http://127.0.0.1:5080"
-            });
             var configuration = configurationBuilder.Build();
             var serviceCollection = new ServiceCollection();
             serviceCollection.AddSteampowerClientServices(configuration);
+            serviceCollection.AddSingleton<IReportExportWorkflow, AvaloniaReportExportWorkflow>();
 
-            serviceCollection.AddSingleton<IClipboardService, AvaloniaClipboardService>();
             serviceCollection.AddSingleton<AvaloniaDialogService>();
             serviceCollection.AddSingleton<IReportExportDialogService>(provider => provider.GetRequiredService<AvaloniaDialogService>());
             serviceCollection.AddSingleton<AvaloniaDialogMessageHandler>();
@@ -82,11 +75,6 @@ public partial class App : Application
             Ioc.Default.ConfigureServices(services);
             services.GetRequiredService<AvaloniaDialogMessageHandler>();
             services.GetRequiredService<WorkflowCoordinator>();
-            var clearCache = new ClearCalculationCacheRequest();
-            _ = services.GetRequiredService<IMessenger>().Send(clearCache);
-            if (!clearCache.HasReceivedResponse)
-                throw new InvalidOperationException("Обработчик ClearCalculationCacheRequest не зарегистрирован.");
-            await clearCache.Response;
 
             MainWindow = services.GetRequiredService<MainWindow>();
             desktop.MainWindow = MainWindow;
@@ -133,7 +121,7 @@ public partial class App : Application
             Children =
             {
                 new TextBlock { Text = "Запуск клиента Steampower", FontSize = 18, FontWeight = FontWeight.SemiBold },
-                new TextBlock { Text = "Подключение к WebAPI и подготовка расчётного кэша…", TextWrapping = TextWrapping.Wrap }
+                new TextBlock { Text = "Запуск приложения…", TextWrapping = TextWrapping.Wrap }
             }
         }
     };

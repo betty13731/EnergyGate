@@ -121,7 +121,7 @@ public class PollServiceTests
         return new PollService(gateway, factory, NullLogger<PollService>.Instance);
     }
 
-    private sealed class RecordingGateway : IDeviceDataGateway
+    private sealed class RecordingGateway : IPollingDataGateway
     {
         public List<AccPointDto> UpdatedPoints { get; } = [];
         public List<DevicePollingBatch> SavedBatches { get; } = [];

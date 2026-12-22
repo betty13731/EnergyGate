@@ -14,7 +14,7 @@ public class MessageDialogViewModel : DialogViewModelBase
         CancelButtonText = "Нет";
         ShowOkButton = true;
         ShowCancelButton = isConfirmation;
-        WindowWidth = 480;
-        MinWindowHeight = 150;
+        WindowWidth = 400;
+        MinWindowHeight = 120;
     }
 }
