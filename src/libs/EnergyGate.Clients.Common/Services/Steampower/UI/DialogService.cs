@@ -17,8 +17,8 @@ public class DialogService(IMessenger messenger) : IDialogService
     public Task<string?> SelectFileAsync(string fileName) =>
         SendAsync<SelectReportFileRequest, string?>(new SelectReportFileRequest(fileName));
 
-    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow) =>
-        _ = await SendAsync<RunCalculationWorkflowRequest, bool>(new RunCalculationWorkflowRequest(title, stages, precheck, workflow));
+    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, bool publish, Func<ICalculationWorkflowSession, Task> workflow) =>
+        _ = await SendAsync<RunCalculationWorkflowRequest, bool>(new RunCalculationWorkflowRequest(title, stages, precheck, publish, workflow));
 
     public Task<bool> ConfirmAsync(string title, string message) =>
         SendAsync<ConfirmDialogRequest, bool>(new ConfirmDialogRequest(title, message));

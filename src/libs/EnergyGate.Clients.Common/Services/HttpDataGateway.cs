@@ -32,14 +32,17 @@ public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPolling
     public async Task<Guid> StartOperationAsync(
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,
-        bool replaceArchive,
+        bool publish,
         CancellationToken cancellationToken = default)
     {
-        var query = $"?replaceArchive={replaceArchive.ToString().ToLowerInvariant()}";
+        var query = $"?publish={publish.ToString().ToLowerInvariant()}";
         if (structureChoice.HasValue) query += $"&structureChoice={Uri.EscapeDataString(structureChoice.Value.ToString())}";
         using var response = await SendAsync(HttpMethod.Post, $"api/steampower/operations{query}", cancellationToken, JsonContent.Create(period));
+        if (response.StatusCode != HttpStatusCode.Accepted)
+            throw new HttpRequestException("Сервер не подтвердил приём запроса расчёта.");
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
-        return json.RootElement.GetProperty("operationId").GetGuid();
+        return json.RootElement.TryGetProperty("operationId", out var id) && id.TryGetGuid(out var operationId)
+            ? operationId : throw new HttpRequestException("Сервер не вернул идентификатор операции.");
     }
 
     public async Task<SteampowerCalculationWorkflowResult?> GetOperationStatusAsync(Guid operationId, CancellationToken cancellationToken = default) =>
@@ -116,15 +119,6 @@ public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPolling
     public Task SaveInputAsync(int id, DateTime date, double value, DataType data, CancellationToken cancellationToken = default) =>
         Data.SaveManualReadingAsync(id, date, value, data, cancellationToken);
 
-    public async Task<bool> ConfirmOperationAsync(Guid operationId, bool accepted, CancellationToken cancellationToken = default)
-    {
-        using var response = await SendAsync(
-            HttpMethod.Post,
-            $"api/steampower/operations/{operationId}/confirmation?accepted={accepted.ToString().ToLowerInvariant()}",
-            cancellationToken);
-        return true;
-    }
-
     public async Task<bool> CancelOperationAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
         using var response = await SendAsync(HttpMethod.Post, $"api/steampower/operations/{operationId}/cancel", cancellationToken);
@@ -133,13 +127,12 @@ public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPolling
 
     public Task<SteampowerCalculationWorkflowResult?> RunAsync(
         ReportPeriod period,
-        bool replaceArchive,
+        bool publish,
         CalculationStructureChoice structureChoice,
-        Func<string, string, Task<bool>> confirmAsync,
         Action<SteampowerCalculationProgress> reportProgress,
         CancellationToken cancellationToken = default) =>
         SteampowerCalculationWorkflowService.MonitorAsync(
-            this, period, replaceArchive, structureChoice, confirmAsync, reportProgress, cancellationToken);
+            this, period, publish, structureChoice, reportProgress, cancellationToken);
 
     public async Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(
         DatabaseAvailabilityScope scope, CancellationToken cancellationToken = default)

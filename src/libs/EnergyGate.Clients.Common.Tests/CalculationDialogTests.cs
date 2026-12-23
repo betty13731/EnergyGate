@@ -8,58 +8,63 @@ namespace EnergyGate.Clients.Common.Tests;
 public class CalculationDialogTests
 {
     [TestMethod]
-    public async Task Confirmation_ImmediateDeclineCompletesPendingRequest()
-    {
-        var vm = new CalculationWorkflowViewModel("Test", SteampowerCalculationWorkflowService.StageNames,
-            new(false, false, false), _ => Task.CompletedTask, new SynchronizationContext());
-        vm.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(vm.IsConfirming) && vm.IsConfirming)
-                vm.ConfirmNoCommand.Execute(null);
-        };
-
-        Assert.IsFalse(await vm.ConfirmAsync("Архив", "Сохранить?").WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.IsFalse(vm.IsConfirming);
-    }
-
-    [TestMethod]
-    public async Task MissingArchive_AutomaticallyStartsEvenWithCachedSnapshot()
+    public async Task CancellingBeforeStartDoesNotRunCalculation()
     {
         var calls = 0;
         var vm = new CalculationWorkflowViewModel("Test", SteampowerCalculationWorkflowService.StageNames,
-            new(false, true, true), session =>
+            new(true, false, false), true, _ => { calls++; return Task.CompletedTask; }, new SynchronizationContext());
+        var completion = vm.RunWhenReadyAsync();
+
+        vm.CancelWorkflowCommand.Execute(null);
+        await completion.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.AreEqual(0, calls);
+        Assert.IsFalse(vm.CanStart);
+    }
+
+    [TestMethod]
+    public async Task MissingArchiveStartsOnlyWhenUserRequestsSave()
+    {
+        var calls = 0;
+        var vm = new CalculationWorkflowViewModel("Test", SteampowerCalculationWorkflowService.StageNames,
+            new(false, true, true), true, session =>
             {
                 calls++;
                 Assert.AreEqual(CalculationStructureChoice.CurrentTree, session.StructureChoice);
                 return Task.CompletedTask;
             }, new SynchronizationContext());
-        Assert.IsFalse(vm.CanStart);
-        await vm.RunWhenReadyAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        var completion = vm.RunWhenReadyAsync();
+        Assert.IsTrue(vm.CanStart);
+        Assert.AreEqual(0, calls);
+        vm.StartCommand.Execute(null);
+        await completion.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.AreEqual(1, calls);
     }
 
     [TestMethod]
-    public async Task ExistingArchive_StartsOnlyAfterChoiceAndConfirmsReplacementOnce()
+    public async Task ArchivedStructureStartsOnceAndCancellationReachesWorkflow()
     {
+        var calls = 0;
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var vm = new CalculationWorkflowViewModel("Test", SteampowerCalculationWorkflowService.StageNames,
-            new(true, false, false), async session =>
+            new(true, false, false), true, async session =>
             {
-                Assert.AreEqual(CalculationStructureChoice.CurrentTree, session.StructureChoice);
-                Assert.IsFalse(await session.ConfirmAsync("Заменить архив?", "Save?"));
+                calls++;
+                Assert.AreEqual(CalculationStructureChoice.ArchivedTree, session.StructureChoice);
+                using var registration = session.CancellationToken.Register(() => cancelled.TrySetResult());
+                await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(2));
             }, new SynchronizationContext());
         var completion = vm.RunWhenReadyAsync();
         Assert.IsFalse(vm.IsStarted);
-        Assert.AreEqual(3, vm.StructureOptions.Count);
-        Assert.AreEqual(CalculationStructureChoice.StoredArchive, vm.StructureChoice);
-        vm.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
+        Assert.AreEqual(2, vm.StructureOptions.Count);
+        vm.SelectedStructureChoice = CalculationStructureChoice.ArchivedTree;
 
         vm.StartCommand.Execute(null);
+        vm.StartCommand.Execute(null);
         Assert.IsFalse(vm.CanStart);
-        Assert.IsTrue(vm.IsConfirming);
-        Assert.AreEqual("Заменить архив", vm.ConfirmYesText);
-        Assert.IsTrue(vm.IsArchiveReplacement);
-        Assert.AreEqual("Показать без сохранения", vm.ConfirmNoText);
-        vm.ConfirmNoCommand.Execute(null);
+        Assert.AreEqual(1, calls);
+        vm.CancelWorkflowCommand.Execute(null);
         await completion.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.IsTrue(vm.IsFinished);
     }
 }

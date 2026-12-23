@@ -12,7 +12,10 @@ public class SteampowerPeriodPrecheckService(
         ReportPeriod period,
         CancellationToken cancellationToken = default)
     {
-        var frozen = await archiveDataService.GetArchiveProtectionAsync(period.Choice, period.Date, cancellationToken);
-        return new SteampowerPeriodPrecheckResult(frozen.HasValue, false, false, frozen == true);
+        var header = await archiveDataService.GetArchiveHeaderAsync(period.Choice, period.Date, cancellationToken);
+        return new SteampowerPeriodPrecheckResult(header.HasValue, false, false, header?.IsFrozen == true)
+        {
+            DateF = header?.DateF
+        };
     }
 }

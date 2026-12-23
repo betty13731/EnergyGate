@@ -139,9 +139,9 @@ public class SteampowerDockerInputTests
             query.Parameters.AddWithValue("$started", started);
             Assert.IsTrue(Convert.ToInt32(await query.ExecuteScalarAsync()) >=
                 snapshot.DevicePoints.Count(p => p.Point.Data is DataType.Energy or DataType.Power));
-            var (nodes, _) = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot, false);
+            var (nodes, _) = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot);
             var daily = await service.LoadDailyMeasurementsFromSnapshotAsync(snapshot);
-            var unified = UnifiedCalculationEngine.Calculate(nodes);
+            var unified = UnifiedCalculationEngine.Calculate(UnifiedCalculationWorkspace.FromWorkspace(nodes));
             Assert.IsTrue(daily.Count > 0 && nodes.Count > 0);
             static string Hash(object value) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value)));

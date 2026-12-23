@@ -34,8 +34,8 @@ public abstract class SteampowerUiServicesBase(
     public Task<TemplateNodeEdit?> ShowAsync(TemplateNodeModel? node, DocumentType documentType, IReadOnlyList<WorkspaceNodeModel> points, bool clearName = false) =>
         dialogService.ShowAsync(node, documentType, points, clearName);
 
-    public Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow) =>
-        dialogService.RunAsync(title, stages, precheck, workflow);
+    public Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, bool publish, Func<ICalculationWorkflowSession, Task> workflow) =>
+        dialogService.RunAsync(title, stages, precheck, publish, workflow);
 
     public Task<bool> ConfirmAsync(string title, string message) => dialogService.ConfirmAsync(title, message);
 

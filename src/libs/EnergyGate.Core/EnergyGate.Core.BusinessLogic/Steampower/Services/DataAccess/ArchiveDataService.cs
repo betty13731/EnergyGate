@@ -4,16 +4,21 @@ using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.Domen.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 using System.Data;
 using System.Linq.Expressions;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class ArchivePeriodNotFoundException() : InvalidOperationException(
-    "Для периода нет записи в archs. Сначала сформируйте расчёт через кнопку проверки архива.");
+    "Архив за выбранный период не найден.");
 
 public class ArchiveFrozenException() : InvalidOperationException("Архив защищён. Сначала снимите защиту.");
+
+public class ArchiveSaveNotConfirmedException(Exception innerException) : InvalidOperationException(
+    "Сохранение не подтверждено. Проверьте архив.", innerException);
 
 public class ArchiveDataService : IArchiveDataService
 {
@@ -55,11 +60,15 @@ public class ArchiveDataService : IArchiveDataService
             .AnyAsync(item => item.Choice == choice && item.Date == date.Date, cancellationToken);
     }
 
-    public async Task<bool?> GetArchiveProtectionAsync(ArchivePeriod choice, DateTime date, CancellationToken cancellationToken)
+    public async Task<(bool IsFrozen, DateTime? DateF)?> GetArchiveHeaderAsync(
+        ArchivePeriod choice, DateTime date, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.ArchTreeSchema.Where(row => row.Choice == choice && row.Date == date.Date)
-            .Select(row => (bool?)(row.Archive!.Frozen != "")).FirstOrDefaultAsync(cancellationToken);
+        var header = await context.Archs.AsNoTracking()
+            .Where(row => row.Choice == choice && row.Date == date.Date)
+            .Select(row => new { IsFrozen = row.Frozen != "", row.DateF })
+            .SingleOrDefaultAsync(cancellationToken);
+        return header is null ? null : (header.IsFrozen, header.DateF);
     }
 
     public Task SetArchiveFrozenAsync(ArchivePeriod choice, DateTime date, bool frozen, CancellationToken cancellationToken) =>
@@ -79,13 +88,16 @@ public class ArchiveDataService : IArchiveDataService
         var query = context.Archs.Where(row => row.Choice == choice && row.Date == date.Date);
         if (context.Database.IsMySql())
         {
-            var code = choice == ArchivePeriod.FirstDecade ? "d1" : choice == ArchivePeriod.SecondDecade ? "d2" : "m";
+            var code = GetArchiveChoiceCode(choice);
             query = context.Archs.FromSql($"SELECT * FROM archs WHERE choice = {code} AND datetimestamp = {date.Date} FOR UPDATE");
         }
         var header = (await query.AsTracking().ToListAsync(cancellationToken)).SingleOrDefault();
         if (requireWritable && header is { Frozen.Length: > 0 }) throw new ArchiveFrozenException();
         return header;
     }
+
+    private static string GetArchiveChoiceCode(ArchivePeriod choice) =>
+        choice == ArchivePeriod.FirstDecade ? "d1" : choice == ArchivePeriod.SecondDecade ? "d2" : "m";
 
     public async Task<IReadOnlyList<ArchiveTreeDataDto>> GetCurrentTreeAsync(
         bool templatesOnly,
@@ -256,40 +268,106 @@ public class ArchiveDataService : IArchiveDataService
             .ToListAsync(cancellationToken);
     }
 
-    public Task SaveArchiveSnapshotAsync(
+    public async Task<DateTime> SaveArchiveSnapshotAsync(
         ArchivePeriod choice,
         DateTime date,
         IReadOnlyList<ArchiveTreeDataDto> rows,
-        CancellationToken cancellationToken = default) =>
-        ExecuteArchiveTransactionAsync(async context =>
-        {
-            if (await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true) is null)
-                context.Archs.Add(new Arch { Choice = choice, Date = date.Date, DateF = DateTime.Now });
+        CancellationToken cancellationToken = default)
+    {
+        if (rows.Count == 0)
+            throw new InvalidOperationException("Нет строк расчёта для сохранения в архив.");
 
-            foreach (var level in rows.OrderBy(item => item.Level).GroupBy(item => item.Level))
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var strategy = new ArchiveSaveExecutionStrategy(context);
+        return await strategy.ExecuteAsync(async token =>
+        {
+            if (context.Database.GetDbConnection() is not MySqlConnection connection)
+                return await WriteArchiveSnapshotAsync(context, choice, date, rows, token);
+
+            // Блокировка по периоду действует и до появления строки в archs.
+            await context.Database.OpenConnectionAsync(token);
+            await using var guard = new MySqlCommand("SELECT GET_LOCK(SHA2(@key, 256), 10)", connection);
+            var key = FormattableString.Invariant($"EnergyGate:{connection.Database}:archive:{GetArchiveChoiceCode(choice)}:{date:yyyyMMdd}");
+            guard.Parameters.AddWithValue("@key", key);
+            try
             {
-                context.ArchTreeSchema.AddRange(level.Select(item => ToEntity(item, choice, date)));
-                await context.SaveChangesAsync(cancellationToken);
+                var acquired = await guard.ExecuteScalarAsync(token);
+                if (acquired is null or DBNull || Convert.ToInt32(acquired) != 1)
+                    throw new TimeoutException("Не получена блокировка записи архива за выбранный период.");
+
+                return await WriteArchiveSnapshotAsync(context, choice, date, rows, token);
+            }
+            finally
+            {
+                if (connection.State == ConnectionState.Open)
+                {
+                    try
+                    {
+                        guard.CommandText = "SELECT RELEASE_LOCK(SHA2(@key, 256))";
+                        await guard.ExecuteScalarAsync(CancellationToken.None);
+                    }
+                    catch (MySqlException exception)
+                    {
+                        logger.LogWarning(exception, "Не удалось освободить блокировку записи архива.");
+                        await MySqlConnection.ClearPoolAsync(connection);
+                    }
+                }
             }
         }, cancellationToken);
+    }
 
-    public Task ReplaceArchiveTreeAsync(
+    private static async Task<DateTime> WriteArchiveSnapshotAsync(
+        ArchivesContext context,
         ArchivePeriod choice,
         DateTime date,
         IReadOnlyList<ArchiveTreeDataDto> rows,
-        CancellationToken cancellationToken = default) =>
-        ExecuteArchiveTransactionAsync(async context =>
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = context.Database.IsMySql()
+            ? await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            : await context.Database.BeginTransactionAsync(cancellationToken);
+        var header = await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true);
+        if (header is null)
         {
-            if (await LockHeaderAsync(context, choice, date, cancellationToken, requireWritable: true) is null)
-                throw new ArchivePeriodNotFoundException();
-
+            header = new Arch { Choice = choice, Date = date.Date };
+            context.Archs.Add(header);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
             await DeleteArchiveTreeRowsAsync(context, choice, date, cancellationToken);
-            foreach (var level in rows.OrderBy(item => item.Level).GroupBy(item => item.Level))
-            {
-                context.ArchTreeSchema.AddRange(level.Select(item => ToEntity(item, choice, date)));
-                await context.SaveChangesAsync(cancellationToken);
-            }
-        }, cancellationToken);
+        }
+
+        foreach (var level in rows.OrderBy(item => item.Level).GroupBy(item => item.Level))
+        {
+            context.ArchTreeSchema.AddRange(level.Select(item => ToEntity(item, choice, date)));
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        header.DateF = DateTime.Now;
+        await context.SaveChangesAsync(cancellationToken);
+        var dateF = await context.Archs.AsNoTracking()
+            .Where(item => item.Choice == choice && item.Date == date.Date)
+            .Select(item => item.DateF)
+            .SingleAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Дата записи архива не сохранена.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            throw new ArchiveSaveNotConfirmedException(exception);
+        }
+        return dateF;
+    }
+
+    private class ArchiveSaveExecutionStrategy(ArchivesContext context) : ExecutionStrategy(context, 0, TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception) => false;
+    }
 
     public async Task<int> DeleteArchiveSnapshotAsync(
         ArchivePeriod choice,

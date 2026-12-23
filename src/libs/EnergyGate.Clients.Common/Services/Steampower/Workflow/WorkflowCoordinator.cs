@@ -38,7 +38,7 @@ public class WorkflowCoordinator
             request.Reply(_calculationWorkflowService.PrecheckPeriodAsync(request.Period)));
 
         _messenger.Register<SteampowerLoadPeriodRequest>(this, (_, request) =>
-            request.Reply(ExecutePeriodLoadAsync(request.Period, request.Precheck)));
+            request.Reply(ExecutePeriodLoadAsync(request.Period, request.Precheck, request.Publish)));
 
         _messenger.Register<CheckDatabaseAvailabilityRequest>(this, (_, request) =>
             request.Reply(_businessService.CheckDatabaseAvailabilityAsync()));
@@ -109,30 +109,31 @@ public class WorkflowCoordinator
     /// <returns>Результат для клиентских представлений либо <see langword="null"/>, если сценарий остановлен.</returns>
     public async Task<SteampowerLoadPeriodResult?> ExecutePeriodLoadAsync(
         ReportPeriod period,
-        SteampowerPeriodPrecheckResult precheck)
+        SteampowerPeriodPrecheckResult precheck,
+        bool publish)
     {
         SteampowerCalculationWorkflowResult? workflowResult = null;
 
         await _workflowDialogService.RunAsync(
-            $"Формирование расчёта: {period.Label} {period.Date:yyyy-MM-dd}",
+            $"{(publish ? "Расчёт и сохранение" : "Открытие архива")}: {period.Label} {period.Date:yyyy-MM-dd}",
             _calculationWorkflowService.Stages,
             precheck,
+            publish,
             async session =>
             {
-                var progressSession = new ReportingWorkflowSession(session, _messenger, _calculationWorkflowService.Stages);
+                var progressSession = new ReportingWorkflowSession(session, _messenger, _calculationWorkflowService.Stages, publish);
                 try
                 {
                     workflowResult = await _calculationWorkflowService.RunAsync(
                         period,
-                        precheck.HasArchiveInDatabase && session.StructureChoice == CalculationStructureChoice.CurrentTree,
+                        publish,
                         session.StructureChoice,
-                        session.ConfirmAsync,
-                        progressSession.ReportProgress);
-
-                    if (workflowResult is null)
-                        return;
-
-                    progressSession.Complete();
+                        progressSession.ReportProgress,
+                        session.CancellationToken);
+                }
+                catch (OperationCanceledException) when (session.CancellationToken.IsCancellationRequested)
+                {
+                    progressSession.Stop("Операция отменена.");
                 }
                 catch (Exception exception)
                 {
@@ -144,19 +145,31 @@ public class WorkflowCoordinator
         if (workflowResult is null)
             return null;
 
-        return _businessService.MapCalculationWorkflowResult(period, workflowResult, GetSummaryMessage(workflowResult));
+        return _businessService.MapCalculationWorkflowResult(period, workflowResult, GetSummaryMessage(workflowResult, publish));
     }
 
-    private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result) => result.ErrorMessage ?? (result.SaveNewArchive
-        ? "Расчёт по текущей структуре сформирован, сохранён в архив и открыт."
-        : result.StructureChoice switch
+    internal static string FormatFailure(string details) => details.StartsWith("Отказ —", StringComparison.Ordinal)
+        ? details
+        : $"Отказ — {details}";
+
+    private static string GetSummaryMessage(SteampowerCalculationWorkflowResult result, bool publish)
+    {
+        if (publish)
         {
-            CalculationStructureChoice.CurrentTree => "Расчёт по текущему шаблону открыт; архив не изменён.",
-            CalculationStructureChoice.ArchivedTree => "Расчёт переформирован по структуре архива и открыт; архив не изменён.",
-            _ when result.Differences > 0 => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
-            _ when result.Warnings > 0 => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
+            if (result.SaveNewArchive)
+                return result.DateF is { } date
+                    ? $"Успешно — расчёт сохранён. Дата записи: {date:dd.MM.yyyy HH:mm:ss}."
+                    : "Успешно — расчёт сохранён.";
+            return FormatFailure(result.ErrorMessage ?? "сохранение не подтверждено. Проверьте архив");
+        }
+
+        return result.ErrorMessage ?? (result switch
+        {
+            { Differences: > 0 } => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
+            { Warnings: > 0 } => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
             _ => "Сохранённый архив совпадает с текущими данными и открыт без пересчёта."
         });
+    }
 
     private async Task<bool> SaveInputAsync(int nodeId, DateTime date, double accounting, DataType data)
     {
@@ -179,7 +192,8 @@ public class WorkflowCoordinator
     private class ReportingWorkflowSession(
         ICalculationWorkflowSession inner,
         IMessenger messenger,
-        IReadOnlyList<string> stages)
+        IReadOnlyList<string> stages,
+        bool publish)
     {
         private int _currentStageIndex = 0;
 
@@ -219,7 +233,7 @@ public class WorkflowCoordinator
         public void CompleteStage(string details)
         {
             inner.CompleteStage(details);
-            var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
+            var stageName = StageName();
             messenger.Send(new SteampowerWorkflowProgressMessage(
                 stageName,
                 _currentStageIndex,
@@ -231,18 +245,18 @@ public class WorkflowCoordinator
         public void ReportFailure(string details)
         {
             inner.FailStage(details);
-            var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
+            var stageName = StageName();
             messenger.Send(new SteampowerWorkflowProgressMessage(
                 stageName,
                 _currentStageIndex,
                 stages.Count,
-                details,
+                publish ? FormatFailure(details) : details,
                 IsFailed: true));
         }
 
         private void ReportMessage(string message)
         {
-            var stageName = _currentStageIndex < stages.Count ? stages[_currentStageIndex] : string.Empty;
+            var stageName = StageName();
             messenger.Send(new SteampowerWorkflowProgressMessage(
                 stageName,
                 _currentStageIndex,
@@ -250,12 +264,14 @@ public class WorkflowCoordinator
                 message));
         }
 
-        private void Stop(string message)
+        public void Stop(string message)
         {
             inner.Stop(message);
             ReportMessage(message);
         }
 
-        public void Complete() => inner.Complete();
+        private string StageName() => _currentStageIndex >= 0 && _currentStageIndex < stages.Count
+            ? stages[_currentStageIndex]
+            : string.Empty;
     }
 }

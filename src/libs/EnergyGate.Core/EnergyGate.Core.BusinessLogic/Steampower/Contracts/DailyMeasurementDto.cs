@@ -52,7 +52,7 @@ public class DailyMeasurementDto
         ? ConstantValue.Value / 24
         : null;
 
-    private double EffectiveKlf => Klf.GetValueOrDefault() == 0 ? 1 : Klf.Value;
+    private double EffectiveKlf => Klf.GetValueOrDefault(1);
     public string DataLabel => Data.GetDescription();
     public string DataShort => Data switch
     {

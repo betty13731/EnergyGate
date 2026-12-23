@@ -12,6 +12,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Net.Http.Json;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -22,9 +24,10 @@ public class ArchiveCompletenessTests
     [DataRow(false, "empty", false)]
     [DataRow(true, "empty", true)]
     [DataRow(true, "gap", false)]
-    [DataRow(false, "start", false)]
+    [DataRow(false, "start", true)]
+    [DataRow(true, "gap", true)]
     [DataRow(false, "complete", true)]
-    public async Task NewArchive_ChecksSnapshotBeforeConfirmation(bool http, string scenario, bool accept)
+    public async Task NewArchive_OnlyExplicitPublicationWritesEvenWithGaps(bool http, string scenario, bool publish)
     {
         var start = new DateTime(2026, 11, 1);
         var period = new ReportPeriod(start.AddDays(9), ArchivePeriod.FirstDecade);
@@ -58,38 +61,51 @@ public class ArchiveCompletenessTests
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var progress = new List<SteampowerCalculationProgress>();
-        var prompts = 0;
-        var result = await service.RunAsync(period, false, CalculationStructureChoice.CurrentTree, async (_, message) =>
+        if (http && !publish)
         {
-            prompts++;
-            Assert.IsTrue(progress.Any(item => item.Details.Contains("Получено узлов")));
-            Assert.AreEqual(1, points.RunLoads);
-            Assert.AreEqual(0, await db.Archs.CountAsync());
-            Assert.AreEqual(scenario != "complete", message.Contains("Неполные показания"));
-            if (scenario == "empty")
+            using var response = await client.PostAsJsonAsync(
+                "api/steampower/operations?replaceArchive=true&structureChoice=CurrentTree", period, timeout.Token);
+            Assert.AreEqual(HttpStatusCode.Accepted, response.StatusCode);
+            var id = (await response.Content.ReadFromJsonAsync<Dictionary<string, Guid>>(timeout.Token))!["operationId"];
+            SteampowerCalculationWorkflowResult? status;
+            do
             {
-                StringAssert.Contains(message, "без профиля: 1");
-                StringAssert.Contains(message, "без конечного показания: 2");
-            }
-            if (scenario == "gap") StringAssert.Contains(message, "с пропусками по часам: 1");
-            if (scenario == "start") StringAssert.Contains(message, "без начального показания: 1");
-            return accept;
-        }, progress.Add, timeout.Token);
-        Assert.AreEqual(1, prompts);
-        Assert.AreEqual(1, points.RunLoads);
+                await Task.Delay(20, timeout.Token);
+                status = await service.GetOperationStatusAsync(id, timeout.Token);
+            } while (status?.OperationState == "Running");
+            Assert.AreEqual("Succeeded", status?.OperationState);
+            Assert.IsFalse(status.SaveNewArchive);
+            using var confirm = await client.PostAsync($"api/steampower/operations/{id}/confirmation?accepted=true", null, timeout.Token);
+            Assert.AreEqual(HttpStatusCode.NotFound, confirm.StatusCode);
+            Assert.AreEqual(0, await db.Archs.CountAsync());
+        }
+
+        var previousLoads = points.RunLoads;
+        var result = await service.RunAsync(period, publish, CalculationStructureChoice.CurrentTree, progress.Add, timeout.Token);
+        Assert.AreEqual(previousLoads + 1, points.RunLoads);
         Assert.IsNotNull(result);
         Assert.IsNotEmpty(result.Workspace);
-        Assert.AreEqual(accept, result.HasArchive);
-        Assert.AreEqual(accept, result.SaveNewArchive);
-        Assert.AreEqual(accept, await db.Archs.AnyAsync());
-        Assert.AreEqual(accept, await db.ArchTreeSchema.AnyAsync());
-        if (accept) Assert.AreEqual(scenario == "complete" ? 0 : 1, result!.Warnings);
+        var hasUnifiedRoot = result.Workspace.Any(node => node.DocId == DocumentType.BalanceTotal
+            && node.ParentId == 0 && node.Type == ObjectType.Object
+            && node.Name.Contains("Дебаланс", StringComparison.OrdinalIgnoreCase));
+        Assert.AreEqual(hasUnifiedRoot, result.UnifiedWorkspace.Count > 0);
+        Assert.AreEqual(publish, result.HasArchive);
+        Assert.AreEqual(publish, result.SaveNewArchive);
+        Assert.AreEqual(publish, result.DateF.HasValue);
+        Assert.AreEqual(publish, await db.Archs.AnyAsync());
+        Assert.AreEqual(publish, await db.ArchTreeSchema.AnyAsync());
+        Assert.AreEqual(0, result.Warnings);
+        Assert.IsTrue(progress.Any(item => item.Details.Contains("Получено узлов")));
+        Assert.IsFalse(progress.Any(item => item.Details.Contains("Неполные показания")));
+        Assert.AreEqual(publish ? 1 : 0, progress.Count(item => item.Details == "Расчёт сохранён."));
+        if (publish)
+            Assert.AreEqual((await db.Archs.AsNoTracking().SingleAsync()).DateF, result.DateF);
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task ReplaceArchive_SameResultOnDeclineFailureAndCommit(bool http)
+    public async Task ReplaceArchive_SameResultOnReadOnlyRunFailureAndCommit(bool http)
     {
         var period = new ReportPeriod(new DateTime(2026, 11, 10), ArchivePeriod.FirstDecade);
         var points = new SteampowerDailyMeasurementServiceTests.RecordingPointDataService
@@ -119,18 +135,10 @@ public class ArchiveCompletenessTests
         await archive.SaveArchiveSnapshotAsync(period.Choice, period.Date,
             [new() { Id = 50, Name = "До замены", Type = ObjectType.Group }]);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        async Task<SteampowerCalculationWorkflowResult> Run(CalculationStructureChoice choice, bool replace, bool accept)
+        async Task<SteampowerCalculationWorkflowResult> Run(CalculationStructureChoice choice, bool publish = false)
         {
-            var prompts = 0;
-            var result = await service.RunAsync(period, replace, choice, async (_, message) =>
-            {
-                prompts++;
-                Assert.AreEqual(50, (await db.ArchTreeSchema.AsNoTracking().SingleAsync()).Id);
-                StringAssert.Contains(message, "Заменить");
-                return accept;
-            }, _ => { }, timeout.Token);
+            var result = await service.RunAsync(period, publish, choice, _ => { }, timeout.Token);
             Assert.IsNotNull(result);
-            Assert.AreEqual(replace ? 1 : 0, prompts);
             Assert.AreEqual(choice, result.StructureChoice);
             Assert.IsTrue(result.HasArchive);
             return result;
@@ -138,44 +146,56 @@ public class ArchiveCompletenessTests
 
         await service.SetArchiveFrozenAsync(period, true, timeout.Token);
         Assert.IsTrue((await service.PrecheckPeriodAsync(period)).IsFrozen);
-        await Run(CalculationStructureChoice.StoredArchive, false, false);
+        var viewed = await Run(CalculationStructureChoice.StoredArchive);
+        Assert.IsTrue(viewed.IsFrozen);
+        Assert.IsFalse(viewed.SaveNewArchive);
+        Assert.IsNotNull(viewed.DateF);
         foreach (var blocked in new[] { CalculationStructureChoice.CurrentTree, CalculationStructureChoice.ArchivedTree })
-            Assert.IsNull(await service.RunAsync(period, true, blocked, (_, _) => throw new AssertFailedException(),
+            Assert.IsNull(await service.RunAsync(period, true, blocked,
                 _ => { }, timeout.Token));
         await Assert.ThrowsExactlyAsync<ArchiveFrozenException>(() =>
             archive.DeleteArchiveSnapshotAsync(period.Choice, period.Date));
         await Assert.ThrowsExactlyAsync<ArchiveFrozenException>(() =>
-            archive.ReplaceArchiveTreeAsync(period.Choice, period.Date, []));
+            archive.SaveArchiveSnapshotAsync(period.Choice, period.Date, [new() { Id = 2 }]));
         await service.SetArchiveFrozenAsync(period, false, timeout.Token);
         Assert.IsFalse((await service.PrecheckPeriodAsync(period)).IsFrozen);
 
         foreach (var choice in new[] { CalculationStructureChoice.StoredArchive, CalculationStructureChoice.ArchivedTree })
-            await Run(choice, false, false);
-        var original = await Run(CalculationStructureChoice.CurrentTree, false, false);
+        {
+            var opened = await Run(choice);
+            Assert.AreEqual(viewed.DateF, opened.DateF);
+            Assert.IsFalse(opened.SaveNewArchive);
+        }
+        var original = await Run(CalculationStructureChoice.CurrentTree);
         static string Values(SteampowerCalculationWorkflowResult result) =>
             System.Text.Json.JsonSerializer.Serialize(new { result.Workspace, result.Templates, result.DailyMeasurements });
-        var declined = await Run(CalculationStructureChoice.CurrentTree, true, false);
-        Assert.AreEqual(Values(original), Values(declined));
+        Assert.AreEqual(50, (await db.ArchTreeSchema.AsNoTracking().SingleAsync()).Id);
+        Assert.AreEqual(viewed.DateF, (await db.Archs.AsNoTracking().SingleAsync()).DateF);
         await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER fail_archive BEFORE INSERT ON arch_tree_schema BEGIN SELECT RAISE(ABORT, 'test'); END");
-        var failed = await Run(CalculationStructureChoice.CurrentTree, true, true);
+        var failed = await Run(CalculationStructureChoice.CurrentTree, true);
         Assert.AreEqual(Values(original), Values(failed));
         Assert.IsFalse(failed.SaveNewArchive);
+        Assert.AreEqual("Failed", failed.OperationState);
+        Assert.AreEqual(viewed.DateF, (await db.Archs.AsNoTracking().SingleAsync()).DateF);
         Assert.IsFalse(string.IsNullOrWhiteSpace(failed.ErrorMessage));
         Assert.AreEqual(50, (await db.ArchTreeSchema.AsNoTracking().SingleAsync()).Id);
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_archive");
-        var saved = await Run(CalculationStructureChoice.CurrentTree, true, true);
+        var saved = await Run(CalculationStructureChoice.CurrentTree, true);
         Assert.AreEqual(Values(original), Values(saved));
         Assert.IsTrue(saved.SaveNewArchive);
         Assert.AreEqual(1, await db.Archs.CountAsync());
         Assert.IsFalse(await db.ArchTreeSchema.AnyAsync(row => row.Id == 50));
         Assert.AreEqual(saved.Workspace.Count, await db.ArchTreeSchema.CountAsync());
+        var recalculated = await Run(CalculationStructureChoice.ArchivedTree, true);
+        Assert.IsTrue(recalculated.SaveNewArchive, recalculated.ErrorMessage);
+        Assert.AreEqual(recalculated.DateF, (await Run(CalculationStructureChoice.StoredArchive)).DateF);
+        Assert.AreEqual(recalculated.Workspace.Count, await db.ArchTreeSchema.CountAsync());
     }
 
     private class SnapshotAudit : ISteampowerCalculationAuditService
     {
         public Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(CalculationSnapshot snapshot, CancellationToken cancellationToken) =>
             Task.FromResult(new CalculationAuditReport(snapshot.Period.Date, snapshot.Period.Choice.ToString(), snapshot.ArchiveFound, [], [], PointStateChanges: []));
-        public Task<PointStateAuditReport> AuditArchivePointStateAsync(ReportPeriod period, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private class Ports : IVirtualPortService

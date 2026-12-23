@@ -1,7 +1,10 @@
 using CommunityToolkit.Mvvm.Messaging;
+using EnergyGate.Clients.Common.Messages.Steampower;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Contracts;
+using EnergyGate.Core.BusinessLogic.Steampower;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -10,6 +13,85 @@ namespace EnergyGate.Clients.Common.Tests;
 [TestClass]
 public class SteampowerWorkspaceInitializationTests
 {
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task ArchiveViewAndPeriodChangesDoNotPublish()
+    {
+        var messenger = WeakReferenceMessenger.Default;
+        var scheme = new PortSchemeViewModel(messenger, NullLogger<PortSchemeViewModel>.Instance);
+        var main = new MainViewModel(null!, new ConfigurationBuilder().Build(),
+            NullLogger<PortWorkspaceViewModel>.Instance, scheme);
+        main.UseUnifiedWorkspace();
+        var original = ReportPeriod.Current(DateTime.Today);
+        var dateF = new DateTime(2026, 11, 27, 14, 20, 30);
+        var recipient = new object();
+        var requests = new List<SteampowerLoadPeriodRequest>();
+        var loadedPeriod = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        main.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.IsBusy) && !main.IsBusy && main.SelectedPeriod != original)
+                loadedPeriod.TrySetResult();
+        };
+
+        try
+        {
+            var available = new DatabaseAvailabilityDto { ConnectionStatus = new() { ObjStatus = Status.Success } };
+            messenger.Register<CheckDatabaseAvailabilityRequest>(recipient, (_, request) => request.Reply([available, available]));
+            messenger.Register<SteampowerPeriodPrecheckRequest>(recipient, (_, request) =>
+                request.Reply(new SteampowerPeriodPrecheckResult(request.Period == original, false, false, request.Period == original)
+                {
+                    DateF = request.Period == original ? dateF : null
+                }));
+            messenger.Register<SteampowerLoadPeriodRequest>(recipient, (_, request) =>
+            {
+                requests.Add(request);
+                request.Reply(new SteampowerLoadPeriodResult
+                {
+                    Period = request.Period,
+                    HasArchive = true,
+                    DateF = dateF,
+                    IsFrozen = !request.Publish,
+                    SaveNewArchive = request.Publish,
+                    RawWorkspace = [new() { Id = 100001, DocId = DocumentType.BalanceTemplate, Type = ObjectType.Group }],
+                    SummaryMessage = request.Publish ? "Успешно — расчёт сохранён." : "Архив открыт."
+                });
+            });
+            messenger.Register<LoadInputWorkspaceRequest>(recipient, (_, request) =>
+                request.Reply(requests.LastOrDefault()?.Publish == true
+                    ? Task.FromException<InputWorkspace>(new InvalidOperationException("Чтение недоступно"))
+                    : Task.FromResult(new InputWorkspace([new MeasurementNodeDto { Id = 100002, Type = ObjectType.Point }],
+                        new CalculationAuditReport(request.Period.Date, request.Period.Choice.ToString(), request.Period == original, [], [])))));
+
+            await main.LoadCommand.ExecuteAsync(null);
+            await main.RefreshCommand.ExecuteAsync(null);
+            Assert.AreEqual(2, requests.Count);
+            Assert.IsTrue(requests.All(request => !request.Publish));
+            Assert.IsTrue(main.IsArchiveFrozen);
+            Assert.AreEqual(dateF, main.ArchiveDateF);
+            Assert.HasCount(1, main.AllNodes);
+            Assert.IsFalse(main.CalculateAndSaveCommand.CanExecute(null));
+
+            main.SelectedDate = original.Date.AddMonths(-2);
+            await loadedPeriod.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.AreEqual(2, requests.Count);
+            Assert.IsFalse(main.HasArchiveForSelectedPeriod);
+            Assert.IsNull(main.ArchiveDateF);
+            Assert.IsEmpty(main.AllNodes);
+            Assert.IsEmpty(main.UnifiedRows);
+            Assert.HasCount(1, main.InputNodes);
+            StringAssert.Contains(main.Message, "Архива нет");
+            Assert.IsTrue(main.CalculateAndSaveCommand.CanExecute(null));
+
+            await main.CalculateAndSaveCommand.ExecuteAsync(null);
+            Assert.AreEqual(3, requests.Count);
+            Assert.IsTrue(requests[^1].Publish);
+            Assert.AreEqual(dateF, main.ArchiveDateF);
+            StringAssert.Contains(main.Message, "Успешно — расчёт сохранён.");
+            StringAssert.Contains(main.Message, "Не удалось загрузить ввод данных");
+        }
+        finally { messenger.UnregisterAll(recipient); }
+    }
+
     [TestMethod]
     public void WpfTemplateAuditKeepsParentAndHidesUnchangedBranch()
     {

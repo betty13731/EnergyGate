@@ -41,18 +41,14 @@ public partial class CommonDialogWindow : Window
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         if (DataContext is not IDialogViewModel viewModel) return;
-        if (!viewModel.CanClose)
-        {
-            e.Cancel = true;
-            return;
-        }
-
         if (viewModel is CalculationWorkflowViewModel workflow
-            && !workflow.IsStarted && !workflow.IsFinished && !cancellationRequested)
+            && !workflow.IsFinished && !cancellationRequested)
         {
             e.Cancel = true;
             cancellationRequested = true;
             Dispatcher.UIThread.Post(() => workflow.CancelWorkflowCommand.Execute(null));
         }
+        else if (!viewModel.CanClose)
+            e.Cancel = true;
     }
 }

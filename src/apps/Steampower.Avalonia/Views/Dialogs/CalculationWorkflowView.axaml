@@ -1,23 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:icons="using:EnergyGate.Clients.Common.Assets"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              x:Class="Steampower.Avalonia.Views.Dialogs.CalculationWorkflowView">
-    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="6">
-        <TextBlock Text="Архив защищён. Доступен только просмотр сохранённого расчёта." IsVisible="{Binding IsFrozenArchive}" TextWrapping="Wrap" />
+             xmlns:vm="using:EnergyGate.Clients.Common.ViewModels.Steampower.Dialogs"
+             x:Class="Steampower.Avalonia.Views.Dialogs.CalculationWorkflowView"
+             x:DataType="vm:CalculationWorkflowViewModel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+        <TextBlock Text="Архив защищён. Доступен только просмотр сохранённого расчёта." IsVisible="{CompiledBinding IsFrozenArchive}" TextWrapping="Wrap" />
         <Border Grid.Row="1" Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
-                IsVisible="{Binding CanStart}">
-            <StackPanel Spacing="6">
-                <ComboBox ItemsSource="{Binding StructureOptions}" HorizontalAlignment="Left"
-                          DisplayMemberBinding="{Binding Label}"
-                          SelectedValueBinding="{Binding Choice}"
-                          SelectedValue="{Binding SelectedStructureChoice, Mode=TwoWay}"
-                          IsEnabled="{Binding CanStart}" />
-            </StackPanel>
+                IsVisible="{CompiledBinding ShowStructureChoice}">
+            <ComboBox ItemsSource="{CompiledBinding StructureOptions}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Структура расчёта"
+                      DisplayMemberBinding="{Binding Label}"
+                      SelectedValueBinding="{Binding Choice}"
+                      SelectedValue="{CompiledBinding SelectedStructureChoice, Mode=TwoWay}" />
         </Border>
 
         <Border Grid.Row="2" BorderBrush="#DDDDDD" BorderThickness="1" Padding="6">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Stages}" IsHitTestVisible="False">
+                <ItemsControl ItemsSource="{CompiledBinding Stages}" IsHitTestVisible="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="2" />
@@ -26,46 +26,12 @@
                 </ItemsControl>
             </ScrollViewer>
         </Border>
-        <Grid Grid.Row="3">
-            <Border Background="#FFF4D6" BorderBrush="#E0B84F" BorderThickness="1" Padding="10"
-                    IsVisible="{Binding IsConfirming}">
-                <StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{Binding PromptTitle}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding PromptMessage}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Width="36" Height="34" Padding="7" Command="{Binding ConfirmYesCommand}"
-                                ToolTip.Tip="{Binding ConfirmYesText}" AutomationProperties.Name="{Binding ConfirmYesText}">
-                            <Viewbox Width="20" Height="20">
-                                <Grid Width="22" Height="22">
-                                    <Path IsVisible="{Binding !IsArchiveReplacement}" Data="{x:Static icons:AppIcons.SaveArchive}"
-                                          Stroke="#0574AF" StrokeThickness="1.7" />
-                                    <Path IsVisible="{Binding IsArchiveReplacement}" Data="{x:Static icons:AppIcons.ReplaceArchive}"
-                                          Stroke="#A15C00" StrokeThickness="1.7" />
-                                </Grid>
-                            </Viewbox>
-                        </Button>
-                        <Button Width="36" Height="34" Padding="7" Command="{Binding ConfirmNoCommand}"
-                                ToolTip.Tip="{Binding ConfirmNoText}" AutomationProperties.Name="{Binding ConfirmNoText}">
-                            <Viewbox Width="20" Height="20">
-                                <Path Data="{x:Static icons:AppIcons.Preview}" Stroke="#0574AF" StrokeThickness="1.7" />
-                            </Viewbox>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button IsDefault="True" Width="36" Height="34" Padding="7" Command="{Binding StartCommand}"
-                    IsEnabled="{Binding CanBegin}" IsVisible="{Binding CanStart}"
-                    ToolTip.Tip="Начать" AutomationProperties.Name="Начать">
-                <Viewbox Width="20" Height="20">
-                    <Path Data="{x:Static icons:AppIcons.Calculator}" Stroke="#0574AF" StrokeThickness="1.6" />
-                </Viewbox>
-            </Button>
-            <Button IsCancel="True" Width="36" Height="34" Padding="7" Command="{Binding CancelWorkflowCommand}"
-                    IsVisible="{Binding CanCancel}"
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button IsDefault="True" Content="Рассчитать и сохранить" Padding="8,2" Height="34"
+                    Command="{CompiledBinding StartCommand}"
+                    IsEnabled="{CompiledBinding CanBegin}" IsVisible="{CompiledBinding CanStart}" />
+            <Button IsCancel="True" Width="36" Height="34" Padding="7" Command="{CompiledBinding CancelWorkflowCommand}"
+                    IsVisible="{CompiledBinding CanCancel}"
                     ToolTip.Tip="Отмена" AutomationProperties.Name="Отмена">
                 <Viewbox Width="20" Height="20">
                     <Path Data="{x:Static icons:AppIcons.Cancel}" Stroke="#0574AF" StrokeThickness="1.6" />

@@ -92,7 +92,6 @@ public static class EnergyGateApiEndpointExtensions
         });
         api.MapPost("/steampower/operations", StartSteampowerOperationAsync);
         api.MapGet("/steampower/operations/{operationId:guid}", GetSteampowerOperationStatusAsync);
-        api.MapPost("/steampower/operations/{operationId:guid}/confirmation", ConfirmSteampowerOperationAsync);
         api.MapPost("/steampower/operations/{operationId:guid}/cancel", CancelSteampowerOperationAsync);
         return endpoints;
     }
@@ -125,7 +124,7 @@ public static class EnergyGateApiEndpointExtensions
     private static async Task<IResult> StartSteampowerOperationAsync(
         [FromBody] ReportPeriod period,
         [FromQuery] CalculationStructureChoice? structureChoice,
-        [FromQuery] bool? replaceArchive,
+        [FromQuery] bool? publish,
         ISteampowerCalculationWorkflowService workflowService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
@@ -133,7 +132,7 @@ public static class EnergyGateApiEndpointExtensions
         try
         {
             var operationId = await workflowService.StartOperationAsync(
-                period, structureChoice, replaceArchive == true, cancellationToken);
+                period, structureChoice, publish == true, cancellationToken);
             return Results.Accepted($"/api/steampower/operations/{operationId}", new { operationId });
         }
         catch (ArgumentException exception)
@@ -152,20 +151,6 @@ public static class EnergyGateApiEndpointExtensions
         return status is null
             ? Results.NotFound(new ApiErrorResponse("calculation_operation_not_found", "Расчётная операция не найдена или её состояние устарело.", httpContext.TraceIdentifier))
             : Results.Ok(status.Audit is null ? status : status with { Audit = status.Audit with { ReportPath = null } });
-    }
-
-    private static async Task<IResult> ConfirmSteampowerOperationAsync(
-        Guid operationId,
-        bool? accepted,
-        ISteampowerCalculationWorkflowService workflowService,
-        HttpContext httpContext,
-        CancellationToken cancellationToken)
-    {
-        if (!accepted.HasValue)
-            return Results.BadRequest(new ApiErrorResponse("invalid_calculation_confirmation", "Укажите accepted=true или accepted=false.", httpContext.TraceIdentifier));
-        if (!await workflowService.ConfirmOperationAsync(operationId, accepted.Value, cancellationToken))
-            return Results.Conflict(new ApiErrorResponse("calculation_confirmation_not_expected", "Операция сейчас не ожидает подтверждения.", httpContext.TraceIdentifier));
-        return Results.Accepted($"/api/steampower/operations/{operationId}");
     }
 
     private static async Task<IResult> CancelSteampowerOperationAsync(
@@ -217,6 +202,7 @@ public static class EnergyGateApiEndpointExtensions
     private static async Task<IResult> SavePollingBatchAsync(
         HttpRequest request,
         IPointDataService service,
+        ISteampowerInputService inputService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -234,9 +220,13 @@ public static class EnergyGateApiEndpointExtensions
             return Results.BadRequest(new ApiErrorResponse("invalid_polling_batch", "BatchId и Results обязательны.", httpContext.TraceIdentifier));
 
         IDbCommandContext[] commands;
+        ManualReadingInput? manualReading = null;
         try
         {
             commands = PollingBatchCommands.Create(batch);
+            if (batch.Results is [var reading]
+                && reading.CommandType is (DbCommandType.UpdatePower or DbCommandType.UpdateEnergy))
+                manualReading = PollingBatchCommands.ParseManualReading(reading);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
@@ -245,8 +235,15 @@ public static class EnergyGateApiEndpointExtensions
 
         try
         {
-            await service.ExecuteBatchCommand(commands, cancellationToken);
+            if (manualReading is null)
+                await service.ExecuteBatchCommand(commands, cancellationToken);
+            else
+                await inputService.SaveInputAsync(manualReading.Id, manualReading.Date, manualReading.Value, manualReading.Data, cancellationToken);
             return Results.Ok(new DevicePollingBatchAcknowledgement(batch.BatchId, true, commands.Length));
+        }
+        catch (ArgumentException exception)
+        {
+            return Results.BadRequest(new ApiErrorResponse("invalid_polling_batch", exception.Message, httpContext.TraceIdentifier));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

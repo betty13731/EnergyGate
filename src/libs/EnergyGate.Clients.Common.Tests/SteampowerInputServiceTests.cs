@@ -4,6 +4,11 @@ using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.Core.BusinessLogic.Steampower;
+using EnergyGate.Core.DataAccess.Context;
+using EnergyGate.Core.Domen.Entities;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -30,7 +35,9 @@ public class SteampowerInputServiceTests
     public async Task SaveInputAsync_InvalidReadingDoesNotWrite(int id, double value)
     {
         var points = new RecordingPointDataService();
-        var service = new SteampowerInputService(points);
+        var (connection, factory) = await CreateDeviceFactoryAsync();
+        await using var connectionLifetime = connection;
+        var service = new SteampowerInputService(points, factory);
 
         await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             service.SaveInputAsync(id, new DateTime(2026, 12, 11), value, DataType.Power));
@@ -42,7 +49,9 @@ public class SteampowerInputServiceTests
     public async Task SaveInputAsync_UnsupportedDataTypeDoesNotWrite()
     {
         var pointData = new RecordingPointDataService();
-        var service = new SteampowerInputService(pointData);
+        var (connection, factory) = await CreateDeviceFactoryAsync();
+        await using var connectionLifetime = connection;
+        var service = new SteampowerInputService(pointData, factory);
 
         await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             service.SaveInputAsync(12, new DateTime(2026, 12, 4), 73.25, DataType.None));
@@ -50,11 +59,34 @@ public class SteampowerInputServiceTests
         Assert.IsNull(pointData.Command);
     }
 
+    [TestMethod]
+    public async Task SaveInputAsync_RejectsAutomaticPointsAndMismatchedTypes()
+    {
+        var points = new RecordingPointDataService();
+        var (connection, factory) = await CreateDeviceFactoryAsync(
+            new AccPoint { Id = 12, Name = "Автоматическая", Data = DataType.Power, Auto = true },
+            new AccPoint { Id = 13, Name = "Мощность", Data = DataType.Power, Auto = false });
+        await using var connectionLifetime = connection;
+        var service = new SteampowerInputService(points, factory);
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            service.SaveInputAsync(12, new DateTime(2026, 12, 11), 1, DataType.Power));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            service.SaveInputAsync(13, new DateTime(2026, 12, 10, 23, 56, 0), 1, DataType.Energy));
+
+        Assert.IsNull(points.Command);
+    }
+
     private static async Task AssertInputCommandAsync(DataType data, DbCommandType expectedCommand)
     {
         var pointData = new RecordingPointDataService();
-        var service = new SteampowerInputService(pointData);
-        var date = new DateTime(2026, 12, 4, 10, 30, 0);
+        var (connection, factory) = await CreateDeviceFactoryAsync(
+            new AccPoint { Id = 12, Name = "Точка", Data = data, Auto = false });
+        await using var connectionLifetime = connection;
+        var service = new SteampowerInputService(pointData, factory);
+        var date = data == DataType.Power
+            ? new DateTime(2026, 12, 11)
+            : new DateTime(2026, 12, 10, 23, 56, 0);
         using var cancellation = new CancellationTokenSource();
 
         await service.SaveInputAsync(12, date, 73.25, data, cancellation.Token);
@@ -66,6 +98,23 @@ public class SteampowerInputServiceTests
         Assert.AreEqual(12, Convert.ToInt32(parameters["@id"]));
         Assert.AreEqual(date, parameters["@date"]);
         Assert.AreEqual(73.25, Convert.ToDouble(parameters["@data0"]));
+    }
+
+    private static async Task<(SqliteConnection Connection, PooledDbContextFactory<DevicesContext> Factory)> CreateDeviceFactoryAsync(
+        params AccPoint[] points)
+    {
+        var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=False");
+        await connection.OpenAsync();
+        var factory = new PooledDbContextFactory<DevicesContext>(
+            new DbContextOptionsBuilder<DevicesContext>().UseSqlite(connection).Options);
+        await using var context = await factory.CreateDbContextAsync();
+        await context.Database.EnsureCreatedAsync();
+        if (points.Length > 0)
+        {
+            context.AccPoints.AddRange(points);
+            await context.SaveChangesAsync();
+        }
+        return (connection, factory);
     }
 
     internal sealed class RecordingPointDataService : IPointDataService

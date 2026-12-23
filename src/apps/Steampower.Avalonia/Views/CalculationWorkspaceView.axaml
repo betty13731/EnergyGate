@@ -21,18 +21,21 @@
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
                     </ComboBox>
                     <Button Width="36" Height="34" Padding="7" Command="{CompiledBinding RefreshCommand}"
-                            ToolTip.Tip="Сформировать расчёт" AutomationProperties.Name="Сформировать расчёт">
+                            ToolTip.Tip="Открыть архив" AutomationProperties.Name="Открыть архив">
                         <Button.Styles>
                             <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                                 <Setter Property="Background" Value="#E7F3F9" />
                             </Style>
                         </Button.Styles>
                         <Viewbox Width="20" Height="20">
-                            <Path Data="{x:Static icons:AppIcons.Calculator}" Stroke="#0574AF" StrokeThickness="1.6" />
+                            <Path Data="{x:Static icons:AppIcons.Preview}" Stroke="#0574AF" StrokeThickness="1.6" />
                         </Viewbox>
                     </Button>
+                    <Button Content="Рассчитать и сохранить" Padding="8,2" Height="34"
+                            Command="{CompiledBinding CalculateAndSaveCommand}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                    <TextBlock Text="{CompiledBinding ArchiveDateText}" VerticalAlignment="Center" />
                     <Button Width="36" Height="34" Padding="7" IsVisible="{CompiledBinding CanExpandTree}" Command="{Binding ToggleActiveTreeCommand}" ToolTip.Tip="Раскрыть/Свернуть">
                         <Viewbox Width="20" Height="20"><Path Data="{x:Static icons:AppIcons.ExpandTree}" Fill="Transparent" Stroke="#5E5E5E" StrokeThickness="1.4" /></Viewbox>
                     </Button>

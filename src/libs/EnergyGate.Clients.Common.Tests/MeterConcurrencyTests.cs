@@ -57,10 +57,11 @@ public class MeterConcurrencyTests
         {
             var run = await SteampowerCalculationWorkflowService.MonitorAsync(
                 client == 0 ? app.Services.GetRequiredService<ISteampowerCalculationWorkflowService>() : (ISteampowerCalculationWorkflowService)clients[client],
-                period, false, CalculationStructureChoice.CurrentTree, (_, _) => Task.FromResult(false), _ => { });
+                period, false, CalculationStructureChoice.CurrentTree, _ => { });
             var nodes = run!.Workspace;
+            var balance = nodes.FirstOrDefault(node => node.DocId == DocumentType.BalanceTotal && node.ParentId == 0)?.TotalValue;
             return ids.Select(id => nodes.Single(n => n.Id == id)).Select(n => n.Data == DataType.Power ? n.Ap1 : n.Ap2)
-                .Append(UnifiedCalculationEngine.Calculate(nodes).First().BalP).ToArray();
+                .Append(balance).ToArray();
         }
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var clock = System.Diagnostics.Stopwatch.StartNew();

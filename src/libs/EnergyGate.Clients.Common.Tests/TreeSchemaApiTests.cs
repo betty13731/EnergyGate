@@ -95,8 +95,23 @@ public class TreeSchemaApiTests
         Assert.IsNull(await tree.UpdateAsync(move));
         Assert.IsFalse(await tree.DeleteAsync(balance, child.Id));
 
+        const DocumentType unified = DocumentType.BalanceTotal;
+        var root = await tree.CreateAsync(new() { DocId = unified, Name = "Дебаланс", Type = ObjectType.Object });
+        var branch = await tree.CreateAsync(new() { DocId = unified, ParentId = root.Id, Name = "Ветка", Type = ObjectType.Group });
+        await Reject(HttpStatusCode.Conflict, () => tree.CreateAsync(new() { DocId = unified, Name = "Второй корень" }));
+        await Reject(HttpStatusCode.Conflict, () => tree.UpdateAsync(new()
+        {
+            Id = branch.Id, DocId = unified, Name = branch.Name, Type = branch.Type
+        }));
+        await Reject(HttpStatusCode.Conflict, () => tree.UpdateAsync(new()
+        {
+            Id = root.Id, DocId = unified, Name = root.Name, Type = ObjectType.Group
+        }));
+        Assert.IsTrue(await tree.DeleteAsync(unified, branch.Id));
+        await Reject(HttpStatusCode.Conflict, () => tree.DeleteAsync(unified, root.Id));
+
         await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER fail_insert BEFORE INSERT ON tree_schema BEGIN SELECT RAISE(ABORT, 'test'); END");
         await Reject(HttpStatusCode.ServiceUnavailable, () => tree.CreateAsync(new() { DocId = balance, Name = "Сбой" }));
-        Assert.AreEqual(2, await db.TreeSchema.CountAsync());
+        Assert.AreEqual(3, await db.TreeSchema.CountAsync());
     }
 }

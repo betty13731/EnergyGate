@@ -58,7 +58,7 @@ public class ArchiveReadBenchmarkTests
                 Assert.IsTrue((await client.PrecheckPeriodAsync(period)).HasArchiveInDatabase);
                 var result = await SteampowerCalculationWorkflowService.MonitorAsync(client, period, false,
                     mode switch { "Current" => CalculationStructureChoice.CurrentTree, "Archived" => CalculationStructureChoice.ArchivedTree, _ => CalculationStructureChoice.StoredArchive },
-                    (_, _) => Task.FromResult(false), _ => { });
+                    _ => { });
                 Assert.IsNotNull(result);
                 Assert.IsFalse(result.SaveNewArchive);
                 output = new { result.Workspace, result.Templates, result.DailyMeasurements, result.Differences };
@@ -67,6 +67,8 @@ public class ArchiveReadBenchmarkTests
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(output)));
             hashes.TryAdd(mode, hash);
+            if (round == -1)
+                Console.WriteLine($"CONTROL {mode} {(web ? "Web" : "Direct")} {hash}");
             Assert.AreEqual(hashes[mode], hash, $"{mode} web={web}");
             if (round >= 0)
                 Console.WriteLine($"BENCH {mode} {(web ? "Web" : "Direct")} {watch.ElapsedMilliseconds}");

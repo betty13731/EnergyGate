@@ -94,16 +94,19 @@
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
                             <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
                         </ComboBox>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Сформировать расчёт" AutomationProperties.Name="Сформировать расчёт"
+                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Открыть архив" AutomationProperties.Name="Открыть архив"
                             Command="{Binding RefreshCommand}">
-                        <Viewbox><Path Data="{Binding Source={x:Static icons:AppIcons.Calculator}}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
+                        <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
+                    <Button Content="Рассчитать и сохранить" Padding="8,2" Margin="4,0,0,0"
+                            Command="{Binding CalculateAndSaveCommand}" />
                 </StackPanel>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Обновить порты" AutomationProperties.Name="Обновить порты"
                             Command="{Binding RefreshCommand}" Visibility="{Binding IsMonitoringSectionSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
                     </Button>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsCalculationSectionSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="{Binding ArchiveDateText}" VerticalAlignment="Center" Margin="8,0,4,0" />
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Раскрыть/Свернуть" AutomationProperties.Name="Раскрыть/Свернуть"
                             Command="{Binding ToggleActiveTreeCommand}" Visibility="{Binding CanExpandTree, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Viewbox><Path Data="{DynamicResource ExpandTreeIcon}" Stroke="{StaticResource InkBrush}" StrokeThickness="1.5" /></Viewbox>

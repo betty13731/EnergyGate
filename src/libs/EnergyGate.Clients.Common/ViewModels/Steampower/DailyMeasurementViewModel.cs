@@ -1,13 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
 /// <summary>Предоставляет данные суточной расшифровки для привязок UI.</summary>
-public class DailyMeasurementViewModel(DailyMeasurementModel model) : ViewModelBase
+public class DailyMeasurementViewModel(DailyMeasurementDto model) : ViewModelBase
 {
-    public DailyMeasurementModel Model { get; } = model;
+    public DailyMeasurementDto Model { get; } = model;
     public int DeviceId => Model.DeviceId;
     public string Address => Model.Address;
     public string Name => Model.Name;

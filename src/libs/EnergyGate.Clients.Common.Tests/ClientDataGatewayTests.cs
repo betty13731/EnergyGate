@@ -8,6 +8,7 @@ using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Extensions;
+using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.Domen.Entities;
 using EnergyGate.DeviceFactory.Abstractions;
@@ -25,6 +26,35 @@ namespace EnergyGate.Clients.Common.Tests;
 [TestClass]
 public class ClientDataGatewayTests
 {
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Publish_LostResponseIsNotRetried(bool loseStartResponse)
+    {
+        var starts = 0;
+        using var handler = new TestHttpHandler(request =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                starts++;
+                StringAssert.Contains(request.RequestUri!.Query, "publish=true");
+                if (!loseStartResponse)
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
+                    {
+                        Content = JsonContent.Create(new { operationId = Guid.NewGuid() })
+                    });
+            }
+            throw new HttpRequestException("Соединение разорвано");
+        });
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1/") };
+        var period = new ReportPeriod(new DateTime(2026, 11, 30), ArchivePeriod.Monthly);
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            new HttpDataGateway(client).RunAsync(period, true, CalculationStructureChoice.CurrentTree, _ => { }));
+        StringAssert.Contains(exception.Message, "сохранение не подтверждено. Проверьте архив");
+        Assert.AreEqual(1, starts);
+        Assert.AreEqual(loseStartResponse ? 1 : 2, handler.RequestCount);
+    }
+
     [TestMethod]
     [DataRow(true, 8088, null)]
     [DataRow(true, 8089, 8089)]

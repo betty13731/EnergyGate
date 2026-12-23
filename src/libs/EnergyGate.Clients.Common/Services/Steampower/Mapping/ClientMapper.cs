@@ -15,9 +15,12 @@ internal static class ClientMapper
     {
         Period = period,
         RawWorkspace = result.Workspace.Select(ToWorkspaceModel).ToList(),
+        UnifiedWorkspace = result.UnifiedWorkspace.Select(ToWorkspaceModel).ToList(),
         Templates = result.Templates.Select(ToTemplateModel).ToList(),
-        DailyMeasurements = result.DailyMeasurements.Select(ToDailyMeasurementModel).ToList(),
+        DailyMeasurements = result.DailyMeasurements.ToList(),
         HasArchive = result.HasArchive,
+        DateF = result.DateF,
+        IsFrozen = result.IsFrozen,
         StructureChoice = result.StructureChoice,
         SaveNewArchive = result.SaveNewArchive,
         Audit = result.Audit,
@@ -33,29 +36,6 @@ internal static class ClientMapper
         Name = source.Name, ArchivePointName = source.ArchivePointName, Caption = source.Caption, Type = source.Type, Address = source.Address,
         Sign = source.Sign, TypeId = source.TypeId, TypeIdT = source.TypeIdT, DevOrder = source.DevOrder,
         Code1C = source.Code1C, Tag = source.Tag, Koe = source.Koe
-    };
-
-    internal static DailyMeasurementModel ToDailyMeasurementModel(DailyMeasurementDto row) => new()
-    {
-        DeviceId = row.DeviceId,
-        Address = row.Address,
-        Name = row.Name,
-        Data = row.Data,
-        Date = row.Date,
-        StartValue = row.StartValue,
-        EndValue = row.EndValue,
-        ArchiveProfile = row.ArchiveProfile,
-        ConstantValue = row.ConstantValue,
-        Coefficient = row.Coefficient,
-        Klf = row.Klf,
-        ComPort = row.ComPort,
-        PeriodTotal = row.PeriodTotal,
-        MeterConsumption = row.MeterConsumption,
-        KlfConsumption = row.KlfConsumption,
-        Difference = row.Difference,
-        AccountingValue = row.AccountingValue,
-        CalculatedConsumption = row.CalculatedConsumption,
-        ConstantPerHour = row.ConstantPerHour
     };
 
     internal static WorkspaceNodeModel ToWorkspaceModel(MeasurementNodeDto source) => new()

@@ -28,6 +28,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
         ValidateRequest(request.DocId, request.ParentId);
         return archiveDataService.ExecuteTreeSchemaTransactionAsync(async (session, token) =>
         {
+            await EnsureUnifiedRootAsync(session, request.DocId, request.ParentId, request.Type, token);
             await EnsureParentAsync(session, request.DocId, request.ParentId, token);
             var source = request.SourceNodeId is int sourceId
                 ? await session.GetByDocumentAndIdAsync(request.DocId, sourceId, token)
@@ -62,6 +63,7 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             if (entity is null) return null;
             if (request.ParentId == request.Id || await IsDescendantAsync(session, entity.DocId, request.ParentId, request.Id, token))
                 throw new TreeSchemaConflictException("Нельзя переместить узел внутрь самого себя или его потомка.");
+            await EnsureUnifiedRootAsync(session, request.DocId, request.ParentId, request.Type, token, request.Id);
             await EnsureParentAsync(session, entity.DocId, request.ParentId, token, request.Id);
             entity.Parent = request.ParentId == 0 ? null : request.ParentId;
             entity.Name = request.Name.Trim();
@@ -75,7 +77,8 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             entity.Kod1C = request.Kod1C;
             await session.UpdateAsync(entity, token);
             return entity;
-        }, cancellationToken: cancellationToken);
+        }, request.DocId == DocumentType.BalanceTotal ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted,
+            cancellationToken);
     }
 
     public Task<bool> DeleteAsync(DocumentType documentType, int id, CancellationToken cancellationToken = default)
@@ -85,6 +88,8 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
         {
             var entity = await session.GetByDocumentAndIdAsync(documentType, id, token);
             if (entity is null) return false;
+            if (documentType == DocumentType.BalanceTotal && entity.Parent is null)
+                throw new TreeSchemaConflictException("Нельзя удалить корень единого шаблона.");
             var children = await session.GetChildrenAsync(documentType, id, token);
             if (children.Count > 0)
             {
@@ -93,6 +98,38 @@ public class TreeSchemaCrudService(IArchiveDataService archiveDataService) : ITr
             }
             return await session.DeleteAsync(documentType, id, token);
         }, IsolationLevel.Serializable, cancellationToken);
+    }
+
+    private static async Task EnsureUnifiedRootAsync(
+        ITreeSchemaDataSession session,
+        DocumentType documentType,
+        int parentId,
+        ObjectType type,
+        CancellationToken cancellationToken,
+        int? currentId = null)
+    {
+        if (documentType != DocumentType.BalanceTotal) return;
+
+        var parents = await session.GetParentMapAsync(documentType, cancellationToken);
+        var roots = parents.Where(item => item.Value is null).Select(item => item.Key).ToArray();
+        var currentIsRoot = currentId.HasValue && parents.TryGetValue(currentId.Value, out var currentParent) && currentParent is null;
+        if (roots.Length > 1)
+            throw new TreeSchemaConflictException("В едином шаблоне уже есть несколько корневых узлов.");
+        if (roots.Length == 0 && parentId != 0)
+            throw new TreeSchemaConflictException("Сначала создайте корень единого шаблона.");
+        if (roots.Length == 1 && roots[0] != currentId)
+        {
+            var root = await session.GetByDocumentAndIdAsync(documentType, roots[0], cancellationToken);
+            if (root?.Type != ObjectType.Object)
+                throw new TreeSchemaConflictException("Корнем единого шаблона может быть только объект.");
+        }
+        if (currentIsRoot && parentId != 0)
+            throw new TreeSchemaConflictException("Корень единого шаблона нельзя перемещать.");
+        if (parentId != 0) return;
+        if (type != ObjectType.Object)
+            throw new TreeSchemaConflictException("Корнем единого шаблона может быть только объект.");
+        if (roots.Any(rootId => rootId != currentId))
+            throw new TreeSchemaConflictException("В едином шаблоне уже есть корневой объект.");
     }
 
     private static async Task EnsureParentAsync(

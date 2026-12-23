@@ -30,7 +30,7 @@ public class AvaloniaDialogMessageHandler
 
     private static async Task<bool> RunAsync(AvaloniaDialogService dialogService, RunCalculationWorkflowRequest request)
     {
-        await dialogService.RunAsync(request.Title, request.Stages, request.Precheck, request.Workflow);
+        await dialogService.RunAsync(request.Title, request.Stages, request.Precheck, request.Publish, request.Workflow);
         return true;
     }
 

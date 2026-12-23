@@ -10,9 +10,8 @@ public record SteampowerPeriodPrecheckResult(
     bool HasPeriodCache,
     bool IsFrozen = false)
 {
+    public DateTime? DateF { get; init; }
     public bool CanUseArchivedStructures => HasArchiveInDatabase;
-    public CalculationStructureChoice? DefaultStructureChoice =>
-        HasArchiveInDatabase ? CalculationStructureChoice.StoredArchive : CalculationStructureChoice.CurrentTree;
 }
 
 /// <summary>Событие хода выполнения бизнес-сценария, не зависящее от конкретного UI.</summary>
@@ -44,6 +43,8 @@ public record SteampowerCalculationWorkflowResult(
     int? DeletedArchiveRows,
     bool PeriodCacheCleared)
 {
+    public DateTime? DateF { get; init; }
+    public bool IsFrozen { get; init; }
     public Guid OperationId { get; init; }
     public string OperationState { get; init; } = "Succeeded";
     public IReadOnlyList<SteampowerCalculationProgress> Progress { get; init; } = [];
@@ -51,4 +52,5 @@ public record SteampowerCalculationWorkflowResult(
     public string? ConfirmationTitle { get; init; }
     public string? ConfirmationMessage { get; init; }
     public string? ErrorMessage { get; init; }
+    public IReadOnlyList<MeasurementNodeDto> UnifiedWorkspace { get; init; } = [];
 }

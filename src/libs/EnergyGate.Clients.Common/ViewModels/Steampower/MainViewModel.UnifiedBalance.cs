@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.Services.Steampower;
-using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Clients.Common.ViewModels.Steampower;
 
@@ -45,12 +44,20 @@ public partial class MainViewModel
         RefreshUnifiedRows();
     }
 
-    private void LoadUnifiedTree(IReadOnlyList<WorkspaceNodeModel> workspace,
+    private void LoadUnifiedTree(IReadOnlyList<WorkspaceNodeModel> calculatedWorkspace,
         IReadOnlyList<WorkspaceNodeViewModel> points, EnergyGate.Core.BusinessLogic.Contracts.CalculationAuditReport? audit, bool saved)
     {
-        var inputs = workspace.Where(n => n.DocId is EnergyGate.Common.Enums.DocumentType.Points or EnergyGate.Common.Enums.DocumentType.None);
-        var rows = UnifiedCalculationEngine.Calculate(inputs.Select(ClientMapper.ToDto));
-        var models = rows.Select(ClientMapper.ToWorkspaceModel).ToList();
+        if (calculatedWorkspace.Count == 0)
+        {
+            OnlyUnifiedAuditChanges = false;
+            unifiedNodes = [];
+            UnifiedRows = [];
+            UnifiedStatus = string.Empty;
+            Points.ApplyAudit(points, audit, saved, []);
+            return;
+        }
+
+        var models = calculatedWorkspace;
         var missing = models.Count(n => n.Type == EnergyGate.Common.Enums.ObjectType.Point && n.Ap == null);
         UnifiedStatus = missing == 0 ? "Проект единого баланса • без записи в архив"
             : $"Предварительный расчёт • строк точек без данных: {missing}. Итоги могут быть неполными.";

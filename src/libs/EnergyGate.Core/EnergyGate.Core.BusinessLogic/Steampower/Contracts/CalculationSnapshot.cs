@@ -17,6 +17,7 @@ public class CalculationSnapshot
     public ReportPeriod Period { get; }
     public CalculationStructureChoice StructureChoice { get; }
     public bool ArchiveFound { get; }
+    public DateTime? DateF { get; init; }
     public bool IsFrozen { get; init; }
     public IReadOnlyList<MeasurementNodeDto> ArchivedWorkspace { get; set; } = [];
     public IReadOnlyList<MeasurementNodeDto>? CurrentWorkspace { get; set; }

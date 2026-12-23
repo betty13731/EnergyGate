@@ -1,6 +1,7 @@
-using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
+using EnergyGate.Common.Enums;
+using EnergyGate.Core.BusinessLogic.Contracts;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -45,13 +46,13 @@ public class DailyChartDataFactoryTests
     private static DailyMeasurementViewModel CreateRow(
         DateTime date,
         double? archiveProfile = null,
-        double? meterConsumption = null,
-        double? calculatedConsumption = null) =>
-        new(new DailyMeasurementModel
+        double? meterConsumption = null) =>
+        new(new DailyMeasurementDto
         {
             Date = date,
-            ArchiveProfile = archiveProfile,
-            MeterConsumption = meterConsumption,
-            CalculatedConsumption = calculatedConsumption
+            Data = archiveProfile.HasValue ? DataType.Power : meterConsumption.HasValue ? DataType.Energy : DataType.None,
+            PowerValue = archiveProfile,
+            StartValue = meterConsumption.HasValue ? 0 : null,
+            EndValue = meterConsumption
         });
 }

@@ -9,14 +9,14 @@ using Steampower.Wpf.Views.Dialogs;
 
 namespace Steampower.Wpf.Services;
 
-/// <summary>Показывает окно выбора структуры, подтверждений и прогресса бизнес-сценария.</summary>
+/// <summary>Показывает окно выбора структуры и прогресса расчёта.</summary>
 public class CalculationWorkflowDialogService : ICalculationWorkflowDialogService
 {
-    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow)
+    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, bool publish, Func<ICalculationWorkflowSession, Task> workflow)
     {
         var dispatcher = Application.Current?.Dispatcher
             ?? throw new InvalidOperationException("Для диалога расчёта недоступен UI Dispatcher.");
-        var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, workflow, new DispatcherSynchronizationContext(dispatcher));
+        var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, publish, workflow, new DispatcherSynchronizationContext(dispatcher));
         var window = new CommonDialogWindow(viewModel);
         var dialogTask = window.ShowAsync();
         try

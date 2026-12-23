@@ -7,25 +7,9 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class SteampowerCalculationAuditService(
-    ISteampowerWorkspaceDataService workspaceDataService,
     IArchivedWorkspaceRecalculationService archivedWorkspaceRecalculationService,
     IArchiveComparisonService archiveComparisonService) : ISteampowerCalculationAuditService
 {
-    public async Task<PointStateAuditReport> AuditArchivePointStateAsync(
-        ReportPeriod period,
-        CancellationToken cancellationToken = default)
-    {
-        var nodes = await workspaceDataService.LoadArchivedTreeAsync(period, cancellationToken);
-        var points = await workspaceDataService.LoadDevicePointsAsync(cancellationToken);
-        var report = new PointStateAuditReport(
-            period.Date,
-            period.Choice.ToString(),
-            nodes.Count > 0,
-            nodes.Count > 0 ? archiveComparisonService.CompareArchivedPointState(nodes, points) : [],
-            DateTime.UtcNow);
-        return report;
-    }
-
     public async Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(
         CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default)

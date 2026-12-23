@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -8,6 +8,10 @@
     <PlatformTarget>x64</PlatformTarget>
     <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Steampower\Legacy\**\*.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="17.0.0" />
@@ -23,9 +27,5 @@
     <ProjectReference Include="..\..\EnergyGate.Common\EnergyGate.Common.csproj" />
     <ProjectReference Include="..\..\EFCore.MySql\EFCore.MySql.csproj" />
     <ProjectReference Include="..\EnergyGate.Core.DataAccess\EnergyGate.Core.DataAccess.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Steampower/UnifiedTree.csv" LogicalName="Steampower.UnifiedTree.csv" />
   </ItemGroup>
 </Project>

@@ -55,7 +55,7 @@ public class DialogMessageHandler
         ICalculationWorkflowDialogService workflowDialogService,
         RunCalculationWorkflowRequest request)
     {
-        await workflowDialogService.RunAsync(request.Title, request.Stages, request.Precheck, request.Workflow);
+        await workflowDialogService.RunAsync(request.Title, request.Stages, request.Precheck, request.Publish, request.Workflow);
         return true;
     }
 }

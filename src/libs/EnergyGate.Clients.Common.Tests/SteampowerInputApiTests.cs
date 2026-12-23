@@ -10,6 +10,11 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using EnergyGate.Core.DataAccess.Context;
+using EnergyGate.Core.Domen.Entities;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace EnergyGate.Clients.Common.Tests;
 
@@ -22,6 +27,20 @@ public class SteampowerInputApiTests
         var builder = DevelopmentTestApi.CreateBuilder();
         var committed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var points = new SteampowerInputServiceTests.RecordingPointDataService { Completion = committed.Task };
+        await using var deviceConnection = new SqliteConnection("Data Source=:memory:;Foreign Keys=False");
+        await deviceConnection.OpenAsync();
+        var deviceFactory = new PooledDbContextFactory<DevicesContext>(
+            new DbContextOptionsBuilder<DevicesContext>().UseSqlite(deviceConnection).Options);
+        await using (var devices = await deviceFactory.CreateDbContextAsync())
+        {
+            await devices.Database.EnsureCreatedAsync();
+            devices.AccPoints.AddRange(
+                new AccPoint { Id = 12, Name = "Мощность", Data = DataType.Power, Auto = false },
+                new AccPoint { Id = 13, Name = "Энергия", Data = DataType.Energy, Auto = false },
+                new AccPoint { Id = 14, Name = "Автоматическая", Data = DataType.Power, Auto = true });
+            await devices.SaveChangesAsync();
+        }
+        builder.Services.AddSingleton<IDbContextFactory<DevicesContext>>(deviceFactory);
         builder.Services.AddSingleton<IPointDataService>(points);
         await using var app = builder.Build();
         app.MapEnergyGateApi();
@@ -52,11 +71,21 @@ public class SteampowerInputApiTests
         Assert.IsNull(points.Command);
         foreach (var invalid in new[] { date, date.AddMinutes(-5), date.AddDays(1).AddMinutes(-4) })
         {
-            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(12, invalid, 0, DataType.Energy));
+            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(13, invalid, 0, DataType.Energy));
+            Assert.AreEqual(HttpStatusCode.BadRequest, error.StatusCode);
+        }
+        foreach (var (id, data, inputDate) in new[]
+        {
+            (14, DataType.Power, date),
+            (12, DataType.Energy, date.AddMinutes(-4)),
+            (99, DataType.Power, date)
+        })
+        {
+            var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => gateway.SaveInputAsync(id, inputDate, 1, data));
             Assert.AreEqual(HttpStatusCode.BadRequest, error.StatusCode);
         }
         Assert.IsNull(points.Command);
-        var save = gateway.SaveInputAsync(12, date.AddMinutes(-4), 0, DataType.Energy);
+        var save = gateway.SaveInputAsync(13, date.AddMinutes(-4), 0, DataType.Energy);
         await points.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.IsFalse(save.IsCompleted);
         committed.SetResult(1);
@@ -67,7 +96,8 @@ public class SteampowerInputApiTests
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
 
         points.Completion = Task.FromResult(1);
-        IPollingDataGateway direct = new DirectPollingDataGateway(null!, points);
+        IPollingDataGateway direct = new DirectPollingDataGateway(
+            null!, points, app.Services.GetRequiredService<ISteampowerInputService>());
         await direct.SaveManualReadingAsync(12, date, 2, DataType.Power);
         Assert.AreEqual(DbCommandType.UpdatePower, points.Command.CommandType);
         var parameters = points.Command.Parameters!.Cast<DbParameter>().ToDictionary(p => p.ParameterName, p => p.Value);

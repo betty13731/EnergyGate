@@ -8,6 +8,5 @@ public interface ISteampowerWorkspaceService
 {
     Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
         CalculationSnapshot snapshot,
-        bool saveNewArchive = true,
         CancellationToken cancellationToken = default);
 }

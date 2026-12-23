@@ -13,11 +13,13 @@ public class RunCalculationWorkflowRequest(
     string title,
     IReadOnlyList<string> stages,
     SteampowerPeriodPrecheckResult precheck,
+    bool publish,
     Func<ICalculationWorkflowSession, Task> workflow) : AsyncRequestMessage<bool>
 {
     public string Title { get; } = title;
     public IReadOnlyList<string> Stages { get; } = stages;
     public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
+    public bool Publish { get; } = publish;
     public Func<ICalculationWorkflowSession, Task> Workflow { get; } = workflow;
 }
 
@@ -27,11 +29,13 @@ public class RunCalculationWorkflowRequest(
 /// </summary>
 public class SteampowerLoadPeriodRequest(
     ReportPeriod period,
-    SteampowerPeriodPrecheckResult precheck)
+    SteampowerPeriodPrecheckResult precheck,
+    bool publish)
     : AsyncRequestMessage<SteampowerLoadPeriodResult?>
 {
     public ReportPeriod Period { get; } = period;
     public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
+    public bool Publish { get; } = publish;
 }
 
 public class SteampowerPeriodPrecheckRequest(ReportPeriod period)
@@ -58,9 +62,12 @@ public class SteampowerLoadPeriodResult
 {
     public ReportPeriod Period { get; init; } = null!;
     public IReadOnlyList<WorkspaceNodeModel> RawWorkspace { get; init; } = [];
+    public IReadOnlyList<WorkspaceNodeModel> UnifiedWorkspace { get; init; } = [];
     public IReadOnlyList<TemplateNodeModel> Templates { get; init; } = [];
-    public IReadOnlyList<DailyMeasurementModel> DailyMeasurements { get; init; } = [];
+    public IReadOnlyList<DailyMeasurementDto> DailyMeasurements { get; init; } = [];
     public bool HasArchive { get; init; }
+    public DateTime? DateF { get; init; }
+    public bool IsFrozen { get; init; }
     public CalculationStructureChoice StructureChoice { get; init; }
     public bool SaveNewArchive { get; init; }
     public CalculationAuditReport? Audit { get; init; }

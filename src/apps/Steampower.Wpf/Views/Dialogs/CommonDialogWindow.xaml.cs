@@ -45,7 +45,7 @@ public partial class CommonDialogWindow : Window
             if (eventArgs.Key != Key.Escape) return;
             if (viewModel is CalculationWorkflowViewModel workflow)
             {
-                if (!workflow.IsStarted) RequestWorkflowCancellation(workflow);
+                RequestWorkflowCancellation(workflow);
                 eventArgs.Handled = true;
             }
             else if (viewModel.ShowCancelButton)
@@ -60,6 +60,8 @@ public partial class CommonDialogWindow : Window
             if (!viewModel.CanClose)
             {
                 e.Cancel = true;
+                if (viewModel is CalculationWorkflowViewModel runningWorkflow)
+                    RequestWorkflowCancellation(runningWorkflow);
                 return;
             }
 

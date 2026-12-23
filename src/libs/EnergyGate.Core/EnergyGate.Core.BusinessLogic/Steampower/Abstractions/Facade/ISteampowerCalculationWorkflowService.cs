@@ -4,8 +4,7 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 
 namespace EnergyGate.Core.BusinessLogic.Abstractions;
 
-/// <summary>Оркестрирует проверку архива, подтверждения и загрузку расчётных данных.</summary>
-/// <remarks>Не зависит от UI: подтверждения и обновления прогресса предоставляются вызывающей стороной.</remarks>
+/// <summary>Выполняет просмотр или явный расчёт с публикацией и сообщает о ходе операции.</summary>
 public interface ISteampowerCalculationWorkflowService
 {
     Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken);
@@ -14,17 +13,15 @@ public interface ISteampowerCalculationWorkflowService
 
     /// <summary>Запускает сценарий расчёта выбранного периода.</summary>
     /// <param name="period">Нормализованный отчётный период.</param>
-    /// <param name="replaceArchive">Предложить замену архива после расчёта по текущей структуре.</param>
+    /// <param name="publish">Явная команда рассчитать и сохранить результат по выбранной структуре.</param>
     /// <param name="structureChoice">Источник структуры, выбранный пользователем до начала расчёта.</param>
-    /// <param name="confirmAsync">Асинхронный запрос подтверждения; реализацию предоставляет клиент.</param>
     /// <param name="reportProgress">Получатель событий этапов и сообщений сценария.</param>
     /// <param name="cancellationToken">Токен отмены операций бизнес-сервисов.</param>
-    /// <returns>Результат для отображения либо <see langword="null"/>, если пользователь отказался, сценарий остановлен или бизнес-операция завершилась ошибкой.</returns>
+    /// <returns>Результат для отображения либо <see langword="null"/>, если сценарий остановлен или бизнес-операция завершилась ошибкой.</returns>
     Task<SteampowerCalculationWorkflowResult?> RunAsync(
         ReportPeriod period,
-        bool replaceArchive,
+        bool publish,
         CalculationStructureChoice structureChoice,
-        Func<string, string, Task<bool>> confirmAsync,
         Action<SteampowerCalculationProgress> reportProgress,
         CancellationToken cancellationToken = default);
 
@@ -32,9 +29,8 @@ public interface ISteampowerCalculationWorkflowService
     Task<Guid> StartOperationAsync(
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,
-        bool replaceArchive,
+        bool publish,
         CancellationToken cancellationToken = default);
     Task<SteampowerCalculationWorkflowResult?> GetOperationStatusAsync(Guid operationId, CancellationToken cancellationToken = default);
-    Task<bool> ConfirmOperationAsync(Guid operationId, bool accepted, CancellationToken cancellationToken = default);
     Task<bool> CancelOperationAsync(Guid operationId, CancellationToken cancellationToken = default);
 }

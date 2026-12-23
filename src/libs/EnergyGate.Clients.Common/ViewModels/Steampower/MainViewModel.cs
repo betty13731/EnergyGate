@@ -28,6 +28,8 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     private bool unifiedWorkspace;
     private bool isSyncingNavigationSelection;
     private bool hasAttemptedInitialPortLoad;
+    private bool isSyncingPeriodSelection;
+    private bool periodLoadPending;
 
     public void UseUnifiedWorkspace()
     {
@@ -46,7 +48,11 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
     [RelayCommand]
     private void ShowCalculation() => SelectedMainSectionIndex = 1;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RefreshCommand))] [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))] private bool isBusy;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CalculateAndSaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))]
+    private bool isBusy;
     [ObservableProperty] private string status = "Готово";
     [ObservableProperty] private string message = "Готово";
     [ObservableProperty] private DateTime selectedDate;
@@ -210,12 +216,13 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             return Task.CompletedTask;
 
         hasAttemptedInitialLoad = true;
-        return RefreshCoreAsync();
+        return LoadPeriodAsync(publish: false);
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private async Task RefreshAsync()
     {
+        if (IsBusy) return;
         if (SelectedTab == WorkspaceTab.Ports)
         {
             await PortWorkspace.RefreshCommand.ExecuteAsync(null);
@@ -223,16 +230,22 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             return;
         }
 
-        await RefreshCoreAsync();
+        await LoadPeriodAsync(publish: false);
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ArchiveProtectionAction))]
+    [NotifyCanExecuteChangedFor(nameof(CalculateAndSaveCommand))]
     private bool isArchiveFrozen;
 
     [ObservableProperty]
     private bool showArchiveProtection;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArchiveDateText))]
+    private DateTime? archiveDateF;
+
+    public string ArchiveDateText => ArchiveDateF is { } date ? $"Записан {date:dd.MM.yyyy HH:mm:ss}" : string.Empty;
     public string ArchiveProtectionAction => IsArchiveFrozen ? "Архив защищён · Снять защиту" : "Защитить архив";
 
     [RelayCommand]
@@ -246,14 +259,21 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             var frozen = await SendRequestAsync<SetArchiveFrozenRequest, bool>(new(period, !IsArchiveFrozen));
             if (period != Period()) return;
             IsArchiveFrozen = frozen;
-            Message = frozen ? "Архив защищён от изменений." : "Защита снята. Для пересчёта обновите расчёт.";
+            Message = frozen ? "Архив защищён от изменений." : "Защита снята. Доступен расчёт с сохранением.";
         }
         catch (Exception ex) { Message = $"Не удалось изменить защиту архива. {ex.Message}"; }
         finally { IsBusy = false; }
     }
 
-    private async Task RefreshCoreAsync()
+    [RelayCommand(CanExecute = nameof(CanCalculateAndSave))]
+    private Task CalculateAndSaveAsync() => CanCalculateAndSave() ? LoadPeriodAsync(publish: true) : Task.CompletedTask;
+
+    private bool CanCalculateAndSave() => !IsBusy && !IsArchiveFrozen;
+
+    private async Task LoadPeriodAsync(bool publish)
     {
+        if (IsBusy) return;
+        periodLoadPending = false;
         IsBusy = true;
         SteampowerLoadPeriodResult? loadResult = null;
         try
@@ -262,37 +282,65 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
             var period = ReportPeriod.Resolve(SelectedDate, SelectedChoice, today);
             if (!period.IsCompleted(today))
             {
-                Message = "Расчётный период ещё не завершён. Выберите завершённый период.";
+                const string reason = "Расчётный период ещё не завершён. Выберите завершённый период.";
+                Message = publish ? WorkflowCoordinator.FormatFailure(reason) : reason;
                 return;
             }
-            SelectedDate = period.Date;
-            SelectedChoice = period.Choice;
+            isSyncingPeriodSelection = true;
+            try
+            {
+                SelectedDate = period.Date;
+                SelectedChoice = period.Choice;
+            }
+            finally { isSyncingPeriodSelection = false; }
 
             Message = "Проверка доступности серверов и подключений к базам данных...";
             var available = await UpdateDatabaseAvailabilityAsync();
             if (!available)
+            {
+                if (publish) Message = WorkflowCoordinator.FormatFailure(Message);
                 return;
+            }
 
             if (!unifiedWorkspace)
                 await PortWorkspace.RefreshCommand.ExecuteAsync(null);
 
             var precheck = await SendRequestAsync<SteampowerPeriodPrecheckRequest, SteampowerPeriodPrecheckResult>(new SteampowerPeriodPrecheckRequest(period));
-            loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, precheck));
+            if (period != Period()) return;
+
+            SetArchiveAvailability(precheck.HasArchiveInDatabase, precheck.IsFrozen, precheck.DateF);
+            if (publish && precheck.IsFrozen)
+            {
+                Message = WorkflowCoordinator.FormatFailure("архив защищён. Снимите защиту перед пересчётом.");
+                return;
+            }
+
+            if (!publish && !precheck.HasArchiveInDatabase)
+            {
+                SelectedNode = null;
+                loadResult = new SteampowerLoadPeriodResult
+                {
+                    Period = period,
+                    SummaryMessage = "Архива нет. Доступен расчёт по текущей структуре."
+                };
+            }
+            else
+            {
+                loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, precheck, publish));
+            }
             if (loadResult is null)
                 return;
 
-            IsArchiveFrozen = precheck.IsFrozen;
-            ApplyCalculationResult(loadResult);
-            ShowArchiveProtection = loadResult.HasArchive && (loadResult.SaveNewArchive ||
-                loadResult.StructureChoice == CalculationStructureChoice.StoredArchive);
+            if (period != Period()) return;
+            ApplyCalculationResult(loadResult, publish);
             try { await RefreshInputWorkspaceAsync(period); }
-            catch (Exception exception) { Message = $"Не удалось загрузить ввод данных: {exception.Message}"; }
+            catch (Exception exception) { Message = $"{loadResult.SummaryMessage} Не удалось загрузить ввод данных: {exception.Message}"; }
         }
         catch (Exception exception)
         {
-            Message = loadResult is null
-                ? $"Ошибка проверки подключения или запуска формирования расчёта: {exception.Message}"
-                : $"Ошибка формирования расчёта: {exception.Message}";
+            Message = loadResult is not null && publish
+                ? $"{loadResult.SummaryMessage} Не удалось обновить экран: {exception.Message}"
+                : publish ? WorkflowCoordinator.FormatFailure(exception.Message) : $"Ошибка открытия архива: {exception.Message}";
         }
         finally { IsBusy = false; }
     }
@@ -322,7 +370,7 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
         else InputNodes = nodes;
     }
 
-    private void ApplyCalculationResult(SteampowerLoadPeriodResult result)
+    private void ApplyCalculationResult(SteampowerLoadPeriodResult result, bool publish)
     {
         var dailyMeasurements = result.DailyMeasurements.Select(model => new DailyMeasurementViewModel(model)).ToList();
         Message = "Формирование узлов рабочего пространства...";
@@ -333,10 +381,12 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
         if (result.SaveNewArchive && result.Audit is { ArchiveFound: true })
             status += " | сверка с архивом до замены";
-        SetArchiveAvailability(result.HasArchive);
+        if (publish && !result.SaveNewArchive)
+            status += " | расчёт без сохранения";
+        SetArchiveAvailability(result.HasArchive, result.IsFrozen, result.DateF);
         Message = "Подготовка наборов данных для представлений...";
         AllNodes = tree.AllNodes;
-        LoadUnifiedTree(result.RawWorkspace, tree.PointNodes, result.Audit, result.SaveNewArchive);
+        LoadUnifiedTree(result.UnifiedWorkspace, tree.PointNodes, result.Audit, result.SaveNewArchive);
         PointNodes = tree.PointNodes;
         ReportNodes = tree.ReportNodes;
         TotalNodes = tree.TotalNodes;
@@ -355,8 +405,24 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     private bool CanRefresh() => !IsBusy
         && (SelectedTab != WorkspaceTab.Ports || PortWorkspace.RefreshCommand.CanExecute(null));
 
-    partial void OnSelectedDateChanged(DateTime value)
-    {         SetArchiveAvailability(false);
+    partial void OnSelectedDateChanged(DateTime value) => OnPeriodSelectionChanged();
+
+    partial void OnSelectedChoiceChanged(ArchivePeriod value) => OnPeriodSelectionChanged();
+
+    private void OnPeriodSelectionChanged()
+    {
+        if (isSyncingPeriodSelection) return;
+        SetArchiveAvailability(false);
+        periodLoadPending = hasAttemptedInitialLoad;
+        if (periodLoadPending && !IsBusy)
+            _ = LoadChangedPeriodAsync();
+    }
+
+    private async Task LoadChangedPeriodAsync()
+    {
+        await Task.Yield();
+        if (periodLoadPending && !IsBusy)
+            await LoadPeriodAsync(publish: false);
     }
 
     partial void OnSelectedMainSectionIndexChanged(int value)
@@ -435,8 +501,10 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
     partial void OnIsBusyChanged(bool value)
     {
-        if (!value)
-            TryLoadPortWorkspaceOnce();
+        if (value) return;
+        TryLoadPortWorkspaceOnce();
+        if (periodLoadPending)
+            _ = LoadChangedPeriodAsync();
     }
 
     private void TryLoadPortWorkspaceOnce()
@@ -454,16 +522,12 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
         await PortWorkspace.RefreshCommand.ExecuteAsync(null);
         PortWorkspace.CheckAvailabilityCommand.Execute(null);
     }
-    partial void OnSelectedChoiceChanged(ArchivePeriod value) => SetArchiveAvailability(false);
-
-    private void SetArchiveAvailability(bool available)
+    private void SetArchiveAvailability(bool available, bool frozen = false, DateTime? dateF = null)
     {
         HasArchiveForSelectedPeriod = available;
-        if (!available)
-        {
-            ShowArchiveProtection = false;
-            IsArchiveFrozen = false;
-        }
+        ShowArchiveProtection = available;
+        IsArchiveFrozen = available && frozen;
+        ArchiveDateF = available ? dateF : null;
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]

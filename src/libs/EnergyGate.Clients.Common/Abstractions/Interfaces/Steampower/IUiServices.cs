@@ -17,23 +17,23 @@ public interface IReportExportService
     void ExportTemplate(string filePath, string sheetName, IEnumerable<NodeViewModel> nodes);
 }
 
-/// <summary>Проводит диалоговый workflow этапов расчета, подтверждений и сообщений.</summary>
+/// <summary>Показывает выбор структуры, ход расчёта и общие сообщения.</summary>
 public interface ICalculationWorkflowDialogService
 {
-    Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow);
+    Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, bool publish, Func<ICalculationWorkflowSession, Task> workflow);
     Task<bool> ConfirmAsync(string title, string message);
     Task ShowInformationAsync(string title, string message);
     Task ShowWarningAsync(string title, string message);
 }
 
-/// <summary>Передает бизнес-сценарию выборы, подтверждения и ход расчета из UI.</summary>
+/// <summary>Передаёт выбор структуры, отмену и ход расчёта.</summary>
 public interface ICalculationWorkflowSession
 {
     CalculationStructureChoice StructureChoice { get; }
+    CancellationToken CancellationToken { get; }
     void StartStage(string name);
     void CompleteStage(string details);
     void FailStage(string details);
-    Task<bool> ConfirmAsync(string title, string message);
     void Stop(string message);
     void Complete();
 }

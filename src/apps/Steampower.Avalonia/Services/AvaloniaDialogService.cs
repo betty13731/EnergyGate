@@ -75,10 +75,10 @@ public class AvaloniaDialogService : IReportExportDialogService
         return await ShowViewModelAsync(editor) == true ? editor.Edit : null;
     }
 
-    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, Func<ICalculationWorkflowSession, Task> workflow)
+    public async Task RunAsync(string title, IReadOnlyList<string> stages, SteampowerPeriodPrecheckResult precheck, bool publish, Func<ICalculationWorkflowSession, Task> workflow)
     {
         var synchronizationContext = new AvaloniaUiSynchronizationContext();
-        var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, workflow, synchronizationContext);
+        var viewModel = new CalculationWorkflowViewModel(title, stages, precheck, publish, workflow, synchronizationContext);
         var window = new Views.Dialogs.CommonDialogWindow(viewModel);
         var dialogTask = window.ShowDialog<bool?>(Owner);
         try

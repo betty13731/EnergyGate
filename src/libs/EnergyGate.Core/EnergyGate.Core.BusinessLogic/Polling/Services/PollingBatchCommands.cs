@@ -6,6 +6,8 @@ using EnergyGate.Common.Enums;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
+public record ManualReadingInput(int Id, DateTime Date, double Value, DataType Data);
+
 public static class PollingBatchCommands
 {
     public static DbCommandType ManualCommandType(DataType data) => data switch
@@ -28,31 +30,50 @@ public static class PollingBatchCommands
 
     private static IDbCommandContext CreateManualReading(DevicePollingResult reading)
     {
+        var input = ParseManualReading(reading);
+        return CreateManualReading(ManualCommandType(input.Data), input.Id, input.Date, input.Value);
+    }
+
+    public static ManualReadingInput ParseManualReading(DevicePollingResult reading)
+    {
+        var data = reading.CommandType switch
+        {
+            DbCommandType.UpdatePower => DataType.Power,
+            DbCommandType.UpdateEnergy => DataType.Energy,
+            _ => throw new ArgumentException("Укажите команду ручного ввода Power или Energy.", nameof(reading))
+        };
         var parameters = reading.Parameters;
         if (parameters.ValueKind != JsonValueKind.Object || parameters.EnumerateObject().Count() != 3
-            || !parameters.GetProperty("@id").TryGetInt32(out var id)
-            || !parameters.GetProperty("@date").TryGetDateTime(out var date)
-            || !parameters.GetProperty("@data0").TryGetDouble(out var value))
+            || !parameters.TryGetProperty("@id", out var idProperty) || !idProperty.TryGetInt32(out var id)
+            || !parameters.TryGetProperty("@date", out var dateProperty) || !dateProperty.TryGetDateTime(out var date)
+            || !parameters.TryGetProperty("@data0", out var valueProperty) || !valueProperty.TryGetDouble(out var value))
             throw new ArgumentException("Укажите ID точки, дату и числовое показание.");
-        if (reading.CommandType == DbCommandType.UpdateEnergy && !ReportPeriod.IsEnergyInputDate(date))
-            throw new ArgumentException("Для Energy укажите границу периода в 23:56:00.");
-        if (reading.CommandType == DbCommandType.UpdatePower && (date != date.Date || date.Day is not (1 or 11 or 21)))
-            throw new ArgumentException("Укажите начало декады — 1, 11 или 21 число без времени.");
 
-        return CreateManualReading(reading.CommandType, id, date, value);
+        ValidateManualReading(reading.CommandType, id, date, value);
+        return new ManualReadingInput(id, date, value, data);
     }
 
     internal static IDbCommandContext CreateManualReading(DbCommandType command, int id, DateTime date, double value)
     {
-        if (id <= 0 || date == default || !double.IsFinite(value))
-            throw new ArgumentException("Укажите положительный ID точки, дату и конечное числовое показание.");
-
+        ValidateManualReading(command, id, date, value);
         return new DbCommandContext(command, new Dictionary<string, object>
         {
             ["@id"] = id,
             ["@date"] = date,
             ["@data0"] = value
         });
+    }
+
+    private static void ValidateManualReading(DbCommandType command, int id, DateTime date, double value)
+    {
+        if (command is not (DbCommandType.UpdatePower or DbCommandType.UpdateEnergy))
+            throw new ArgumentOutOfRangeException(nameof(command), command, "Unsupported manual command type.");
+        if (id <= 0 || date == default || !double.IsFinite(value))
+            throw new ArgumentException("Укажите положительный ID точки, дату и конечное числовое показание.");
+        if (command == DbCommandType.UpdateEnergy && !ReportPeriod.IsEnergyInputDate(date))
+            throw new ArgumentException("Для Energy укажите границу периода в 23:56:00.");
+        if (command == DbCommandType.UpdatePower && (date != date.Date || date.Day is not (1 or 11 or 21)))
+            throw new ArgumentException("Укажите начало декады — 1, 11 или 21 число без времени.");
     }
 
     private static IDbCommandContext ToDbCommand(DevicePollingResult result)

@@ -11,6 +11,28 @@ namespace EnergyGate.Clients.Common.Tests;
 public class SteampowerDailyMeasurementServiceTests
 {
     [TestMethod]
+    public void DailyMeasurements_PreserveZeroKlfAndDefaultOnlyMissingValues()
+    {
+        var powerWithZero = new DailyMeasurementDto
+        {
+            Data = DataType.Power, PowerValue = 12, StartValue = 2, EndValue = 7, Klf = 0
+        };
+        var energyWithZero = new DailyMeasurementDto
+        {
+            Data = DataType.Energy, StartValue = 2, EndValue = 7, Klf = 0
+        };
+        var powerWithoutKlf = new DailyMeasurementDto { Data = DataType.Power, PowerValue = 12 };
+        var energyWithoutKlf = new DailyMeasurementDto { Data = DataType.Energy, StartValue = 2, EndValue = 7 };
+
+        Assert.AreEqual(0d, powerWithZero.KlfConsumption);
+        Assert.AreEqual(0d, powerWithZero.AccountingValue);
+        Assert.AreEqual(0d, energyWithZero.KlfConsumption);
+        Assert.AreEqual(0d, energyWithZero.AccountingValue);
+        Assert.AreEqual(12d, powerWithoutKlf.AccountingValue);
+        Assert.AreEqual(5d, energyWithoutKlf.AccountingValue);
+    }
+
+    [TestMethod]
     public async Task Snapshot_EmptyReadingsReturnNoRows()
     {
         var snapshot = Snapshot(new ReportPeriod(new DateTime(2026, 2, 10), ArchivePeriod.FirstDecade), []);

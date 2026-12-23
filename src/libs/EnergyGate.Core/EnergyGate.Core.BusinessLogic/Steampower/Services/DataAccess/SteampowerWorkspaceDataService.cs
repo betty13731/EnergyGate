@@ -82,12 +82,15 @@ public class SteampowerWorkspaceDataService(
         CalculationStructureChoice structureChoice,
         CancellationToken cancellationToken = default)
     {
-        var frozen = await archiveDataService.GetArchiveProtectionAsync(period.Choice, period.Date, cancellationToken);
-        if (frozen == true && structureChoice != CalculationStructureChoice.StoredArchive)
+        var header = await archiveDataService.GetArchiveHeaderAsync(period.Choice, period.Date, cancellationToken);
+        if (header?.IsFrozen == true && structureChoice != CalculationStructureChoice.StoredArchive)
             throw new ArchiveFrozenException();
-        var archiveFound = frozen.HasValue;
-        var snapshot = new CalculationSnapshot(period, structureChoice, archiveFound) { IsFrozen = frozen == true };
-        if (!archiveFound) return snapshot;
+        var snapshot = new CalculationSnapshot(period, structureChoice, header.HasValue)
+        {
+            IsFrozen = header?.IsFrozen == true,
+            DateF = header?.DateF
+        };
+        if (!header.HasValue) return snapshot;
 
         snapshot.ArchivedWorkspace = await LoadArchivedTreeAsync(period, cancellationToken);
         snapshot.DevicePoints = await LoadDevicePointsAsync(cancellationToken);

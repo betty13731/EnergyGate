@@ -7,71 +7,49 @@ using MeasurementNode = EnergyGate.Core.BusinessLogic.Contracts.MeasurementNodeD
 namespace EnergyGate.Core.BusinessLogic.Services;
 
 public class SteampowerWorkspaceService(
-    IArchiveSnapshotService archiveSnapshotService,
     ISteampowerWorkspaceDataService workspaceDataService,
     IArchivedWorkspaceRecalculationService archivedWorkspaceRecalculationService) : ISteampowerWorkspaceService
 {
-    public async Task<(IReadOnlyList<MeasurementNode> Workspace, IReadOnlyList<MeasurementNode> Templates)> LoadWorkspaceDataFromSnapshotAsync(
+    public Task<(IReadOnlyList<MeasurementNode> Workspace, IReadOnlyList<MeasurementNode> Templates)> LoadWorkspaceDataFromSnapshotAsync(
         CalculationSnapshot snapshot,
-        bool saveNewArchive,
         CancellationToken cancellationToken = default)
     {
-        try
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!snapshot.MeasurementsLoaded)
+            throw new InvalidOperationException("Входные показания расчётного запуска не загружены.");
+
+        var period = snapshot.Period;
+        var structureChoice = snapshot.StructureChoice;
+        var templates = snapshot.Templates.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
+        var points = snapshot.DevicePoints;
+        List<MeasurementNode> workspace;
+
+        if (structureChoice == CalculationStructureChoice.StoredArchive)
         {
-            if (!snapshot.MeasurementsLoaded)
-                throw new InvalidOperationException("Входные показания расчётного запуска не загружены.");
-
-            var period = snapshot.Period;
-            var structureChoice = snapshot.StructureChoice;
-            var archived = snapshot.ArchiveFound && structureChoice != CalculationStructureChoice.CurrentTree;
-            var recalculateArchived = structureChoice != CalculationStructureChoice.StoredArchive;
-            var templates = snapshot.Templates.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
-            var points = snapshot.DevicePoints;
-            List<MeasurementNode> workspace;
-
-            if (archived && !recalculateArchived)
-            {
-                workspace = snapshot.ArchivedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
-                workspaceDataService.ApplyCurrentPointNamesToArchivedTemplates(points, workspace);
-                workspaceDataService.LoadDeviceOrder(points, workspace);
-                CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
-                return (workspace, templates);
-            }
-
-            if (archived)
-            {
-                var alreadyReconciled = snapshot.Reconciliation is not null;
-                var reconciliation = archivedWorkspaceRecalculationService.Reconcile(snapshot);
-                var hasPointChanges = reconciliation.PointStateChanges.Any(row => row.IsDifference);
-                workspace = hasPointChanges || reconciliation.HasCalculationChanges
-                    ? reconciliation.CalculatedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList()
-                    : snapshot.ArchivedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
-                if (!alreadyReconciled && (hasPointChanges || reconciliation.HasCalculationChanges))
-                    workspaceDataService.ApplyCurrentPointNamesToArchivedTemplates(points, workspace);
-                workspaceDataService.LoadDeviceOrder(points, workspace);
-                CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
-            }
-            else
-            {
-                workspace = (snapshot.CurrentWorkspace
-                    ?? throw new InvalidOperationException("Текущая структура расчётного запуска не загружена."))
-                    .Select(SteampowerWorkspaceMapper.CloneNode).ToList();
-                workspaceDataService.LoadDeviceMetadata(points, workspace);
-                workspaceDataService.LoadCurrentPointDataFromSnapshot(workspace, period, snapshot);
-                CalculationEngine.ApplyDerivedValues(workspace);
-            }
-
-            if (!archived && saveNewArchive)
-            {
-                await archiveSnapshotService.SaveArchiveSnapshotAsync(workspace, period, cancellationToken);
-            }
-
-            return (workspace, templates);
+            workspace = snapshot.ArchivedWorkspace.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
+            workspaceDataService.ApplyCurrentPointNamesToArchivedTemplates(points, workspace);
         }
-        catch (Exception exception) when (DatabaseExceptionHelper.IsDatabaseException(exception))
+        else if (structureChoice == CalculationStructureChoice.ArchivedTree)
         {
-            throw new InvalidOperationException(
-                "Не удалось загрузить рабочее пространство Steampower из базы данных.", exception);
+            var calculated = archivedWorkspaceRecalculationService.Reconcile(snapshot).CalculatedWorkspace;
+            workspace = calculated.Select(SteampowerWorkspaceMapper.CloneNode).ToList();
         }
+        else
+        {
+            workspace = (snapshot.CurrentWorkspace
+                ?? throw new InvalidOperationException("Текущая структура расчётного запуска не загружена."))
+                .Select(SteampowerWorkspaceMapper.CloneNode).ToList();
+            workspaceDataService.LoadDeviceMetadata(points, workspace);
+            workspaceDataService.LoadCurrentPointDataFromSnapshot(workspace, period, snapshot);
+            CalculationEngine.ApplyDerivedValues(workspace);
+        }
+
+        if (structureChoice != CalculationStructureChoice.CurrentTree)
+        {
+            workspaceDataService.LoadDeviceOrder(points, workspace);
+            CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
+        }
+
+        return Task.FromResult<(IReadOnlyList<MeasurementNode>, IReadOnlyList<MeasurementNode>)>((workspace, templates));
     }
 }

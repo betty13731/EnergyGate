@@ -87,26 +87,11 @@ EnergyGate.Core.BusinessLogic/
 
 **Перечисления EnergyGate централизованы** в `EnergyGate.Common/Enums/Enums.cs`; типы, принадлежащие сторонним библиотекам, остаются в своих проектах.
 
-Физический опрос остаётся в клиенте. Console и Avalonia 12 выбирают `Data:Mode=Direct` (по умолчанию) или `Data:Mode=WebApi`. В режиме WebApi клиент подключается к `WebService:BaseUrl` (по умолчанию `http://127.0.0.1:5080`). Таймаут задаётся через `WebService:TimeoutSeconds` (по умолчанию 30 секунд). См. [план клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md) и [инструкцию Docker](docker/webservice/README.md).
-│   ├── Steampower.Wpf/                 # Steampower, WPF
-│   └── Steampower.Settings/            # настройки Steampower.Wpf и WebService
-├── src/libs/
-│   ├── EnergyGate.Common/               # общие настройки, перечисления и контракты
-│   ├── EnergyGate.Clients.Common/       # общие сервисы и ViewModel клиентов
-│   ├── EnergyGate.Clients.Common.Tests/ # тесты опроса, расчётов, дневных измерений и workflow
-│   ├── EnergyGate.Clients.Common.Avalonia/ # Avalonia-специфичная часть клиентов
-│   ├── EnergyGate.Core/                 # домен, доступ к данным, бизнес-логика
-│   ├── EnergyGate.DeviceFactory/        # соединения, драйверы и опрос приборов
-│   └── EFCore.MySql/                    # локальный EF Core provider для MySQL
-├── docker/mysql/                        # локальная MySQL для разработки
-└── Пояснительная_записка_Steampower.Wpf.md
-```
-
-В solution включено 13 проектов. Папка `Steampower.Settings` содержит настройки WPF и WebService, но не является отдельным проектом. WPF-клиент мониторинга `EnergyGate.Apps.Wpf` в текущий solution не входит; поддерживаемый WPF-клиент в нём — `Steampower.Wpf`. Имена проектов намеренно сохраняют существующее в репозитории написание `Domen` для доменной библиотеки.
+Физический опрос остаётся в клиенте. Console и Avalonia 12 выбирают `Data:Mode=Direct` (по умолчанию) или `Data:Mode=WebApi`. В режиме WebApi клиент подключается к `WebService:BaseUrl` (по умолчанию `http://127.0.0.1:5080`). Таймаут задаётся через `WebService:TimeoutSeconds` (по умолчанию 30 секунд). См. [архитектуру WebAPI](EnergyGate.WebArchitecture.Plan.md) и [инструкцию Docker](docker/webservice/README.md).
 
 ## Конфигурация и безопасность
 
-Проекты используют конфигурацию из JSON и переменных среды. Общие клиенты загружают `appsettings.json`, необязательный `appsettings.Local.json` и переменные среды; локальные файлы предназначены для разработки и не должны попадать в репозиторий. Для Steampower файлы WPF находятся в `src\apps\Steampower.Settings`, а файлы Avalonia в `src\apps\Steampower.Avalonia`. В Development оба читают показания из `askpe`. WPF работает с архивами `askpe` через порт 8088, Avalonia с архивами `askpe1` через порт 8089. Другие приложения имеют собственные конфигурационные файлы.
+Проекты используют конфигурацию из JSON и переменных среды; Общие клиенты загружают `appsettings.json`, необязательный `appsettings.Local.json` и переменные среды; локальные файлы предназначены для разработки и не должны попадать в репозиторий. Для Steampower файлы WPF находятся в `src\apps\Steampower.Settings`, а файлы Avalonia в `src\apps\Steampower.Avalonia`. В Development оба читают показания из `askpe`. WPF работает с архивами `askpe` через порт 8088, Avalonia с архивами `askpe1` через порт 8089. Другие приложения имеют собственные конфигурационные файлы.
 
 Основные разделы настроек:
 
@@ -177,7 +162,7 @@ WPF-клиент `Steampower.Wpf` предназначен для Windows. Дл�
 ## Полезные документы
 
 - [Пояснительная записка Steampower](Пояснительная_записка_Steampower.Wpf.md) — алгоритмы расчета, периоды, дневная расшифровка и особенности клиентов.
-- [Единый план клиентского опроса и HTTP backend](EnergyGate.WebArchitecture.Plan.md) — текущее решение по границам опроса, статус gateway и общий порядок реализации WebAPI.
+- [Архитектура WebAPI](EnergyGate.WebArchitecture.Plan.md) — границы опроса, режимы Direct/WebApi, маршруты и ограничения.
 - [Локальный MySQL через Docker](docker/mysql/README.md) — запуск тестовой БД для разработки.
 - [EnergyGate WebService через Docker и Nginx](docker/webservice/README.md) — запуск HTTP-сервиса за reverse proxy.
 - [Steampower Avalonia](src/apps/Steampower.Avalonia/README.md) — заметки по отдельному Avalonia-клиенту.
