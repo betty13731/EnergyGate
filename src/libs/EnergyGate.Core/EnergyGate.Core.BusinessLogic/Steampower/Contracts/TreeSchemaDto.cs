@@ -11,7 +11,7 @@ public class TreeSchemaDto
     public string Name { get; set; } = string.Empty;
     public ObjectType Type { get; set; } = ObjectType.Object;
     public int? Parent { get; set; }
-    public string? Sign { get; set; }
+    public TreeSign Sign { get; set; }
     public int? TypeId { get; set; }
     public int? TypeIdT { get; set; }
     public DocumentType DocId { get; set; } = DocumentType.BalanceTemplate;

@@ -5,7 +5,6 @@ using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Common.Enums;
-using EnergyGate.Core.BusinessLogic.Abstractions;
 using EnergyGate.Core.Domen.Contracts;
 using EnergyGate.Clients.Common.Messages.Steampower;
 
@@ -16,8 +15,7 @@ namespace EnergyGate.Clients.Common.Services.Steampower;
 /// Сервис не выполняет расчёты: он только передаёт команды и маппит результат.
 /// </summary>
 public class ClientService(
-    IDataGateway gateway,
-    ISteampowerCalculationWorkflowService calculationWorkflowService) : IClientService
+    IDataGateway gateway) : IClientService
 {
     public SteampowerLoadPeriodResult MapCalculationWorkflowResult(ReportPeriod period, SteampowerCalculationWorkflowResult result, string summaryMessage) =>
         ClientMapper.MapCalculationWorkflowResult(period, result, summaryMessage);
@@ -37,15 +35,12 @@ public class ClientService(
     public Task ApplyPortCoordinatesAsync(int portId, PortCoordinatesAction action, SchematicPortCoordinates? coordinates, CancellationToken cancellationToken = default) =>
         gateway.VirtualPorts.ApplyPortCoordinatesAsync(portId, action, coordinates, cancellationToken);
 
-    public Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default) =>
-        calculationWorkflowService.PrecheckPeriodAsync(period, cancellationToken);
-
     public async Task<TemplateNodeModel?> CreateTemplateNodeAsync(DocumentType documentType, int parentId, int? sourceNodeId, string name, ObjectType type, string sign, int? typeId, int? typeIdT, double? koe, string? code1C = null, CancellationToken ct = default)
     {
         var result = await gateway.TreeSchema.CreateAsync(new CreateTreeSchemaDto
         {
             DocId = documentType, ParentId = parentId, SourceNodeId = sourceNodeId, Name = name, Type = type,
-            Sign = sign switch { "+" => "in", "-" => "out", "__" => "spr", _ => string.Empty },
+            Sign = sign.ToTreeSign(),
             TypeId = typeId, TypeIdT = typeIdT, Koe = koe, Kod1C = string.IsNullOrWhiteSpace(code1C) ? null : code1C
         }, ct);
         return ClientMapper.ToTemplateModel(new MeasurementNodeDto
@@ -61,7 +56,7 @@ public class ClientService(
         var result = await gateway.TreeSchema.UpdateAsync(new UpdateTreeSchemaDto
         {
             DocId = node.DocId, Id = node.Id, ParentId = node.ParentId, Name = node.Name, Type = node.Type,
-            Sign = node.Sign switch { "+" => "in", "-" => "out", "__" => "spr", _ => null },
+            Sign = node.Sign.ToTreeSign(),
             TypeId = node.TypeId == 0 ? null : node.TypeId, TypeIdT = node.TypeIdT == 0 ? null : node.TypeIdT, Koe = node.Koe,
             Tag = node.Tag, IsChart = current.IsChart, Kod1C = string.IsNullOrWhiteSpace(node.Code1C) ? null : node.Code1C
         }, ct);
@@ -73,7 +68,7 @@ public class ClientService(
         (await gateway.TreeSchema.GetChildrenAsync(documentType, parentId, ct)).Select(item => ClientMapper.ToTemplateModel(new MeasurementNodeDto
         {
             Id = item.Id, ParentId = item.Parent ?? 0, DocId = item.DocId, Name = item.Name, Type = item.Type,
-            TypeId = item.TypeId ?? 0, TypeIdT = item.TypeIdT ?? 0, Sign = ClientMapper.ToDisplaySign(item.Sign),
+            TypeId = item.TypeId ?? 0, TypeIdT = item.TypeIdT ?? 0, Sign = item.Sign.ToDisplaySign(),
             Code1C = item.Kod1C ?? string.Empty, Koe = item.Koe
         })).ToList();
     public Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken ct = default) =>

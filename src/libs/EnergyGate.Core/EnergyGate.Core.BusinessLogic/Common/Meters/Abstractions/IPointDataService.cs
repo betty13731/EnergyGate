@@ -8,20 +8,6 @@ namespace EnergyGate.Core.BusinessLogic.Abstractions;
 public interface IPointDataService
 {
     Task<IEnumerable<(int id, DateTime date)>> GetLastPowerDates(CancellationToken Cancel = default);
-    Task<IReadOnlyList<PowerReadingDto>> GetPowerReadingsAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime fromInclusive,
-        DateTime toExclusive,
-        CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<EnergyReadingDto>> GetEnergyReadingsAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime fromInclusive,
-        DateTime toExclusive,
-        CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsBeforeAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime beforeExclusive,
-        CancellationToken cancellationToken = default);
     Task<CalculationReadings> LoadCalculationRunReadingsAsync(
         IReadOnlyCollection<int> powerPointIds,
         IReadOnlyCollection<int> energyPointIds,

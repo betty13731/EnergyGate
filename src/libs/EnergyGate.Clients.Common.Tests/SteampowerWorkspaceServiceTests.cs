@@ -35,6 +35,32 @@ public class SteampowerWorkspaceServiceTests
         Assert.AreEqual(1, workspaceData.PointDataLoadCount);
     }
 
+    [TestMethod]
+    public async Task LoadWorkspaceDataFromSnapshotAsync_CanSkipConventionalDerivedValues()
+    {
+        var workspace = new List<MeasurementNodeDto>
+        {
+            new() { Id = 36, Type = ObjectType.Point, DocId = DocumentType.Points,
+                Accounting = 100, Coefficient = 1.2 },
+            new() { Id = 21, ParentId = 1, Type = ObjectType.Point, DocId = DocumentType.BalanceTemplate,
+                TypeId = 36, Sign = "+", Koe = 2 }
+        };
+        var workspaceData = new RecordingWorkspaceDataService(workspace, []);
+        var service = new SteampowerWorkspaceService(
+            workspaceData,
+            new UnusedArchivedWorkspaceRecalculationService());
+        var snapshot = await workspaceData.CreateCalculationRunSnapshotAsync(
+            new ReportPeriod(new DateTime(2026, 12, 20), ArchivePeriod.SecondDecade),
+            CalculationStructureChoice.CurrentTree);
+
+        var conventional = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot);
+        var raw = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot, applyConventionalCalculation: false);
+
+        Assert.AreEqual(240d, conventional.Workspace.Single(node => node.Id == 21).ApPPlus);
+        Assert.IsNull(raw.Workspace.Single(node => node.Id == 21).ApPPlus);
+        Assert.AreEqual(100d, raw.Workspace.Single(node => node.Id == 36).Accounting);
+    }
+
     private sealed class RecordingWorkspaceDataService(
         List<MeasurementNodeDto> workspace,
         List<MeasurementNodeDto> templates) : ISteampowerWorkspaceDataService

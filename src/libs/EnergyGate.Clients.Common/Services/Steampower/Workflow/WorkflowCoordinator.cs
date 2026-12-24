@@ -38,7 +38,8 @@ public class WorkflowCoordinator
             request.Reply(_calculationWorkflowService.PrecheckPeriodAsync(request.Period)));
 
         _messenger.Register<SteampowerLoadPeriodRequest>(this, (_, request) =>
-            request.Reply(ExecutePeriodLoadAsync(request.Period, request.Precheck, request.Publish)));
+            request.Reply(ExecutePeriodLoadAsync(request.Period, request.Precheck, request.Publish,
+                request.UnifiedCalculation)));
 
         _messenger.Register<CheckDatabaseAvailabilityRequest>(this, (_, request) =>
             request.Reply(_businessService.CheckDatabaseAvailabilityAsync()));
@@ -110,26 +111,31 @@ public class WorkflowCoordinator
     public async Task<SteampowerLoadPeriodResult?> ExecutePeriodLoadAsync(
         ReportPeriod period,
         SteampowerPeriodPrecheckResult precheck,
-        bool publish)
+        bool publish,
+        bool unifiedCalculation = false)
     {
         SteampowerCalculationWorkflowResult? workflowResult = null;
+        var operationPublishes = publish;
 
         await _workflowDialogService.RunAsync(
-            $"{(publish ? "Расчёт и сохранение" : "Открытие архива")}: {period.Label} {period.Date:yyyy-MM-dd}",
+            $"{(publish && precheck.HasArchiveInDatabase ? "Выбор действия" : publish ? "Расчёт и сохранение" : "Открытие архива")}: {period.Label} {period.Date:yyyy-MM-dd}",
             _calculationWorkflowService.Stages,
             precheck,
             publish,
             async session =>
             {
-                var progressSession = new ReportingWorkflowSession(session, _messenger, _calculationWorkflowService.Stages, publish);
+                operationPublishes = publish && session.StructureChoice != CalculationStructureChoice.StoredArchive;
+                var progressSession = new ReportingWorkflowSession(
+                    session, _messenger, _calculationWorkflowService.Stages, operationPublishes);
                 try
                 {
                     workflowResult = await _calculationWorkflowService.RunAsync(
                         period,
-                        publish,
+                        operationPublishes,
                         session.StructureChoice,
                         progressSession.ReportProgress,
-                        session.CancellationToken);
+                        session.CancellationToken,
+                        unifiedCalculation);
                 }
                 catch (OperationCanceledException) when (session.CancellationToken.IsCancellationRequested)
                 {
@@ -145,7 +151,8 @@ public class WorkflowCoordinator
         if (workflowResult is null)
             return null;
 
-        return _businessService.MapCalculationWorkflowResult(period, workflowResult, GetSummaryMessage(workflowResult, publish));
+        return _businessService.MapCalculationWorkflowResult(period, workflowResult,
+            GetSummaryMessage(workflowResult, operationPublishes));
     }
 
     internal static string FormatFailure(string details) => details.StartsWith("Отказ —", StringComparison.Ordinal)
@@ -165,9 +172,9 @@ public class WorkflowCoordinator
 
         return result.ErrorMessage ?? (result switch
         {
-            { Differences: > 0 } => "Обнаружены расхождения; сохранённый архив показан без пересчёта.",
-            { Warnings: > 0 } => $"Архивный расчёт открыт без пересчёта; предупреждений по данным точек: {result.Warnings}.",
-            _ => "Сохранённый архив совпадает с текущими данными и открыт без пересчёта."
+            { Differences: > 0 } => "Сохранённый расчёт открыт. Обнаружены расхождения.",
+            { Warnings: > 0 } => $"Сохранённый расчёт открыт. Предупреждений по данным точек: {result.Warnings}.",
+            _ => "Сохранённый расчёт открыт. Расхождений нет."
         });
     }
 

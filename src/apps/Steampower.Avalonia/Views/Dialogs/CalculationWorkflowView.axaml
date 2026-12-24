@@ -27,7 +27,7 @@
             </ScrollViewer>
         </Border>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button IsDefault="True" Content="Рассчитать и сохранить" Padding="8,2" Height="34"
+            <Button IsDefault="True" Content="{CompiledBinding StartActionText}" Padding="8,2" Height="34"
                     Command="{CompiledBinding StartCommand}"
                     IsEnabled="{CompiledBinding CanBegin}" IsVisible="{CompiledBinding CanStart}" />
             <Button IsCancel="True" Width="36" Height="34" Padding="7" Command="{CompiledBinding CancelWorkflowCommand}"

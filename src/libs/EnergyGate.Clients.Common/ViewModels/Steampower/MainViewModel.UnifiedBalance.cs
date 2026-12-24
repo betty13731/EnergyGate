@@ -45,29 +45,42 @@ public partial class MainViewModel
     }
 
     private void LoadUnifiedTree(IReadOnlyList<WorkspaceNodeModel> calculatedWorkspace,
-        IReadOnlyList<WorkspaceNodeViewModel> points, EnergyGate.Core.BusinessLogic.Contracts.CalculationAuditReport? audit, bool saved)
+        IReadOnlyList<WorkspaceNodeViewModel> points,
+        EnergyGate.Core.BusinessLogic.Contracts.CalculationAuditReport? audit,
+        bool hasArchive,
+        bool publish,
+        bool saved)
     {
         if (calculatedWorkspace.Count == 0)
         {
             OnlyUnifiedAuditChanges = false;
             unifiedNodes = [];
             UnifiedRows = [];
-            UnifiedStatus = string.Empty;
-            Points.ApplyAudit(points, audit, saved, []);
+            UnifiedStatus = hasArchive
+                ? "Архив не содержит единого расчётного дерева."
+                : "Архива нет. Выполните расчёт, чтобы создать его.";
+            Points.ApplyAudit(points, audit, saved, unifiedWorkspace ? [] : AllNodes.Except(points).ToList());
             return;
         }
 
         var models = calculatedWorkspace;
         var missing = models.Count(n => n.Type == EnergyGate.Common.Enums.ObjectType.Point && n.Ap == null);
-        UnifiedStatus = missing == 0 ? "Проект единого баланса • без записи в архив"
-            : $"Предварительный расчёт • строк точек без данных: {missing}. Итоги могут быть неполными.";
+        UnifiedStatus = saved
+            ? "Расчёт сохранён в архив."
+            : publish
+                ? "Расчёт выполнен, архив не изменён."
+                : hasArchive
+                    ? "Расчёт загружен из архива."
+                    : "Расчёт ещё не сохранён.";
+        if (missing > 0)
+            UnifiedStatus += $" Строк точек без данных: {missing}. Итоги могут быть неполными.";
         OnlyUnifiedAuditChanges = false;
         unifiedNodes = WorkspaceTreeBuilder.Build(models).AllNodes;
         var auditNodes = unifiedWorkspace ? unifiedNodes : unifiedNodes.Concat(AllNodes.Except(points)).ToList();
         Points.ApplyAudit(points, audit, saved, auditNodes);
         foreach (var node in unifiedNodes.Where(n => n.HasChildren))
         {
-            node.IsExpanded = node.TreeLevel == 0 || (node.TreeLevel == 1 && node.Sign != "");
+            node.IsExpanded = true;
             node.PropertyChanged += (_, args) =>
             {
                 if (!changingExpansion && args.PropertyName == nameof(NodeViewModel.IsExpanded))

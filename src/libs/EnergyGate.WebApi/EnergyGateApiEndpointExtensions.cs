@@ -8,7 +8,6 @@ using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.Core.BusinessLogic.Extensions;
 using EnergyGate.Core.BusinessLogic.Steampower;
 using EnergyGate.WebApi.Steampower;
-using EnergyGate.WebApi.Meters;
 using EnergyGate.Core.DataAccess.Context;
 using EnergyGate.Core.Domen.Contracts;
 using Microsoft.AspNetCore.Builder;
@@ -69,7 +68,6 @@ public static class EnergyGateApiEndpointExtensions
             return Results.Ok(await service.LoadInputWorkspaceAsync(period, ct));
         });
         api.MapSteampowerPorts();
-        api.MapMeasurements();
         api.MapGet("/device-polling/configuration", GetPollingConfigurationAsync);
         api.MapGet("/device-polling/last-power-dates", GetLastPowerDatesAsync);
         api.MapPost("/device-polling/batches", SavePollingBatchAsync).Accepts<DevicePollingBatch>("application/json");
@@ -125,6 +123,7 @@ public static class EnergyGateApiEndpointExtensions
         [FromBody] ReportPeriod period,
         [FromQuery] CalculationStructureChoice? structureChoice,
         [FromQuery] bool? publish,
+        [FromQuery] bool? unifiedCalculation,
         ISteampowerCalculationWorkflowService workflowService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
@@ -132,7 +131,7 @@ public static class EnergyGateApiEndpointExtensions
         try
         {
             var operationId = await workflowService.StartOperationAsync(
-                period, structureChoice, publish == true, cancellationToken);
+                period, structureChoice, publish == true, cancellationToken, unifiedCalculation == true);
             return Results.Accepted($"/api/steampower/operations/{operationId}", new { operationId });
         }
         catch (ArgumentException exception)

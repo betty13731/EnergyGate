@@ -20,5 +20,7 @@ public static class AppIcons
     public const string Load = "M4,5 A7,7 0 1 1 3,12 M4,5 L4,1 M4,5 L8,5";
     public const string ExpandTree = "M3,3 L9,3 L9,9 L3,9 Z M13,3 L19,3 L19,9 L13,9 Z M3,13 L9,13 L9,19 L3,19 Z M13,13 L19,13 L19,19 L13,19 Z M6,6 L16,6 M6,6 L6,16 M16,6 L16,16 M6,16 L16,16";
     public const string Database = "M3,5 C3,2 17,2 17,5 C17,8 3,8 3,5 Z M3,5 L3,15 C3,18 17,18 17,15 L17,5 M3,10 C3,13 17,13 17,10";
+    public const string ArchiveLocked = "M4,9 H16 V19 H4 Z M6,9 V6 C6,1 14,1 14,6 V9 M10,13 V16";
+    public const string ArchiveUnlocked = "M4,9 H16 V19 H4 Z M9,9 V6 C9,1 17,1 17,6 V7 M10,13 V16";
 }
 

@@ -13,6 +13,7 @@ public static class UnifiedCalculationEngine
         if (!rows.Any(IsUnifiedRoot)) return [];
         foreach (var node in rows) ResetCalculatedValues(node);
 
+        var byId = rows.ToDictionary(node => node.Id);
         var points = workspace.Points;
         var children = rows.ToLookup(node => node.ParentId);
         var result = new List<MeasurementNodeDto>();
@@ -30,22 +31,26 @@ public static class UnifiedCalculationEngine
                 node.Caption = point.Name;
                 if (string.IsNullOrWhiteSpace(node.Name)) node.Name = point.Name;
                 else node.ArchivePointName = point.Name;
-                var coefficient = point.Coefficient.GetValueOrDefault() == 0 ? 1 : point.Coefficient.GetValueOrDefault();
-                const int tsnHalf = 100622;
-                var spp = node.DocId == DocumentType.SppTemplate || node.ParentId == tsnHalf;
-                node.Coefficient = (spp ? 1 : coefficient) * (node.Koe ?? 1);
+                var coefficient = CalculationRules.EffectiveCoefficient(point.Coefficient);
+                var signedFlow = node.DocId == DocumentType.SppTemplate
+                    || byId.TryGetValue(node.ParentId, out var parent)
+                    && parent.DocId == DocumentType.BalanceTemplate
+                    && string.Equals(parent.Tag, "bal", StringComparison.OrdinalIgnoreCase);
+                node.Coefficient = (signedFlow ? 1 : coefficient) * (node.Koe ?? 1);
                 if (point.Accounting is not double value) return;
-                node.Ap = spp ? Round(value * coefficient) : value;
-                var amount = Round(spp ? node.Ap.Value * (node.Koe ?? 1) : value * coefficient * (node.Koe ?? 1));
-                if (node.Sign == "+") node.ApPPlus = amount;
-                if (node.Sign == "-") node.ApPMinus = amount;
+                node.Ap = signedFlow ? CalculationRules.Round(value * coefficient) : value;
+                var amount = CalculationRules.Round(signedFlow
+                    ? node.Ap.Value * (node.Koe ?? 1)
+                    : value * coefficient * (node.Koe ?? 1));
+                if (node.SignValue == TreeSign.Plus) node.ApPPlus = amount;
+                if (node.SignValue == TreeSign.Minus) node.ApPMinus = amount;
                 return;
             }
 
             foreach (var child in children[node.Id].OrderBy(child => child.Type == ObjectType.Point))
             {
                 Visit(child, level + 1);
-                if (child.Sign == "__") continue;
+                if (child.SignValue == TreeSign.Reference) continue;
                 if (node.DocId == DocumentType.BalanceTemplate || child.Type == ObjectType.Point)
                 {
                     if (child.ApPPlus is double plus) node.ApPPlus = (node.ApPPlus ?? 0) + plus;
@@ -54,9 +59,9 @@ public static class UnifiedCalculationEngine
                 }
 
                 if (child.TotalValue is not double amount) continue;
-                var contribution = Round(amount * (child.Koe ?? 1));
-                if (child.Sign == "+") node.ApPPlus = (node.ApPPlus ?? 0) + contribution;
-                if (child.Sign == "-") node.ApPMinus = (node.ApPMinus ?? 0) + contribution;
+                var contribution = CalculationRules.Round(amount * (child.Koe ?? 1));
+                if (child.SignValue == TreeSign.Plus) node.ApPPlus = (node.ApPPlus ?? 0) + contribution;
+                if (child.SignValue == TreeSign.Minus) node.ApPMinus = (node.ApPMinus ?? 0) + contribution;
             }
             if (node.ApPPlus.HasValue || node.ApPMinus.HasValue)
                 node.BalP = (node.ApPPlus ?? 0) - (node.ApPMinus ?? 0);
@@ -71,8 +76,7 @@ public static class UnifiedCalculationEngine
     }
 
     private static bool IsUnifiedRoot(MeasurementNodeDto node) =>
-        node.DocId == DocumentType.BalanceTotal
-        && node.ParentId == 0
+        node.ParentId == 0
         && node.Type == ObjectType.Object
         && node.Name.Contains("Дебаланс", StringComparison.OrdinalIgnoreCase);
 
@@ -92,5 +96,4 @@ public static class UnifiedCalculationEngine
         node.Accounting = null;
     }
 
-    private static double Round(double number) => Math.Round(number, MidpointRounding.AwayFromZero);
 }

@@ -29,14 +29,16 @@ public class SteampowerCalculationAuditService(
             throw new InvalidOperationException("Показания расчётного запуска не загружены для сверки архива.");
 
         process.Add($"Загружена структура arch_tree_schema: {snapshot.ArchivedWorkspace.Count} строк.");
-        if (snapshot.IsFrozen)
+        if (snapshot.IsFrozen && !snapshot.UnifiedCalculation)
             return new CalculationAuditReport(period.Date, period.Choice.ToString(), true, process, [],
                 PointStateChanges: archiveComparisonService.CompareArchivedPointState(snapshot.ArchivedWorkspace, snapshot.DevicePoints));
         var reconciliation = archivedWorkspaceRecalculationService.Reconcile(snapshot);
         var pointStateChanges = reconciliation.PointStateChanges;
         var pointStateDifferenceCount = pointStateChanges.Count(row => row.IsDifference);
         process.Add("Показания power и граничные energy загружены из источника данных; структура архива не изменялась.");
-        process.Add("Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
+        process.Add(snapshot.UnifiedCalculation
+            ? "Выполнена сверка единого расчёта по архивному дереву и актуальным показаниям."
+            : "Пересчитаны значения счётчиков, баланса подстанции, SPP и итоговых строк по правилам расчёта.");
         process.Add($"Сверены показания Energy/Power точек: расхождений {reconciliation.Rows.Count(row => row.IsDifference && row.IsPointPeriodMeasurement)} из {reconciliation.Rows.Count(row => row.IsPointPeriodMeasurement)} полей.");
 
         var rows = reconciliation.Rows;

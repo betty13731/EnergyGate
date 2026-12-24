@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Messaging;
 using EnergyGate.Clients.Common.Messages.Steampower;
+using EnergyGate.Clients.Common.Models;
 using EnergyGate.Clients.Common.Models.Steampower;
 using EnergyGate.Clients.Common.ViewModels.Steampower;
 using EnergyGate.Common.Enums;
@@ -13,6 +14,108 @@ namespace EnergyGate.Clients.Common.Tests;
 [TestClass]
 public class SteampowerWorkspaceInitializationTests
 {
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task WpfCalculationAuditIsAttachedWithoutUnifiedWorkspace()
+    {
+        var messenger = WeakReferenceMessenger.Default;
+        var scheme = new PortSchemeViewModel(messenger, NullLogger<PortSchemeViewModel>.Instance);
+        var main = new MainViewModel(null!, new ConfigurationBuilder().Build(),
+            NullLogger<PortWorkspaceViewModel>.Instance, scheme);
+        var recipient = new object();
+        var available = new DatabaseAvailabilityDto { ConnectionStatus = new() { ObjStatus = Status.Success } };
+        try
+        {
+            messenger.Register<CheckDatabaseAvailabilityRequest>(recipient, (_, request) => request.Reply([available, available]));
+            messenger.Register<SteampowerGetVirtualPortsRequest>(recipient, (_, request) => request.Reply(Array.Empty<VirtualPortDto>()));
+            messenger.Register<SteampowerPeriodPrecheckRequest>(recipient, (_, request) =>
+                request.Reply(new SteampowerPeriodPrecheckResult(true, true, true, true)));
+            messenger.Register<SteampowerLoadPeriodRequest>(recipient, (_, request) => request.Reply(new SteampowerLoadPeriodResult
+            {
+                Period = request.Period,
+                StructureChoice = CalculationStructureChoice.StoredArchive,
+                HasArchive = true,
+                IsFrozen = true,
+                RawWorkspace =
+                [
+                    new() { Id = 100001, DocId = DocumentType.BalanceTemplate, Type = ObjectType.Group },
+                    new() { Id = 100002, ParentId = 100001, DocId = DocumentType.BalanceTemplate, Type = ObjectType.Point, TypeId = 261 },
+                    new() { Id = 261, DocId = DocumentType.Points, Type = ObjectType.Point }
+                ],
+                Audit = new CalculationAuditReport(request.Period.Date, request.Period.Choice.ToString(), true, [],
+                [
+                    new(100001, "Группа", "BalanceTemplate", "BalP", 1, 2, 1),
+                    new(261, "Точка", "Points", "Accounting", 1, 2, 1)
+                ])
+            }));
+            messenger.Register<LoadInputWorkspaceRequest>(recipient, (_, request) =>
+                request.Reply(new InputWorkspace([], new CalculationAuditReport(
+                    request.Period.Date, request.Period.Choice.ToString(), true, [], []))));
+
+            await main.LoadCommand.ExecuteAsync(null);
+
+            Assert.AreEqual("Баланс", main.AllNodes.Single(node => node.Id == 100001).AuditRows.Single().Field);
+            Assert.AreEqual("Учёт", main.AllNodes.Single(node => node.Id == 100002).AuditRows.Single().Field);
+            Assert.AreEqual("Учёт", main.PointNodes.Single().AuditRows.Single().Field);
+        }
+        finally { messenger.UnregisterAll(recipient); }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task UnfrozenArchiveWaitsForTheCalculationAction()
+    {
+        var messenger = WeakReferenceMessenger.Default;
+        var scheme = new PortSchemeViewModel(messenger, NullLogger<PortSchemeViewModel>.Instance);
+        var main = new MainViewModel(null!, new ConfigurationBuilder().Build(),
+            NullLogger<PortWorkspaceViewModel>.Instance, scheme);
+        var period = ReportPeriod.Resolve(DateTime.Today.AddMonths(-2), ArchivePeriod.Monthly, DateTime.Today);
+        main.SelectedDate = period.Date;
+        main.SelectedChoice = period.Choice;
+
+        var recipient = new object();
+        var requests = new List<SteampowerLoadPeriodRequest>();
+        var available = new DatabaseAvailabilityDto { ConnectionStatus = new() { ObjStatus = Status.Success } };
+        try
+        {
+            messenger.Register<CheckDatabaseAvailabilityRequest>(recipient, (_, request) => request.Reply([available, available]));
+            messenger.Register<SteampowerGetVirtualPortsRequest>(recipient, (_, request) =>
+                request.Reply(Array.Empty<VirtualPortDto>()));
+            messenger.Register<SteampowerPeriodPrecheckRequest>(recipient, (_, request) =>
+                request.Reply(new SteampowerPeriodPrecheckResult(true, false, false)));
+            messenger.Register<SteampowerLoadPeriodRequest>(recipient, (_, request) =>
+            {
+                requests.Add(request);
+                request.Reply(new SteampowerLoadPeriodResult
+                {
+                    Period = request.Period,
+                    StructureChoice = CalculationStructureChoice.CurrentTree,
+                    HasArchive = true,
+                    SaveNewArchive = true,
+                    SummaryMessage = "Успешно — расчёт сохранён."
+                });
+            });
+            messenger.Register<LoadInputWorkspaceRequest>(recipient, (_, request) =>
+                request.Reply(new InputWorkspace([], new CalculationAuditReport(
+                    request.Period.Date, request.Period.Choice.ToString(), true, [], []))));
+
+            await main.LoadCommand.ExecuteAsync(null);
+
+            Assert.IsTrue(main.HasArchiveForSelectedPeriod);
+            Assert.IsFalse(main.IsArchiveFrozen);
+            Assert.AreEqual("Выбрать действие", main.PeriodActionText);
+            Assert.IsEmpty(requests, "Выбор периода не должен сам открывать или пересчитывать незамороженный архив.");
+            StringAssert.Contains(main.Message, "Архив найден. Выберите действие");
+
+            await main.CalculateAndSaveCommand.ExecuteAsync(null);
+
+            Assert.HasCount(1, requests);
+            Assert.IsTrue(requests[0].Publish);
+            Assert.IsFalse(requests[0].UnifiedCalculation);
+        }
+        finally { messenger.UnregisterAll(recipient); }
+    }
+
     [TestMethod]
     [DoNotParallelize]
     public async Task ArchiveViewAndPeriodChangesDoNotPublish()
@@ -53,6 +156,14 @@ public class SteampowerWorkspaceInitializationTests
                     IsFrozen = !request.Publish,
                     SaveNewArchive = request.Publish,
                     RawWorkspace = [new() { Id = 100001, DocId = DocumentType.BalanceTemplate, Type = ObjectType.Group }],
+                    UnifiedWorkspace =
+                    [
+                        new() { Id = 300001, Name = "Дебаланс", DocId = DocumentType.BalanceTotal, Type = ObjectType.Object },
+                        new() { Id = 100001, ParentId = 300001, Name = "Ввод", DocId = DocumentType.BalanceTemplate,
+                            Type = ObjectType.Group, Sign = "+" },
+                        new() { Id = 100002, ParentId = 100001, Name = "Точка", DocId = DocumentType.BalanceTemplate,
+                            Type = ObjectType.Point, Sign = "+", Ap = 100, ApPPlus = 100 }
+                    ],
                     SummaryMessage = request.Publish ? "Успешно — расчёт сохранён." : "Архив открыт."
                 });
             });
@@ -69,6 +180,9 @@ public class SteampowerWorkspaceInitializationTests
             Assert.IsTrue(main.IsArchiveFrozen);
             Assert.AreEqual(dateF, main.ArchiveDateF);
             Assert.HasCount(1, main.AllNodes);
+            StringAssert.Contains(main.UnifiedStatus, "загружен из архива");
+            Assert.HasCount(3, main.UnifiedRows);
+            Assert.IsTrue(main.UnifiedNodes.Where(node => node.HasChildren).All(node => node.IsExpanded));
             Assert.IsFalse(main.CalculateAndSaveCommand.CanExecute(null));
 
             main.SelectedDate = original.Date.AddMonths(-2);
@@ -78,6 +192,7 @@ public class SteampowerWorkspaceInitializationTests
             Assert.IsNull(main.ArchiveDateF);
             Assert.IsEmpty(main.AllNodes);
             Assert.IsEmpty(main.UnifiedRows);
+            StringAssert.Contains(main.UnifiedStatus, "Архива нет");
             Assert.HasCount(1, main.InputNodes);
             StringAssert.Contains(main.Message, "Архива нет");
             Assert.IsTrue(main.CalculateAndSaveCommand.CanExecute(null));
@@ -86,6 +201,7 @@ public class SteampowerWorkspaceInitializationTests
             Assert.AreEqual(3, requests.Count);
             Assert.IsTrue(requests[^1].Publish);
             Assert.AreEqual(dateF, main.ArchiveDateF);
+            StringAssert.Contains(main.UnifiedStatus, "сохранён в архив");
             StringAssert.Contains(main.Message, "Успешно — расчёт сохранён.");
             StringAssert.Contains(main.Message, "Не удалось загрузить ввод данных");
         }

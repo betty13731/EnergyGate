@@ -6,10 +6,12 @@ using EnergyGate.Clients.Common.Services.Steampower;
 using EnergyGate.Common.Enums;
 using EnergyGate.Common.Options;
 using EnergyGate.Core.BusinessLogic.Abstractions;
+using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
 using EnergyGate.WebApi;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MySqlConnector;
 
@@ -18,6 +20,83 @@ namespace EnergyGate.Clients.Common.Tests;
 [TestClass]
 public class SteampowerDockerInputTests
 {
+    [TestMethod, TestCategory("MySqlDocker")]
+    public async Task UnifiedAudit_ReadsThreeDevelopmentArchivesWithoutWriting()
+    {
+        if (!Guid.TryParse(Environment.GetEnvironmentVariable("EG_DOCKER_UUID"), out var expected))
+            Assert.Inconclusive("Требуется MySQL Docker Development.");
+        var builder = DevelopmentTestApi.CreateBuilder(useLocalDocker: true, archiveDatabase: "askpe1");
+        await using var app = builder.Build();
+        Assert.IsTrue(app.Environment.IsDevelopment());
+        var options = app.Services.GetRequiredService<ArchiveDbOptions>();
+        Assert.AreEqual(("127.0.0.1", 3307, "askpe1"), (options.Server, options.Port, options.Database));
+        await using var db = new MySqlConnection(options.GetConnectionString());
+        await db.OpenAsync();
+        await using var identity = new MySqlCommand("SELECT @@server_uuid", db);
+        Assert.AreEqual(expected, Guid.Parse((string)(await identity.ExecuteScalarAsync())!));
+        var workflow = app.Services.GetRequiredService<ISteampowerCalculationWorkflowService>();
+        ReportPeriod[] periods =
+        [
+            new(new DateTime(2026, 11, 30), ArchivePeriod.Monthly),
+            new(new DateTime(2026, 12, 10), ArchivePeriod.FirstDecade),
+            new(new DateTime(2026, 12, 20), ArchivePeriod.SecondDecade)
+        ];
+        foreach (var period in periods)
+        {
+            var header = await workflow.PrecheckPeriodAsync(period);
+            var result = await workflow.RunAsync(period, false, CalculationStructureChoice.StoredArchive,
+                _ => { }, unifiedCalculation: true);
+            Assert.IsNotNull(result);
+            Assert.IsNotNull(result.Audit);
+            var rows = result.Audit.Rows;
+            Console.WriteLine($"CHECK {period.Date:d} frozen={result.IsFrozen} fields={rows.Count} diff={result.Differences} warnings={result.Warnings} balance={result.UnifiedWorkspace.Single(n => n.Id == 300001).TotalValue}");
+            foreach (var row in rows.Where(r => r.HasChanged).Take(3)) Console.WriteLine($"CHECK {row}");
+            Assert.IsTrue(rows.Any(r => r.NodeId == 300001 && r.Field == "ApP"));
+            Assert.IsTrue(rows.Any(r => r.IsPointAccounting));
+            Assert.AreEqual(result.UnifiedWorkspace.Count, rows.Where(r => !r.IsPoint).Select(r => r.NodeId).Distinct().Count());
+            Assert.IsFalse(result.SaveNewArchive);
+            var after = await workflow.PrecheckPeriodAsync(period);
+            Assert.AreEqual((header.DateF, header.IsFrozen), (after.DateF, after.IsFrozen));
+            // The saved archive snapshots intentionally retain their previous tree structure.
+            Assert.AreEqual(0, result.Warnings);
+        }
+    }
+
+    [TestMethod, TestCategory("MySqlDocker")]
+    public async Task UnifiedCalculation_ToskContainsThermalPlantAndKrasnenkoe()
+    {
+        if (!Guid.TryParse(Environment.GetEnvironmentVariable("EG_DOCKER_UUID"), out var expected))
+            Assert.Inconclusive("Требуется MySQL Docker Development.");
+
+        var builder = DevelopmentTestApi.CreateBuilder(useLocalDocker: true, archiveDatabase: "askpe1");
+        await using var app = builder.Build();
+        Assert.IsTrue(app.Environment.IsDevelopment());
+        var options = app.Services.GetRequiredService<DbConnectionOptions>();
+        var archive = app.Services.GetRequiredService<ArchiveDbOptions>();
+        Assert.AreEqual(("127.0.0.1", 3307, "askpe"), (options.Server, options.Port, options.Database));
+        Assert.AreEqual(("127.0.0.1", 3307, "askpe1"), (archive.Server, archive.Port, archive.Database));
+        await using var db = new MySqlConnection(options.GetConnectionString());
+        await db.OpenAsync();
+        await using var identity = new MySqlCommand("SELECT @@server_uuid", db);
+        Assert.AreEqual(expected, Guid.Parse((string)(await identity.ExecuteScalarAsync())!));
+
+        var service = app.Services.GetRequiredService<ISteampowerBusinessService>();
+        var period = new ReportPeriod(new DateTime(2026, 11, 30), ArchivePeriod.Monthly);
+        var snapshot = await service.CreateCalculationRunSnapshotAsync(period, CalculationStructureChoice.CurrentTree);
+        await service.LoadCurrentCalculationRunDataAsync(snapshot);
+        var (workspace, _) = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot, applyConventionalCalculation: false);
+
+        Assert.AreEqual(300002, workspace.Single(node => node.Id == 100001).ParentId);
+        Assert.AreEqual(100001, workspace.Single(node => node.Id == 100004).ParentId);
+        Assert.AreEqual(100001, workspace.Single(node => node.Id == 100011).ParentId);
+        Assert.AreEqual(7, workspace.Count(node => node.ParentId == 100004));
+
+        var calculated = UnifiedCalculationEngine.Calculate(UnifiedCalculationWorkspace.FromUnifiedTree(workspace));
+        Assert.IsTrue(calculated.Any(node => node.Id == 100001));
+        Assert.IsTrue(calculated.Any(node => node.Id == 100004));
+        Assert.IsTrue(calculated.Any(node => node.Id == 100011));
+    }
+
     [TestMethod, TestCategory("MySqlDocker")]
     public async Task ManualInputs_AreCommittedIndividuallyInDirectAndWebApi()
     {
@@ -52,8 +131,8 @@ public class SteampowerDockerInputTests
         var direct = app.Services.GetRequiredService<IDataGateway>();
         Assert.IsInstanceOfType<DirectPollingDataGateway>(direct.Data);
         var readings = app.Services.GetRequiredService<IPointDataService>();
-        await VerifyAsync(new ClientService(direct, app.Services.GetRequiredService<ISteampowerCalculationWorkflowService>()), db, readings, 2076121511);
-        await VerifyAsync(new ClientService(api, api), db, readings, 2076121512);
+        await VerifyAsync(new ClientService(direct), db, readings, 2076121511);
+        await VerifyAsync(new ClientService(api), db, readings, 2076121512);
     }
 
     [TestMethod, TestCategory("MySqlDocker")]
@@ -102,6 +181,104 @@ public class SteampowerDockerInputTests
             remote.Points.OrderBy(p => p.Id).Select(p => (p.Id, p.Ap1, p.Ap2, p.Accounting)).ToArray());
     }
     [TestMethod, TestCategory("MySqlDocker")]
+    public async Task UnifiedCalculation_ReadsCurrentTreeFromAskpe1AndMatchesLegacyResult()
+    {
+        if (!Guid.TryParse(Environment.GetEnvironmentVariable("EG_DOCKER_UUID"), out var expected))
+            Assert.Inconclusive("Требуется MySQL Docker Development.");
+
+        var builder = DevelopmentTestApi.CreateBuilder(useLocalDocker: true, archiveDatabase: "askpe1");
+        var archiveCapture = new CapturingArchiveSnapshotService();
+        builder.Services.RemoveAll<IArchiveSnapshotService>();
+        builder.Services.AddSingleton<IArchiveSnapshotService>(archiveCapture);
+        await using var app = builder.Build();
+        Assert.IsTrue(app.Environment.IsDevelopment());
+        var dbOptions = app.Services.GetRequiredService<DbConnectionOptions>();
+        var archiveOptions = app.Services.GetRequiredService<ArchiveDbOptions>();
+        Assert.AreEqual(("127.0.0.1", 3307, "askpe"), (dbOptions.Server, dbOptions.Port, dbOptions.Database));
+        Assert.AreEqual(("127.0.0.1", 3307, "askpe1"), (archiveOptions.Server, archiveOptions.Port, archiveOptions.Database));
+        await using (var db = new MySqlConnection(dbOptions.GetConnectionString()))
+        {
+            await db.OpenAsync();
+            await using var identity = new MySqlCommand("SELECT @@server_uuid", db);
+            Assert.AreEqual(expected, Guid.Parse((string)(await identity.ExecuteScalarAsync())!));
+        }
+
+        var service = app.Services.GetRequiredService<ISteampowerBusinessService>();
+        var period = new ReportPeriod(new DateTime(2026, 11, 30), ArchivePeriod.Monthly);
+        var snapshot = await service.CreateCalculationRunSnapshotAsync(period, CalculationStructureChoice.CurrentTree);
+        await service.LoadCurrentCalculationRunDataAsync(snapshot);
+        var (conventionalWorkspace, _) = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot);
+        var (workspace, _) = await service.LoadWorkspaceDataFromSnapshotAsync(
+            snapshot, applyConventionalCalculation: false);
+        var unifiedInput = UnifiedCalculationWorkspace.FromUnifiedTree(workspace);
+        var treeRows = unifiedInput.TreeNodes;
+        var root = treeRows.Single(node => node.ParentId == 0);
+        Assert.AreEqual(ObjectType.Object, root.Type);
+        StringAssert.Contains(root.Name, "Дебаланс");
+        var unified = UnifiedCalculationEngine.Calculate(unifiedInput);
+        Assert.AreEqual(treeRows.Count, unified.Count);
+        Assert.IsTrue(unified.Any(node => node.TotalValue.HasValue || node.ApPPlus.HasValue || node.ApPMinus.HasValue));
+
+        var legacy = LegacyUnifiedCalculationEngine.Calculate(conventionalWorkspace);
+        var calculated = unified.ToDictionary(node => node.Id);
+        var legacyById = legacy.ToDictionary(node => node.Id switch
+        {
+            100003 => 100001, 300007 => 100002, 100400 => 300005, _ => node.Id
+        });
+        CollectionAssert.AreEqual(new[] { 100001, 100002, 100012, 100037, 100462 },
+            unified.Where(node => node.ParentId == 300002).Select(node => node.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { 300004, 300005 },
+            unified.Where(node => node.ParentId == 300003).Select(node => node.Id).ToArray());
+        Assert.AreEqual(100001, calculated[100011].ParentId);
+        Assert.AreEqual(100001, calculated[100004].ParentId);
+        var comparisons = calculated.Keys.Where(legacyById.ContainsKey).ToArray();
+        var differences = new List<(int Id, DocumentType DocId, string Fields)>();
+        foreach (var id in comparisons)
+        {
+            var current = calculated[id];
+            var saved = legacyById[id];
+            var fields = new List<string>();
+            if (current.Ap != saved.Ap) fields.Add(nameof(current.Ap));
+            if (current.ApP != saved.ApP) fields.Add(nameof(current.ApP));
+            if (current.ApPPlus != saved.ApPPlus) fields.Add(nameof(current.ApPPlus));
+            if (current.ApPMinus != saved.ApPMinus) fields.Add(nameof(current.ApPMinus));
+            if (current.BalP != saved.BalP) fields.Add(nameof(current.BalP));
+            if (current.TotalValue != saved.TotalValue) fields.Add(nameof(current.TotalValue));
+            if (fields.Count > 0) differences.Add((id, current.DocId, string.Join(',', fields)));
+        }
+        Assert.AreEqual(legacy.Count, unified.Count);
+        CollectionAssert.AreEqual(legacyById.Keys.Order().ToArray(),
+            unified.Select(node => node.Id).Order().ToArray());
+        Assert.AreEqual(0, differences.Count,
+            string.Join(Environment.NewLine, differences.Select(item => $"{item.Id} {item.DocId}: {item.Fields}")));
+        Console.WriteLine($"Unified current tree: rows={treeRows.Count}; root={root.Id}; calculated={unified.Count(node => node.TotalValue.HasValue || node.ApPPlus.HasValue || node.ApPMinus.HasValue)}; legacy={legacy.Count}; compared={comparisons.Length}; fieldDifferences={differences.Count}");
+        var expectedArchiveIds = unified.Select(node => node.Id)
+            .Concat(workspace.Where(IsPointSource).Select(node => node.Id)).ToArray();
+        Assert.AreEqual(expectedArchiveIds.Length, expectedArchiveIds.Distinct().Count(),
+            "Унифицированные узлы и строки-источники точек не должны иметь конфликтующих ID.");
+
+        var directWorkflow = app.Services.GetRequiredService<ISteampowerCalculationWorkflowService>();
+        var directResult = await directWorkflow.RunAsync(period, true, CalculationStructureChoice.CurrentTree,
+            _ => { }, unifiedCalculation: true);
+        Assert.IsNotNull(directResult);
+        Assert.IsTrue(directResult.SaveNewArchive);
+        CollectionAssert.AreEquivalent(expectedArchiveIds, archiveCapture.SavedIds.Single().ToArray());
+
+        app.MapEnergyGateApi();
+        app.Urls.Add("http://127.0.0.1:0");
+        await app.StartAsync();
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false })
+            { BaseAddress = new Uri(app.Urls.Single()) };
+        var apiWorkflow = new HttpDataGateway(http);
+        var apiResult = await apiWorkflow.RunAsync(period, true, CalculationStructureChoice.CurrentTree,
+            _ => { }, unifiedCalculation: true);
+        Assert.IsNotNull(apiResult);
+        Assert.IsTrue(apiResult.SaveNewArchive);
+        Assert.HasCount(2, archiveCapture.SavedIds);
+        CollectionAssert.AreEquivalent(expectedArchiveIds, archiveCapture.SavedIds.Last().ToArray());
+    }
+
+    [TestMethod, TestCategory("MySqlDocker")]
     public async Task MonthlyCache_MatchesNovemberCalculations()
     {
         if (!Guid.TryParse(Environment.GetEnvironmentVariable("EG_DOCKER_UUID"), out var expected))
@@ -141,7 +318,7 @@ public class SteampowerDockerInputTests
                 snapshot.DevicePoints.Count(p => p.Point.Data is DataType.Energy or DataType.Power));
             var (nodes, _) = await service.LoadWorkspaceDataFromSnapshotAsync(snapshot);
             var daily = await service.LoadDailyMeasurementsFromSnapshotAsync(snapshot);
-            var unified = UnifiedCalculationEngine.Calculate(UnifiedCalculationWorkspace.FromWorkspace(nodes));
+            var unified = UnifiedCalculationEngine.Calculate(UnifiedCalculationWorkspace.FromUnifiedTree(nodes));
             Assert.IsTrue(daily.Count > 0 && nodes.Count > 0);
             static string Hash(object value) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value)));
@@ -262,5 +439,28 @@ public class SteampowerDockerInputTests
             await cleanup.ExecuteNonQueryAsync();
             Assert.AreEqual(0, Convert.ToInt32(await check.ExecuteScalarAsync()));
         }
+    }
+
+    private static bool IsPointSource(MeasurementNodeDto node) =>
+        node.Type == ObjectType.Point && node.DocId is DocumentType.Points or DocumentType.None;
+
+    private sealed class CapturingArchiveSnapshotService : IArchiveSnapshotService
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<IReadOnlyList<int>> savedIds = new();
+
+        public IReadOnlyList<IReadOnlyList<int>> SavedIds => savedIds.ToArray();
+
+        public Task<DateTime> SaveArchiveSnapshotAsync(
+            IReadOnlyList<MeasurementNodeDto> nodes,
+            ReportPeriod period,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            savedIds.Enqueue(nodes.Select(node => node.Id).ToArray());
+            return Task.FromResult(DateTime.UtcNow);
+        }
+
+        public Task SetArchiveFrozenAsync(ReportPeriod period, bool frozen, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 }

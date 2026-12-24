@@ -22,7 +22,7 @@ public class ArchTreeSchema
     public int? Parent { get; set; }
 
     [Column("sign")]
-    public string? Sign { get; set; }
+    public TreeSign? Sign { get; set; }
 
     [Column("type_id")]
     public int? TypeId { get; set; }

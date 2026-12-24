@@ -9,7 +9,7 @@ public class CreateTreeSchemaDto
     public int ParentId { get; init; }
     public string Name { get; init; } = string.Empty;
     public ObjectType Type { get; init; }
-    public string? Sign { get; init; }
+    public TreeSign Sign { get; init; }
     public int? TypeId { get; init; }
     public int? TypeIdT { get; init; }
     public double? Koe { get; init; }

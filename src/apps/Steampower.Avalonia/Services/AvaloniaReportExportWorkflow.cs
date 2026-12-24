@@ -44,7 +44,11 @@ public class AvaloniaReportExportWorkflow : IReportExportWorkflow, IReportLayout
             {
                 Sheets = document.Sheets.Select(sheet => sheet with
                 {
-                    PreviewRows = sheet.PreviewRows?.Select(row => row with { CompactTree = true }).ToArray()
+                    PreviewRows = sheet.PreviewRows?.Select(row => row with
+                    {
+                        CompactTree = true,
+                        MatchCalculationColors = true
+                    }).ToArray()
                 }).ToArray()
             });
 

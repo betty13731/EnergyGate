@@ -12,7 +12,8 @@ public class SteampowerWorkspaceService(
 {
     public Task<(IReadOnlyList<MeasurementNode> Workspace, IReadOnlyList<MeasurementNode> Templates)> LoadWorkspaceDataFromSnapshotAsync(
         CalculationSnapshot snapshot,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool applyConventionalCalculation = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!snapshot.MeasurementsLoaded)
@@ -41,13 +42,15 @@ public class SteampowerWorkspaceService(
                 .Select(SteampowerWorkspaceMapper.CloneNode).ToList();
             workspaceDataService.LoadDeviceMetadata(points, workspace);
             workspaceDataService.LoadCurrentPointDataFromSnapshot(workspace, period, snapshot);
-            CalculationEngine.ApplyDerivedValues(workspace);
+            if (applyConventionalCalculation)
+                CalculationEngine.ApplyDerivedValues(workspace);
         }
 
         if (structureChoice != CalculationStructureChoice.CurrentTree)
         {
             workspaceDataService.LoadDeviceOrder(points, workspace);
-            CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
+            if (applyConventionalCalculation)
+                CalculationEngine.PopulateSppReportValuesFromStoredValues(workspace);
         }
 
         return Task.FromResult<(IReadOnlyList<MeasurementNode>, IReadOnlyList<MeasurementNode>)>((workspace, templates));

@@ -81,9 +81,6 @@ public class SteampowerDailyMeasurementServiceTests
             return Task.FromResult(RunReadings ?? throw new NotSupportedException());
         }
         public Task<IEnumerable<(int id, DateTime date)>> GetLastPowerDates(CancellationToken Cancel = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<PowerReadingDto>> GetPowerReadingsAsync(IReadOnlyCollection<int> ids, DateTime from, DateTime to, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<EnergyReadingDto>> GetEnergyReadingsAsync(IReadOnlyCollection<int> ids, DateTime from, DateTime to, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsBeforeAsync(IReadOnlyCollection<int> ids, DateTime before, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ExecuteBatchCommand(IEnumerable<IDbCommandContext> commands, CancellationToken Cancel = default) => throw new NotSupportedException();
     }
 

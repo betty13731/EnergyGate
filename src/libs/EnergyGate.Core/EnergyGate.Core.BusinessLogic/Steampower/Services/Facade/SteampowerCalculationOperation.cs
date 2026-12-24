@@ -9,6 +9,7 @@ internal class SteampowerCalculationOperation(
     ReportPeriod period,
     CalculationStructureChoice? structureChoice,
     bool publish,
+    bool unifiedCalculation,
     IReadOnlyList<string> stageNames)
 {
     private readonly object _sync = new();
@@ -24,6 +25,7 @@ internal class SteampowerCalculationOperation(
     public ReportPeriod Period { get; } = period;
     public CalculationStructureChoice? StructureChoice { get; } = structureChoice;
     public bool Publish { get; } = publish;
+    public bool UnifiedCalculation { get; } = unifiedCalculation;
     public CancellationToken CancellationToken => _cancellation.Token;
 
     public void Report(SteampowerCalculationProgressKind kind, string details, int stage) => Update(() =>

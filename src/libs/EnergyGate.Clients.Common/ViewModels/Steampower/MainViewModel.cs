@@ -69,7 +69,9 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     [NotifyCanExecuteChangedFor(nameof(ExportSelectedTabCommand))]
     private int selectedTabIndex;
     [ObservableProperty] private ReportPeriod? selectedPeriod;
-    [ObservableProperty] private bool hasArchiveForSelectedPeriod;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PeriodActionText))]
+    private bool hasArchiveForSelectedPeriod;
     [ObservableProperty] private NodeViewModel? selectedNode;
     [ObservableProperty] private IReadOnlyList<WorkspaceNodeViewModel> allNodes = [];
     [ObservableProperty] private IReadOnlyList<WorkspaceNodeViewModel> pointNodes = [];
@@ -235,6 +237,7 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ArchiveProtectionAction))]
+    [NotifyPropertyChangedFor(nameof(PeriodActionText))]
     [NotifyCanExecuteChangedFor(nameof(CalculateAndSaveCommand))]
     private bool isArchiveFrozen;
 
@@ -246,7 +249,12 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
     private DateTime? archiveDateF;
 
     public string ArchiveDateText => ArchiveDateF is { } date ? $"Записан {date:dd.MM.yyyy HH:mm:ss}" : string.Empty;
-    public string ArchiveProtectionAction => IsArchiveFrozen ? "Архив защищён · Снять защиту" : "Защитить архив";
+    public string ArchiveProtectionAction => IsArchiveFrozen
+        ? "Архив защищён · Снять защиту"
+        : "Архив открыт для изменений · Защитить";
+    public string PeriodActionText => IsArchiveFrozen
+        ? "Архив защищён"
+        : HasArchiveForSelectedPeriod ? "Выбрать действие" : "Рассчитать и сохранить";
 
     [RelayCommand]
     private async Task ToggleArchiveProtectionAsync()
@@ -315,18 +323,22 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
                 return;
             }
 
-            if (!publish && !precheck.HasArchiveInDatabase)
+            if (!publish && (!precheck.HasArchiveInDatabase || !precheck.IsFrozen))
             {
                 SelectedNode = null;
                 loadResult = new SteampowerLoadPeriodResult
                 {
                     Period = period,
-                    SummaryMessage = "Архива нет. Доступен расчёт по текущей структуре."
+                    HasArchive = precheck.HasArchiveInDatabase,
+                    SummaryMessage = precheck.HasArchiveInDatabase
+                        ? "Архив найден. Выберите действие для периода."
+                        : "Архива нет. Доступен расчёт по текущей структуре."
                 };
             }
             else
             {
-                loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(new SteampowerLoadPeriodRequest(period, precheck, publish));
+                loadResult = await SendRequestAsync<SteampowerLoadPeriodRequest, SteampowerLoadPeriodResult?>(
+                    new SteampowerLoadPeriodRequest(period, precheck, publish, unifiedWorkspace));
             }
             if (loadResult is null)
                 return;
@@ -381,12 +393,16 @@ public partial class MainViewModel : ViewModelBase,    IRecipient<NodeSelectedMe
 
         if (result.SaveNewArchive && result.Audit is { ArchiveFound: true })
             status += " | сверка с архивом до замены";
-        if (publish && !result.SaveNewArchive)
+        var calculationRequested = publish && result.StructureChoice != CalculationStructureChoice.StoredArchive;
+        if (calculationRequested && !result.SaveNewArchive)
             status += " | расчёт без сохранения";
         SetArchiveAvailability(result.HasArchive, result.IsFrozen, result.DateF);
         Message = "Подготовка наборов данных для представлений...";
         AllNodes = tree.AllNodes;
-        LoadUnifiedTree(result.UnifiedWorkspace, tree.PointNodes, result.Audit, result.SaveNewArchive);
+        LoadUnifiedTree(result.UnifiedWorkspace, tree.PointNodes, result.Audit,
+            result.HasArchive, calculationRequested, result.SaveNewArchive);
+        if (result.UnifiedWorkspace.Count == 0 && result.StructureChoice != CalculationStructureChoice.StoredArchive)
+            UnifiedStatus = result.SummaryMessage;
         PointNodes = tree.PointNodes;
         ReportNodes = tree.ReportNodes;
         TotalNodes = tree.TotalNodes;

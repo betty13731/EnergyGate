@@ -23,14 +23,16 @@ public interface ISteampowerCalculationWorkflowService
         bool publish,
         CalculationStructureChoice structureChoice,
         Action<SteampowerCalculationProgress> reportProgress,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false);
 
     Task<SteampowerPeriodPrecheckResult> PrecheckPeriodAsync(ReportPeriod period, CancellationToken cancellationToken = default);
     Task<Guid> StartOperationAsync(
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,
         bool publish,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false);
     Task<SteampowerCalculationWorkflowResult?> GetOperationStatusAsync(Guid operationId, CancellationToken cancellationToken = default);
     Task<bool> CancelOperationAsync(Guid operationId, CancellationToken cancellationToken = default);
 }

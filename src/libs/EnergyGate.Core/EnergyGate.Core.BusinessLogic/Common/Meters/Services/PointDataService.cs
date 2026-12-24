@@ -41,54 +41,6 @@ public class PointDataService : IPointDataService
     };
     public string? this[DbCommandType dbCommand] => _commands[dbCommand];
 
-    public async Task<IReadOnlyList<PowerReadingDto>> GetPowerReadingsAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime fromInclusive,
-        DateTime toExclusive,
-        CancellationToken cancellationToken = default)
-    {
-        if (accPointIds.Count == 0)
-            return [];
-
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Powers.AsNoTracking()
-            .Where(item => accPointIds.Contains(item.AccPointId)
-                && item.Date >= fromInclusive
-                && item.Date < toExclusive)
-            .Select(item => new PowerReadingDto(item.AccPointId, item.Date, item.Ap))
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<EnergyReadingDto>> GetEnergyReadingsAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime fromInclusive,
-        DateTime toExclusive,
-        CancellationToken cancellationToken = default)
-    {
-        if (accPointIds.Count == 0)
-            return [];
-
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Energies.AsNoTracking()
-            .Where(item => accPointIds.Contains(item.AccPointId)
-                && item.Date >= fromInclusive
-                && item.Date < toExclusive)
-            .Select(item => new EnergyReadingDto(item.AccPointId, item.Date, item.Ap))
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsBeforeAsync(
-        IReadOnlyCollection<int> accPointIds,
-        DateTime beforeExclusive,
-        CancellationToken cancellationToken = default)
-    {
-        if (accPointIds.Count == 0)
-            return [];
-
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await LoadLatestEnergyReadingsBeforeAsync(dbContext, accPointIds, beforeExclusive, cancellationToken);
-    }
-
     public async Task<CalculationReadings> LoadCalculationRunReadingsAsync(
         IReadOnlyCollection<int> powerPointIds,
         IReadOnlyCollection<int> energyPointIds,

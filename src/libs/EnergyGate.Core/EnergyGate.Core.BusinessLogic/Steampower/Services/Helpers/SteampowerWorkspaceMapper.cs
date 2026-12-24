@@ -43,7 +43,7 @@ internal static class SteampowerWorkspaceMapper
         DocId = entity.DocId,
         Name = entity.Name,
         Type = entity.Type,
-        Sign = ToDisplaySign(entity.Sign),
+        SignValue = entity.Sign ?? TreeSign.None,
         TypeId = entity.TypeId ?? 0,
         TypeIdT = entity.TypeIdT ?? 0,
         Code1C = entity.Kod1C ?? string.Empty,
@@ -108,7 +108,7 @@ internal static class SteampowerWorkspaceMapper
         Name = node.Name,
         Type = node.Type,
         Parent = node.ParentId == 0 ? null : node.ParentId,
-        Sign = ToDatabaseSign(node.Sign),
+        Sign = node.SignValue == TreeSign.None ? null : node.SignValue,
         TypeId = node.TypeId == 0 ? null : node.TypeId,
         TypeIdT = node.TypeIdT == 0 ? null : node.TypeIdT,
         DocId = node.DocId,
@@ -176,8 +176,6 @@ internal static class SteampowerWorkspaceMapper
             foreach (var item in path) item.Level = levels[item.Id];
         }
     }
-
-    public static string? ToDatabaseSign(string? sign) => sign switch { "+" => "in", "-" => "out", "__" => "spr", "" => null, _ => sign };
 
     public static string ToDisplaySign(string? sign) => sign switch { "in" => "+", "out" => "-", "spr" => "__", _ => sign ?? string.Empty };
 

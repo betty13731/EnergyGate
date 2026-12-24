@@ -8,5 +8,6 @@ public interface ISteampowerWorkspaceService
 {
     Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
         CalculationSnapshot snapshot,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool applyConventionalCalculation = true);
 }

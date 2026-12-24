@@ -10,8 +10,10 @@ public class ArchiveComparisonService(
     ISteampowerWorkspaceDataService workspaceDataService) : IArchiveComparisonService
 {
     public static IReadOnlyList<PointStateAuditRow> CompareTemplates(
-        IEnumerable<MeasurementNodeDto> archived, IEnumerable<MeasurementNodeDto> current)
+        IEnumerable<MeasurementNodeDto> archived, IEnumerable<MeasurementNodeDto> current, bool unified = false)
     {
+        var sources = unified ? archived.Where(n => n.Type == ObjectType.Point &&
+            n.DocId is DocumentType.Points or DocumentType.None).ToDictionary(n => n.Id) : null;
         var previous = archived.Where(n => n.DocId is DocumentType.BalanceTemplate or DocumentType.SppTemplate or DocumentType.BalanceTotal)
             .ToDictionary(n => n.Id);
         var templates = current.ToDictionary(n => n.Id);
@@ -30,7 +32,11 @@ public class ArchiveComparisonService(
                     changes.Add(new(node.Id, node.Name, label, Display(before), Display(after), warning));
             }
 
-            Compare("Название", old.Name, node.Name, true);
+            var inheritedName = sources != null && old.Type == ObjectType.Point && node.Type == ObjectType.Point
+                && string.IsNullOrWhiteSpace(node.Name)
+                && sources.TryGetValue(old.TypeId != 0 ? old.TypeId : old.TypeIdT, out var source)
+                && old.Name == source.Name;
+            if (!inheritedName) Compare("Название", old.Name, node.Name, true);
             Compare("Тип", old.Type, node.Type);
             Compare("Документ", old.DocId, node.DocId);
             Compare("Родитель", old.ParentId, node.ParentId);

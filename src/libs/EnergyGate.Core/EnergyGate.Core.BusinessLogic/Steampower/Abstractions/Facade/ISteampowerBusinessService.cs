@@ -15,7 +15,10 @@ public interface ISteampowerBusinessService
     Task LoadCurrentCalculationRunDataAsync(
         CalculationSnapshot snapshot,
         CancellationToken cancellationToken = default);
-    Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(CalculationSnapshot snapshot, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
+        CalculationSnapshot snapshot,
+        CancellationToken cancellationToken = default,
+        bool applyConventionalCalculation = true);
     Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(CalculationSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DailyMeasurementDto>> LoadDailyMeasurementsFromSnapshotAsync(CalculationSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<InputWorkspace> LoadInputWorkspaceAsync(ReportPeriod period, CancellationToken cancellationToken = default);

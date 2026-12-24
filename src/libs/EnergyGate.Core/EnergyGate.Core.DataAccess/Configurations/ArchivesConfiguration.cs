@@ -46,6 +46,10 @@ public class TreeSchemaConfiguration : IEntityTypeConfiguration<TreeSchema>
                  .HasConversion(
                      v => v.ToString(),
                      v => (ObjectType)Enum.Parse(typeof(ObjectType), v, ignoreCase: true));
+
+        modelBuilder.Property(e => e.Sign).HasConversion(
+            sign => sign.HasValue ? sign.Value.ToDatabaseSign() : null,
+            value => string.IsNullOrWhiteSpace(value) ? null : value.ToTreeSign());
        
     }
 }
@@ -65,6 +69,10 @@ public class ArchTreeSchemaConfiguration : IEntityTypeConfiguration<ArchTreeSche
         modelBuilder.Property(e => e.Type).HasConversion(
             value => value.ToString(),
             value => (ObjectType)Enum.Parse(typeof(ObjectType), value, ignoreCase: true));
+
+        modelBuilder.Property(e => e.Sign).HasConversion(
+            sign => sign.HasValue ? sign.Value.ToDatabaseSign() : null,
+            value => string.IsNullOrWhiteSpace(value) ? null : value.ToTreeSign());
 
 		modelBuilder.HasOne(e => e.ParentNode)
 			.WithMany(e => e.Children)

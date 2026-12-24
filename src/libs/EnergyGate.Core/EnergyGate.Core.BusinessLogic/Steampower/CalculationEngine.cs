@@ -4,6 +4,15 @@ using EnergyGate.Common.Enums;
 using EnergyGate.Core.BusinessLogic.Contracts;
 using EnergyGate.Core.BusinessLogic.Services;
 
+internal static class CalculationRules
+{
+    public static double EffectiveCoefficient(double? coefficient) =>
+        coefficient.GetValueOrDefault() == 0 ? 1 : coefficient!.Value;
+
+    public static double Round(double value) =>
+        Math.Round(value, 0, MidpointRounding.AwayFromZero);
+}
+
 /// <summary>Рассчитывает производные значения узлов после загрузки показаний приборов.</summary>
 public static class CalculationEngine
 {
@@ -18,12 +27,12 @@ public static class CalculationEngine
         {
             if (!byId.TryGetValue(SteampowerWorkspaceMapper.GetCurrentPointId(node), out var source)) continue;
             node.Coefficient = source.Coefficient;
-            var coefficient = source.Coefficient.GetValueOrDefault() == 0 ? 1 : source.Coefficient!.Value;
+            var coefficient = CalculationRules.EffectiveCoefficient(source.Coefficient);
             node.Ap = source.Accounting ?? 0;
-            var value = Math.Round(source.Accounting.GetValueOrDefault() * coefficient * node.Koe.GetValueOrDefault(1), 0, MidpointRounding.AwayFromZero);
-            node.ApP ??= Math.Round(source.Accounting.GetValueOrDefault() * coefficient, 0, MidpointRounding.AwayFromZero);
-            node.ApPPlus = node.Sign == "+" ? value : null;
-            node.ApPMinus = node.Sign == "-" ? value : null;
+            var value = CalculationRules.Round(source.Accounting.GetValueOrDefault() * coefficient * node.Koe.GetValueOrDefault(1));
+            node.ApP ??= CalculationRules.Round(source.Accounting.GetValueOrDefault() * coefficient);
+            node.ApPPlus = node.SignValue == TreeSign.Plus ? value : null;
+            node.ApPMinus = node.SignValue == TreeSign.Minus ? value : null;
             node.BalP = null;
             node.Accounting = source.Accounting;
         }
@@ -33,7 +42,7 @@ public static class CalculationEngine
         {
             if (node.Type == ObjectType.Point) continue;
             var descendants = children.GetValueOrDefault(node.Id, [])
-                .Where(child => child.DocId == DocumentType.BalanceTemplate && child.Sign != "__")
+                .Where(child => child.DocId == DocumentType.BalanceTemplate && child.SignValue != TreeSign.Reference)
                 .ToList();
             node.ApP = null;
             node.ApPPlus = SumNullable(descendants.Select(child => child.ApPPlus));
@@ -51,8 +60,8 @@ public static class CalculationEngine
             if (node.Type == ObjectType.Point)
             {
                 if (!byId.TryGetValue(SteampowerWorkspaceMapper.GetCurrentPointId(node), out var source)) continue;
-                var coefficient = source.Coefficient.GetValueOrDefault() == 0 ? 1 : source.Coefficient!.Value;
-                node.Ap = Math.Round(source.Accounting.GetValueOrDefault() * coefficient, 0, MidpointRounding.AwayFromZero);
+                var coefficient = CalculationRules.EffectiveCoefficient(source.Coefficient);
+                node.Ap = CalculationRules.Round(source.Accounting.GetValueOrDefault() * coefficient);
                 node.ApP = node.Ap;
                 node.ReportValue = node.Ap;
             }
@@ -62,18 +71,18 @@ public static class CalculationEngine
             }
         }
 
-        foreach (var node in sppNodes.Where(item => item.Type == ObjectType.Point && !string.IsNullOrEmpty(item.Sign)))
+        foreach (var node in sppNodes.Where(item => item.Type == ObjectType.Point && item.SignValue != TreeSign.None))
         {
             var parentId = node.ParentId;
-            var value = (node.Sign == "-" ? -1 : 1) * node.ApP.GetValueOrDefault();
+            var value = (node.SignValue == TreeSign.Minus ? -1 : 1) * node.ApP.GetValueOrDefault();
             var coefficient = node.Koe.GetValueOrDefault(1);
             while (parentId != 0 && byId.TryGetValue(parentId, out var parent))
             {
-                value = Math.Round(coefficient * value, 0, MidpointRounding.AwayFromZero);
+                value = CalculationRules.Round(coefficient * value);
                 parent.ApP = parent.ApP.GetValueOrDefault() + value;
                 parent.ReportValue = parent.ApP;
-                if (string.IsNullOrEmpty(parent.Sign)) break;
-                value = parent.Sign == "-" ? -value : value;
+                if (parent.SignValue == TreeSign.None) break;
+                value = parent.SignValue == TreeSign.Minus ? -value : value;
                 coefficient = parent.Koe.GetValueOrDefault(1);
                 parentId = parent.ParentId;
             }
@@ -104,17 +113,17 @@ public static class CalculationEngine
                 : 0;
         }
 
-        foreach (var node in balanceTotals.Where(item => item.TypeId != 0 && !string.IsNullOrEmpty(item.Sign)))
+        foreach (var node in balanceTotals.Where(item => item.TypeId != 0 && item.SignValue != TreeSign.None))
         {
             var parentId = node.ParentId;
-            var value = (node.Sign == "-" ? -1 : 1) * node.TotalValue.GetValueOrDefault();
+            var value = (node.SignValue == TreeSign.Minus ? -1 : 1) * node.TotalValue.GetValueOrDefault();
             var coefficient = node.Koe.GetValueOrDefault(1);
             while (parentId != 0 && byId.TryGetValue(parentId, out var parent))
             {
-                value = Math.Round(coefficient * value, 0, MidpointRounding.AwayFromZero);
+                value = CalculationRules.Round(coefficient * value);
                 parent.TotalValue = parent.TotalValue.GetValueOrDefault() + value;
-                if (string.IsNullOrEmpty(parent.Sign)) break;
-                value = parent.Sign == "-" ? -value : value;
+                if (parent.SignValue == TreeSign.None) break;
+                value = parent.SignValue == TreeSign.Minus ? -value : value;
                 coefficient = parent.Koe.GetValueOrDefault(1);
                 parentId = parent.ParentId;
             }
@@ -156,7 +165,7 @@ public static class CalculationEngine
             node.SppDetailValue = ((node.Level == 1 && node.Type != ObjectType.Point) || node.Level > 1)
                 ? value
                 : null;
-            node.SppTotalValue = node.Level == 0 || node.Level == 1 && !string.IsNullOrEmpty(node.Sign)
+            node.SppTotalValue = node.Level == 0 || node.Level == 1 && node.SignValue != TreeSign.None
                 ? node.Type == ObjectType.Point ? value : value * node.Koe.GetValueOrDefault(1)
                 : null;
         }
@@ -170,7 +179,7 @@ public static class CalculationEngine
             node.SppDetailValue = ((node.Level == 1 && node.Type != ObjectType.Point) || node.Level > 1)
                 ? node.Type == ObjectType.Point ? node.Ap : value
                 : null;
-            node.SppTotalValue = node.Level == 0 || node.Level == 1 && !string.IsNullOrEmpty(node.Sign)
+            node.SppTotalValue = node.Level == 0 || node.Level == 1 && node.SignValue != TreeSign.None
                 ? node.Type == ObjectType.Point ? value : value * node.Koe.GetValueOrDefault(1)
                 : null;
         }

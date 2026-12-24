@@ -9,6 +9,54 @@ namespace EnergyGate.Clients.Common.Tests;
 public class ReportTreeExportTests
 {
     [TestMethod]
+    public void CalculationColors_AreAppliedToContentInExcelAndPdf()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"energygate-calculation-colors-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var columns = new[]
+            {
+                new ReportColumnDefinition("Содержание", 300),
+                new ReportColumnDefinition("ID/CA", 95),
+                new ReportColumnDefinition("Баланс", 100, "0")
+            };
+            var layout = new ReportLayout("unified-calculation", "Расчёт",
+                [new ReportSheetDefinition("Расчёт", columns)]);
+            ReportPreviewRow[] previews =
+            [
+                new(["Группа", "", "10"], "", true) { CompactTree = true, MatchCalculationColors = true },
+                new(["Точка", "261", "10"], "+", false, 1, IsPoint: true) { CompactTree = true, MatchCalculationColors = true }
+            ];
+            var document = new ReportDocument(layout.Id,
+                [new ReportSheetData([["Группа", "", 10], ["Точка", "261", 10]], previews)]);
+
+            Assert.AreEqual("#000000", previews[0].TreeCellColor(columns[0]));
+            Assert.AreEqual("#0574AF", previews[1].TreeCellColor(columns[0]));
+            Assert.AreEqual("#000000", previews[1].TreeCellColor(columns[1]));
+            Assert.AreEqual("#000000", previews[1].TreeCellColor(columns[2]));
+
+            var excelPath = Path.Combine(directory, "report.xlsx");
+            new ExcelExportService().Export(excelPath, layout, document);
+            using var workbook = new XLWorkbook(excelPath);
+            var sheet = workbook.Worksheet(1);
+            Assert.AreEqual(XLColor.FromHtml("#000000"), sheet.Cell(2, 1).Style.Font.FontColor);
+            Assert.AreEqual(XLColor.FromHtml("#0574AF"), sheet.Cell(3, 1).Style.Font.FontColor);
+            Assert.AreEqual(XLColor.FromHtml("#000000"), sheet.Cell(3, 2).Style.Font.FontColor);
+
+            var pdfPath = Path.Combine(directory, "report.pdf");
+            new PdfReportExportService().Export(pdfPath, layout, document);
+            Assert.IsTrue(new FileInfo(pdfPath).Length > 0);
+        }
+        finally
+        {
+            File.Delete(Path.Combine(directory, "report.xlsx"));
+            File.Delete(Path.Combine(directory, "report.pdf"));
+            Directory.Delete(directory);
+        }
+    }
+
+    [TestMethod]
     public void ExcelExport_AddsTreeArrowFolderAndSignPictures()
     {
         var path = Path.Combine(Path.GetTempPath(), $"energygate-tree-export-{Guid.NewGuid():N}.xlsx");

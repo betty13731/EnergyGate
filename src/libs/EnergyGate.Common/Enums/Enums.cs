@@ -2,6 +2,8 @@
 
 using System.Reflection;
 using System.ComponentModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 /// <summary>Тип узла расчётного дерева.</summary>
 public enum ObjectType
@@ -29,6 +31,48 @@ public enum DocumentType
     BalanceTotal = 400000
 }
 
+/// <summary>Расчётный смысл знака узла дерева.</summary>
+[JsonConverter(typeof(TreeSignJsonConverter))]
+public enum TreeSign
+{
+    [Description("")]
+    None,
+    [Description("+")]
+    Plus,
+    [Description("-")]
+    Minus,
+    [Description("__")]
+    Reference,
+    [Description("?")]
+    Other
+}
+
+/// <summary>Сериализует знак дерева стабильными JSON-токенами, принимая прежние коды.</summary>
+public sealed class TreeSignJsonConverter : JsonConverter<TreeSign>
+{
+    public override bool HandleNull => true;
+
+    public override TreeSign Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Null) return TreeSign.None;
+        if (reader.TokenType != JsonTokenType.String)
+            throw new JsonException("Знак дерева должен быть строковым enum-токеном.");
+
+        return reader.GetString().ToTreeSign();
+    }
+
+    public override void Write(Utf8JsonWriter writer, TreeSign value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value switch
+        {
+            TreeSign.None => "none",
+            TreeSign.Plus => "plus",
+            TreeSign.Minus => "minus",
+            TreeSign.Reference => "reference",
+            TreeSign.Other => "other",
+            _ => throw new JsonException($"Неизвестное значение знака дерева: {value}.")
+        });
+}
+
 /// <summary>Преобразует значения перечислений в локализованные подписи.</summary>
 public static class EnumExtensions
 {
@@ -36,6 +80,31 @@ public static class EnumExtensions
     public static string GetDescription(this Enum value) =>
         value.GetType().GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description
         ?? value.ToString();
+
+    /// <summary>Преобразует знаки БД и отображаемые символы в единый тип дерева.</summary>
+    public static TreeSign ToTreeSign(this string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "none" => TreeSign.None,
+        "+" or "in" or "plus" => TreeSign.Plus,
+        "-" or "out" => TreeSign.Minus,
+        "__" or "spr" or "reference" => TreeSign.Reference,
+        "minus" => TreeSign.Minus,
+        "other" => TreeSign.Other,
+        _ => TreeSign.Other
+    };
+
+    /// <summary>Возвращает знак в виде символа интерфейса.</summary>
+    public static string ToDisplaySign(this TreeSign sign) => sign.GetDescription();
+
+    /// <summary>Возвращает знак в виде существующего кода базы данных.</summary>
+    public static string? ToDatabaseSign(this TreeSign sign) => sign switch
+    {
+        TreeSign.Plus => "in",
+        TreeSign.Minus => "out",
+        TreeSign.Reference => "spr",
+        TreeSign.Other => "other",
+        _ => null
+    };
 }
 
 /// <summary>Reporting archive period persisted as m, d1 or d2.</summary>

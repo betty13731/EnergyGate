@@ -15,7 +15,7 @@ public class CalculationWorkflowViewModelTests
         viewModel.SelectedStructureChoice = CalculationStructureChoice.ArchivedTree;
 
         Assert.AreSame(options, viewModel.StructureOptions);
-        Assert.AreEqual(2, viewModel.StructureOptions.Count);
+        Assert.AreEqual(3, viewModel.StructureOptions.Count);
         Assert.AreEqual(CalculationStructureChoice.ArchivedTree, viewModel.SelectedStructureChoice);
     }
 
@@ -41,6 +41,43 @@ public class CalculationWorkflowViewModelTests
         Assert.AreEqual(1, vm.StructureOptions.Count);
         await vm.RunWhenReadyAsync().WaitAsync(TimeSpan.FromSeconds(2));
         Assert.AreEqual(CalculationStructureChoice.StoredArchive, opened);
+    }
+
+    [TestMethod]
+    public async Task CalculationWithoutArchiveRunsCurrentTree()
+    {
+        CalculationStructureChoice? selected = null;
+        var vm = new CalculationWorkflowViewModel("Расчёт", [], new(false, false, false),
+            true, session => { selected = session.StructureChoice; return Task.CompletedTask; },
+            new SynchronizationContext());
+
+        Assert.AreEqual(1, vm.StructureOptions.Count);
+        Assert.AreEqual(CalculationStructureChoice.CurrentTree, vm.StructureOptions[0].Choice);
+        Assert.AreEqual("Рассчитать и сохранить", vm.StartActionText);
+        await vm.RunWhenReadyAsync().WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.AreEqual(CalculationStructureChoice.CurrentTree, selected);
+    }
+
+    [TestMethod]
+    public async Task CalculationWithArchiveWaitsForSelectedAction()
+    {
+        CalculationStructureChoice? selected = null;
+        var vm = new CalculationWorkflowViewModel("Расчёт", [], new(true, false, false),
+            true, session => { selected = session.StructureChoice; return Task.CompletedTask; },
+            new SynchronizationContext());
+        var completion = vm.RunWhenReadyAsync();
+
+        Assert.IsFalse(vm.IsStarted);
+        Assert.AreEqual(3, vm.StructureOptions.Count);
+        Assert.AreEqual("Открыть сохранённый расчёт", vm.StructureOptions[0].Label);
+        Assert.AreEqual("Открыть сохранённый расчёт", vm.StartActionText);
+        vm.SelectedStructureChoice = CalculationStructureChoice.CurrentTree;
+        Assert.AreEqual("Рассчитать и сохранить", vm.StartActionText);
+        vm.StartCommand.Execute(null);
+        await completion.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.AreEqual(CalculationStructureChoice.CurrentTree, selected);
     }
 
     private static CalculationWorkflowViewModel CreateViewModel() => new(

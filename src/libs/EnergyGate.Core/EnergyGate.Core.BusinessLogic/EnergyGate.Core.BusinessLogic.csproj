@@ -11,6 +11,11 @@
 
   <ItemGroup>
     <Compile Remove="Steampower\Legacy\**\*.cs" />
+    <Compile Include="Steampower\Legacy\LegacyUnifiedCalculationEngine.cs"
+             Condition="'$(BuildSteampowerLegacyForTests)' == 'true'" />
+    <EmbeddedResource Include="Steampower\Legacy\UnifiedTree.csv"
+                      LogicalName="Steampower.UnifiedTree.csv"
+                      Condition="'$(BuildSteampowerLegacyForTests)' == 'true'" />
   </ItemGroup>
 
   <ItemGroup>

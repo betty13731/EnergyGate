@@ -127,23 +127,6 @@ public class SteampowerInputServiceTests
         public Task<IEnumerable<(int id, DateTime date)>> GetLastPowerDates(CancellationToken Cancel = default) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<PowerReadingDto>> GetPowerReadingsAsync(
-            IReadOnlyCollection<int> accPointIds,
-            DateTime fromInclusive,
-            DateTime toExclusive,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<EnergyReadingDto>> GetEnergyReadingsAsync(
-            IReadOnlyCollection<int> accPointIds,
-            DateTime fromInclusive,
-            DateTime toExclusive,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<EnergyReadingDto>> GetLatestEnergyReadingsBeforeAsync(
-            IReadOnlyCollection<int> accPointIds,
-            DateTime beforeExclusive,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
         public Task<CalculationReadings> LoadCalculationRunReadingsAsync(
             IReadOnlyCollection<int> powerPointIds,
             IReadOnlyCollection<int> energyPointIds,

@@ -1,4 +1,5 @@
 using EnergyGate.Common.Enums;
+using System.Text.Json.Serialization;
 
 namespace EnergyGate.Core.BusinessLogic.Contracts;
 
@@ -14,7 +15,28 @@ public class MeasurementNodeDto
     public string Caption { get; set; } = string.Empty;
     public ObjectType Type { get; init; }
     public string Address { get; set; } = string.Empty;
-    public string Sign { get; set; } = string.Empty;
+    private string sign = string.Empty;
+    private TreeSign signValue;
+    [JsonIgnore]
+    public string Sign
+    {
+        get => sign;
+        set
+        {
+            sign = value ?? string.Empty;
+            signValue = sign.ToTreeSign();
+        }
+    }
+    [JsonPropertyName("Sign")]
+    public TreeSign SignValue
+    {
+        get => signValue;
+        set
+        {
+            signValue = value;
+            sign = value.ToDisplaySign();
+        }
+    }
     public int TypeId { get; set; }
     public int TypeIdT { get; set; }
     public int DevOrder { get; set; }

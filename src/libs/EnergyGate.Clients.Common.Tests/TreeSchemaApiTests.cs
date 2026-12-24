@@ -54,9 +54,12 @@ public class TreeSchemaApiTests
         const DocumentType balance = DocumentType.BalanceTemplate;
         const DocumentType spp = DocumentType.SppTemplate;
         var direct = app.Services.GetRequiredService<ITreeSchemaCrudService>();
-        var first = await direct.CreateAsync(new() { DocId = balance, Name = "Баланс" });
-        var second = await gateway.TreeSchema.CreateAsync(new() { DocId = spp, Name = "СПП" });
+        var first = await direct.CreateAsync(new() { DocId = balance, Name = "Баланс", Sign = TreeSign.Plus });
+        var second = await gateway.TreeSchema.CreateAsync(new() { DocId = spp, Name = "СПП", Sign = TreeSign.Reference });
         Assert.AreNotEqual(first.Id, second.Id);
+        Assert.AreEqual(TreeSign.Plus, first.Sign);
+        Assert.AreEqual(TreeSign.Reference, second.Sign);
+        Assert.AreEqual(TreeSign.Plus, (await gateway.TreeSchema.GetByIdAsync(first.Id))?.Sign);
 
         var tree = gateway.TreeSchema;
         async Task Reject(HttpStatusCode status, Func<Task> action)
@@ -71,9 +74,11 @@ public class TreeSchemaApiTests
         Assert.AreEqual(2, (await tree.GetAllAsync()).Count);
         var child = await tree.CreateAsync(new()
         {
-            DocId = balance, ParentId = first.Id, Name = " Точка ", Type = ObjectType.Point, Koe = 1.25, Kod1C = "01"
+            DocId = balance, ParentId = first.Id, Name = " Точка ", Type = ObjectType.Point,
+            Sign = TreeSign.Minus, Koe = 1.25, Kod1C = "01"
         });
         Assert.AreEqual("Точка", (await tree.GetByIdAsync(child.Id))?.Name);
+        Assert.AreEqual(TreeSign.Minus, (await tree.GetByIdAsync(child.Id))?.Sign);
         Assert.AreEqual(1.25, (await tree.GetByDocumentAndIdAsync(balance, child.Id))?.Koe);
         Assert.IsNull(await tree.GetByDocumentAndIdAsync(spp, child.Id));
         Assert.AreEqual(2, (await tree.GetAllAsync(balance)).Count);
@@ -86,9 +91,16 @@ public class TreeSchemaApiTests
         }));
         Assert.AreEqual("Баланс", (await tree.GetByIdAsync(first.Id))?.Name);
 
-        var move = new UpdateTreeSchemaDto { Id = child.Id, DocId = balance, Name = "Перенос", Type = child.Type };
-        Assert.AreEqual("Перенос", (await tree.UpdateAsync(move))?.Name);
-        Assert.IsNull((await db.TreeSchema.SingleAsync(row => row.Id == child.Id)).Parent);
+        var move = new UpdateTreeSchemaDto
+        {
+            Id = child.Id, DocId = balance, Name = "Перенос", Type = child.Type, Sign = TreeSign.Reference
+        };
+        var moved = await tree.UpdateAsync(move);
+        Assert.AreEqual("Перенос", moved?.Name);
+        Assert.AreEqual(TreeSign.Reference, moved?.Sign);
+        var movedEntity = await db.TreeSchema.SingleAsync(row => row.Id == child.Id);
+        Assert.IsNull(movedEntity.Parent);
+        Assert.AreEqual(TreeSign.Reference, movedEntity.Sign);
         Assert.IsFalse(await tree.DeleteAsync(spp, child.Id));
         Assert.IsTrue(await tree.DeleteAsync(balance, child.Id));
         Assert.IsNull(await tree.GetByIdAsync(child.Id));

@@ -73,9 +73,24 @@ public class AvaloniaTemplateExportWorkflowTests
             var sheet = book.Worksheet(1);
             Assert.AreEqual(4, sheet.Cell(2, 1).Style.Alignment.Indent);
             Assert.AreEqual(4, sheet.Cell(3, 1).Style.Alignment.Indent);
-            Assert.AreEqual(XLColor.FromHtml("#4F4F4F"), sheet.Cell(2, 1).Style.Font.FontColor);
+            Assert.AreEqual(XLColor.FromHtml("#000000"), sheet.Cell(2, 1).Style.Font.FontColor);
             for (var column = 1; column <= 8; column++)
-                Assert.AreEqual(XLColor.FromHtml(column <= 3 ? "#0574AF" : "#000000"), sheet.Cell(3, column).Style.Font.FontColor);
+                Assert.AreEqual(XLColor.FromHtml(column == 1 ? "#0574AF" : "#000000"), sheet.Cell(3, column).Style.Font.FontColor);
+            var previewDocument = exporter.Document! with
+            {
+                Sheets = exporter.Document!.Sheets.Select(sheet => sheet with
+                {
+                    PreviewRows = sheet.PreviewRows?.Select(row => row with
+                    {
+                        IsExpanded = false,
+                        IconSign = string.Empty
+                    }).ToArray()
+                }).ToArray()
+            };
+            var preview = new ReportPreviewViewModel(exporter.Layout!, previewDocument, ReportProvider.Excel, path);
+            Assert.AreEqual("#000000", preview.Pages[0].Rows[0].Cells[0].TextColor);
+            Assert.AreEqual("#0574AF", preview.Pages[0].Rows[1].Cells[0].TextColor);
+            Assert.AreEqual("#000000", preview.Pages[0].Rows[1].Cells[1].TextColor);
             Assert.AreEqual(12d, sheet.Cell(3, 4).GetDouble());
             for (var column = 4; column <= 8; column++)
             {

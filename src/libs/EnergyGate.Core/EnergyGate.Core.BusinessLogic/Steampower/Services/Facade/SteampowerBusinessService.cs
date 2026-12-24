@@ -48,8 +48,10 @@ public class SteampowerBusinessService : ISteampowerBusinessService
         _periodPrecheckService.PrecheckPeriodAsync(period, cancellationToken);
 
     public Task<(IReadOnlyList<MeasurementNodeDto> Workspace, IReadOnlyList<MeasurementNodeDto> Templates)> LoadWorkspaceDataFromSnapshotAsync(
-        CalculationSnapshot snapshot, CancellationToken cancellationToken = default) =>
-        _workspaceService.LoadWorkspaceDataFromSnapshotAsync(snapshot, cancellationToken);
+        CalculationSnapshot snapshot,
+        CancellationToken cancellationToken = default,
+        bool applyConventionalCalculation = true) =>
+        _workspaceService.LoadWorkspaceDataFromSnapshotAsync(snapshot, cancellationToken, applyConventionalCalculation);
 
     public Task<CalculationAuditReport> AuditArchiveCalculationFromSnapshotAsync(
         CalculationSnapshot snapshot,

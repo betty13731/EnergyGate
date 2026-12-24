@@ -30,12 +30,14 @@ public class RunCalculationWorkflowRequest(
 public class SteampowerLoadPeriodRequest(
     ReportPeriod period,
     SteampowerPeriodPrecheckResult precheck,
-    bool publish)
+    bool publish,
+    bool unifiedCalculation = false)
     : AsyncRequestMessage<SteampowerLoadPeriodResult?>
 {
     public ReportPeriod Period { get; } = period;
     public SteampowerPeriodPrecheckResult Precheck { get; } = precheck;
     public bool Publish { get; } = publish;
+    public bool UnifiedCalculation { get; } = unifiedCalculation;
 }
 
 public class SteampowerPeriodPrecheckRequest(ReportPeriod period)

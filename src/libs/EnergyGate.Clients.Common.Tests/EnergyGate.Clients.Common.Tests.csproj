@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EnergyGate.WebApi\EnergyGate.WebApi.csproj" />
+    <ProjectReference Include="..\EnergyGate.Core\EnergyGate.Core.BusinessLogic\EnergyGate.Core.BusinessLogic.csproj"
+                      AdditionalProperties="BuildSteampowerLegacyForTests=true" />
     <ProjectReference Include="..\EnergyGate.Clients.Common\EnergyGate.Clients.Common.csproj" />
     <ProjectReference Include="..\..\apps\EnergyGate.Apps.Console\EnergyGate.Apps.Console.Client.csproj" />
     <ProjectReference Include="..\..\apps\Steampower.Avalonia\Steampower.Avalonia.csproj" />

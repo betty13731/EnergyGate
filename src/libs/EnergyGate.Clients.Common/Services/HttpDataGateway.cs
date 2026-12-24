@@ -33,10 +33,12 @@ public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPolling
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,
         bool publish,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false)
     {
         var query = $"?publish={publish.ToString().ToLowerInvariant()}";
         if (structureChoice.HasValue) query += $"&structureChoice={Uri.EscapeDataString(structureChoice.Value.ToString())}";
+        if (unifiedCalculation) query += "&unifiedCalculation=true";
         using var response = await SendAsync(HttpMethod.Post, $"api/steampower/operations{query}", cancellationToken, JsonContent.Create(period));
         if (response.StatusCode != HttpStatusCode.Accepted)
             throw new HttpRequestException("Сервер не подтвердил приём запроса расчёта.");
@@ -130,9 +132,10 @@ public partial class HttpDataGateway(HttpClient client) : IDataGateway, IPolling
         bool publish,
         CalculationStructureChoice structureChoice,
         Action<SteampowerCalculationProgress> reportProgress,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false) =>
         SteampowerCalculationWorkflowService.MonitorAsync(
-            this, period, publish, structureChoice, reportProgress, cancellationToken);
+            this, period, publish, structureChoice, reportProgress, cancellationToken, unifiedCalculation);
 
     public async Task<IReadOnlyList<DatabaseAvailabilityDto>> CheckDatabaseAvailabilityAsync(
         DatabaseAvailabilityScope scope, CancellationToken cancellationToken = default)

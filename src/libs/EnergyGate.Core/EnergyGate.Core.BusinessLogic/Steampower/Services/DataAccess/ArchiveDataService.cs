@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 using System.Data;
-using System.Linq.Expressions;
 
 namespace EnergyGate.Core.BusinessLogic.Services;
 
@@ -22,23 +21,6 @@ public class ArchiveSaveNotConfirmedException(Exception innerException) : Invali
 
 public class ArchiveDataService : IArchiveDataService
 {
-    private static readonly Expression<Func<TreeSchema, TreeSchemaDto>> TreeSchemaDtoProjection = item => new TreeSchemaDto
-    {
-        Id = item.Id,
-        Name = item.Name,
-        Type = item.Type,
-        Parent = item.Parent,
-        Sign = item.Sign,
-        TypeId = item.TypeId,
-        TypeIdT = item.TypeIdT,
-        DocId = item.DocId,
-        Koe = item.Koe,
-        Tag = item.Tag,
-        IsChart = item.IsChart,
-        Kod1C = item.Kod1C
-    };
-    private static readonly Func<TreeSchema, TreeSchemaDto> TreeSchemaDtoMapper = TreeSchemaDtoProjection.Compile();
-
     private readonly IDbContextFactory<ArchivesContext> contextFactory;
     private readonly ILogger<ArchiveDataService> logger;
 
@@ -133,10 +115,9 @@ public class ArchiveDataService : IArchiveDataService
         try
         {
             await using var context = await contextFactory.CreateDbContextAsync(token);
-            var query = context.TreeSchema.AsNoTracking().OrderBy(r => r.Parent).ThenBy(r => r.Id)
-                .Select(TreeSchemaDtoProjection);
+            var query = context.TreeSchema.AsNoTracking().OrderBy(r => r.Parent).ThenBy(r => r.Id);
             if (context.Database.GetDbConnection() is not MySqlConnector.MySqlConnection)
-                return await query.ToListAsync(token);
+                return (await query.ToListAsync(token)).Select(ToTreeSchemaDto).ToList();
 
             // Проверяем также изменения, сделанные другим клиентом или напрямую в MySQL.
             Task<string> VersionAsync() => context.Database.SqlQueryRaw<string>("""
@@ -149,7 +130,7 @@ public class ArchiveDataService : IArchiveDataService
             {
                 await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
                 var version = await VersionAsync();
-                var rows = await query.ToListAsync(token);
+                var rows = (await query.ToListAsync(token)).Select(ToTreeSchemaDto).ToList();
                 await transaction.CommitAsync(token);
                 schema = (version, rows);
                 return rows;
@@ -170,10 +151,10 @@ public class ArchiveDataService : IArchiveDataService
     public async Task<TreeSchemaDto?> GetTreeSchemaByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.TreeSchema.AsNoTracking()
+        var entity = await context.TreeSchema.AsNoTracking()
             .Where(item => item.Id == id)
-            .Select(TreeSchemaDtoProjection)
             .SingleOrDefaultAsync(cancellationToken);
+        return entity is null ? null : ToTreeSchemaDto(entity);
     }
 
     public async Task<TreeSchemaDto?> GetTreeSchemaByDocumentAndIdAsync(
@@ -182,10 +163,10 @@ public class ArchiveDataService : IArchiveDataService
         CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.TreeSchema.AsNoTracking()
+        var entity = await context.TreeSchema.AsNoTracking()
             .Where(item => item.Id == id && item.DocId == documentType)
-            .Select(TreeSchemaDtoProjection)
             .SingleOrDefaultAsync(cancellationToken);
+        return entity is null ? null : ToTreeSchemaDto(entity);
     }
 
     public async Task<IReadOnlyList<TreeSchemaDto>> GetTreeSchemaChildrenAsync(
@@ -194,11 +175,11 @@ public class ArchiveDataService : IArchiveDataService
         CancellationToken cancellationToken = default)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.TreeSchema.AsNoTracking()
+        var rows = await context.TreeSchema.AsNoTracking()
             .Where(item => item.DocId == documentType && item.Parent == (parentId == 0 ? (int?)null : parentId))
             .OrderBy(item => item.Id)
-            .Select(TreeSchemaDtoProjection)
             .ToListAsync(cancellationToken);
+        return rows.Select(ToTreeSchemaDto).ToList();
     }
 
     public async Task<TResult> ExecuteTreeSchemaTransactionAsync<TResult>(
@@ -478,7 +459,7 @@ public class ArchiveDataService : IArchiveDataService
         Name = row.Name,
         Type = row.Type,
         Parent = row.Parent,
-        Sign = row.Sign,
+        Sign = row.Sign == TreeSign.None ? null : row.Sign,
         TypeId = row.TypeId,
         TypeIdT = row.TypeIdT,
         DocId = row.DocId,
@@ -504,12 +485,14 @@ public class ArchiveDataService : IArchiveDataService
         public async Task<IReadOnlyList<TreeSchemaDto>> GetChildrenAsync(
             DocumentType documentType,
             int parentId,
-            CancellationToken cancellationToken = default) =>
-            await context.TreeSchema.AsNoTracking()
+            CancellationToken cancellationToken = default)
+        {
+            var rows = await context.TreeSchema.AsNoTracking()
                 .Where(item => item.DocId == documentType && item.Parent == (parentId == 0 ? (int?)null : parentId))
                 .OrderBy(item => item.Id)
-                .Select(TreeSchemaDtoProjection)
                 .ToListAsync(cancellationToken);
+            return rows.Select(ToTreeSchemaDto).ToList();
+        }
 
         public async Task<IReadOnlyDictionary<int, int?>> GetParentMapAsync(
             DocumentType documentType,
@@ -538,7 +521,7 @@ public class ArchiveDataService : IArchiveDataService
             entity.Parent = node.Parent;
             entity.Name = node.Name;
             entity.Type = node.Type;
-            entity.Sign = node.Sign;
+            entity.Sign = node.Sign == TreeSign.None ? null : node.Sign;
             entity.TypeId = node.TypeId;
             entity.TypeIdT = node.TypeIdT;
             entity.Koe = node.Koe;
@@ -574,5 +557,19 @@ public class ArchiveDataService : IArchiveDataService
         }
     }
 
-    private static TreeSchemaDto ToTreeSchemaDto(TreeSchema item) => TreeSchemaDtoMapper(item);
+    private static TreeSchemaDto ToTreeSchemaDto(TreeSchema item) => new()
+    {
+        Id = item.Id,
+        Name = item.Name,
+        Type = item.Type,
+        Parent = item.Parent,
+        Sign = item.Sign ?? TreeSign.None,
+        TypeId = item.TypeId,
+        TypeIdT = item.TypeIdT,
+        DocId = item.DocId,
+        Koe = item.Koe,
+        Tag = item.Tag,
+        IsChart = item.IsChart,
+        Kod1C = item.Kod1C
+    };
 }

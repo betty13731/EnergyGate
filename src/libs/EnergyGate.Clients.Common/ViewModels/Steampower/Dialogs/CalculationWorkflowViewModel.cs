@@ -28,6 +28,9 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     public IReadOnlyList<CalculationStructureOption> StructureOptions { get; }
     public CalculationStructureChoice StructureChoice => SelectedStructureChoice
         ?? throw new InvalidOperationException("Выберите структуру расчёта.");
+    public string StartActionText => StructureChoice == CalculationStructureChoice.StoredArchive
+        ? "Открыть сохранённый расчёт"
+        : "Рассчитать и сохранить";
     public CancellationToken CancellationToken { get; }
     public bool IsFrozenArchive { get; }
     public bool ShowStructureChoice => CanStart && StructureOptions.Count > 1;
@@ -47,6 +50,8 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
                 Finish();
                 return;
             }
+            else if (StructureOptions.Count == 1)
+                await StartAsync();
             await _workflowCompletion.Task;
         }
         finally { _cancellation.Dispose(); }
@@ -80,7 +85,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     [RelayCommand]
     private async Task StartAsync()
     {
-        if (!CanBegin || (_publish && IsFrozenArchive)) return;
+        if (!CanBegin || (_publish && IsFrozenArchive && StructureChoice != CalculationStructureChoice.StoredArchive)) return;
         IsStarted = true;
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(ShowStructureChoice));
@@ -119,6 +124,7 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     partial void OnSelectedStructureChoiceChanged(CalculationStructureChoice? value)
     {
         OnPropertyChanged(nameof(CanBegin));
+        OnPropertyChanged(nameof(StartActionText));
     }
 
     public void StartStage(string name)
@@ -202,14 +208,18 @@ public partial class CalculationWorkflowViewModel : DialogViewModelBase, ICalcul
     private IReadOnlyList<CalculationStructureOption> CreateStructureOptions(SteampowerPeriodPrecheckResult precheck)
     {
         if (!_publish || IsFrozenArchive)
-            return [new(CalculationStructureChoice.StoredArchive, CalculationStructureChoice.StoredArchive.GetDescription())];
-        var choices = new List<CalculationStructureChoice> { CalculationStructureChoice.CurrentTree };
-        if (precheck.CanUseArchivedStructures)
-            choices.Add(CalculationStructureChoice.ArchivedTree);
+            return [new(CalculationStructureChoice.StoredArchive, "Открыть сохранённый расчёт")];
+        if (!precheck.HasArchiveInDatabase)
+            return [new(CalculationStructureChoice.CurrentTree, CalculationStructureChoice.CurrentTree.GetDescription())];
 
-        return choices
-            .Select(choice => new CalculationStructureOption(choice, choice.GetDescription()))
-            .ToArray();
+        var choices = new List<CalculationStructureOption>
+        {
+            new(CalculationStructureChoice.StoredArchive, "Открыть сохранённый расчёт"),
+            new(CalculationStructureChoice.CurrentTree, CalculationStructureChoice.CurrentTree.GetDescription())
+        };
+        choices.Add(new(CalculationStructureChoice.ArchivedTree, CalculationStructureChoice.ArchivedTree.GetDescription()));
+
+        return choices;
     }
 }
 

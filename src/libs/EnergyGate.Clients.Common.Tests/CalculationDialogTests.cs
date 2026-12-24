@@ -23,7 +23,7 @@ public class CalculationDialogTests
     }
 
     [TestMethod]
-    public async Task MissingArchiveStartsOnlyWhenUserRequestsSave()
+    public async Task MissingArchiveStartsCurrentTreeWithoutSecondConfirmation()
     {
         var calls = 0;
         var vm = new CalculationWorkflowViewModel("Test", SteampowerCalculationWorkflowService.StageNames,
@@ -34,11 +34,9 @@ public class CalculationDialogTests
                 return Task.CompletedTask;
             }, new SynchronizationContext());
         var completion = vm.RunWhenReadyAsync();
-        Assert.IsTrue(vm.CanStart);
-        Assert.AreEqual(0, calls);
-        vm.StartCommand.Execute(null);
         await completion.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.AreEqual(1, calls);
+        Assert.IsTrue(vm.IsFinished);
     }
 
     [TestMethod]
@@ -56,7 +54,7 @@ public class CalculationDialogTests
             }, new SynchronizationContext());
         var completion = vm.RunWhenReadyAsync();
         Assert.IsFalse(vm.IsStarted);
-        Assert.AreEqual(2, vm.StructureOptions.Count);
+        Assert.AreEqual(3, vm.StructureOptions.Count);
         vm.SelectedStructureChoice = CalculationStructureChoice.ArchivedTree;
 
         vm.StartCommand.Execute(null);

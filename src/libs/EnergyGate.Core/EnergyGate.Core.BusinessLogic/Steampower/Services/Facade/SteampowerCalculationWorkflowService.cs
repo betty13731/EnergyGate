@@ -51,7 +51,8 @@ public class SteampowerCalculationWorkflowService(
         ReportPeriod period,
         CalculationStructureChoice? structureChoice,
         bool publish,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false)
     {
         ValidatePeriod(period);
         if (structureChoice.HasValue && !Enum.IsDefined(structureChoice.Value))
@@ -63,7 +64,7 @@ public class SteampowerCalculationWorkflowService(
         cancellationToken.ThrowIfCancellationRequested();
         RemoveExpiredOperations();
         var operation = new SteampowerCalculationOperation(
-            Guid.NewGuid(), period, structureChoice, publish, StageNames);
+            Guid.NewGuid(), period, structureChoice, publish, unifiedCalculation, StageNames);
         _operations[operation.Id] = operation;
         _ = Task.Run(() => ExecuteAsync(operation));
         return Task.FromResult(operation.Id);
@@ -82,8 +83,9 @@ public class SteampowerCalculationWorkflowService(
         bool publish,
         CalculationStructureChoice structureChoice,
         Action<SteampowerCalculationProgress> reportProgress,
-        CancellationToken cancellationToken = default) =>
-        MonitorAsync(this, period, publish, structureChoice, reportProgress, cancellationToken);
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false) =>
+        MonitorAsync(this, period, publish, structureChoice, reportProgress, cancellationToken, unifiedCalculation);
 
     public static async Task<SteampowerCalculationWorkflowResult?> MonitorAsync(
         ISteampowerCalculationWorkflowService operationService,
@@ -91,12 +93,14 @@ public class SteampowerCalculationWorkflowService(
         bool publish,
         CalculationStructureChoice structureChoice,
         Action<SteampowerCalculationProgress> reportProgress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool unifiedCalculation = false)
     {
         Guid? operationId = null;
         try
         {
-            operationId = await operationService.StartOperationAsync(period, structureChoice, publish, cancellationToken);
+            operationId = await operationService.StartOperationAsync(
+                period, structureChoice, publish, cancellationToken, unifiedCalculation);
             var reportedProgress = 0;
             while (true)
             {
@@ -170,9 +174,10 @@ public class SteampowerCalculationWorkflowService(
         if (!snapshot.ArchiveFound && structureChoice != CalculationStructureChoice.CurrentTree)
             throw new InvalidOperationException("Архива нет. Расчёт по архивной структуре недоступен.");
 
+        snapshot.UnifiedCalculation = operation.UnifiedCalculation;
         var audit = await businessService.AuditArchiveCalculationFromSnapshotAsync(snapshot, cancellationToken);
         if (audit.ArchiveFound)
-            audit = audit with { TemplateChanges = ArchiveComparisonService.CompareTemplates(snapshot.ArchivedWorkspace, snapshot.Templates) };
+            audit = audit with { TemplateChanges = ArchiveComparisonService.CompareTemplates(snapshot.ArchivedWorkspace, snapshot.Templates, operation.UnifiedCalculation) };
         operation.SetAudit(audit);
 
         var stateRows = (audit.PointStateChanges ?? []).Concat(audit.TemplateChanges);
@@ -189,13 +194,15 @@ public class SteampowerCalculationWorkflowService(
         operation.Report(SteampowerCalculationProgressKind.StageCompleted, "Показания загружены; расчёт использует снимок запуска.", 1);
 
         operation.Report(SteampowerCalculationProgressKind.StageStarted, "Расчёт и дневная расшифровка.", 2);
-        var workspaceTask = businessService.LoadWorkspaceDataFromSnapshotAsync(snapshot, cancellationToken);
+        var workspaceTask = businessService.LoadWorkspaceDataFromSnapshotAsync(
+            snapshot, cancellationToken, applyConventionalCalculation: !operation.UnifiedCalculation);
         var dailyTask = businessService.LoadDailyMeasurementsFromSnapshotAsync(snapshot, cancellationToken);
         await Task.WhenAll(workspaceTask, dailyTask);
         var (workspace, templates) = await workspaceTask;
         var daily = await dailyTask;
-        var unifiedInput = UnifiedCalculationWorkspace.FromWorkspace(workspace);
-        var unifiedWorkspace = UnifiedCalculationEngine.Calculate(unifiedInput);
+        IReadOnlyList<MeasurementNodeDto> unifiedWorkspace = operation.UnifiedCalculation
+            ? UnifiedCalculationEngine.Calculate(UnifiedCalculationWorkspace.FromUnifiedTree(workspace))
+            : [];
         operation.Report(SteampowerCalculationProgressKind.StageCompleted,
             $"Получено узлов: {workspace.Count}; дневных измерений: {daily.Count}.", 2);
 
@@ -209,10 +216,15 @@ public class SteampowerCalculationWorkflowService(
             operation.Report(SteampowerCalculationProgressKind.StageStarted, "Сохранение расчёта.", 3);
             if (workspace.Count == 0)
                 throw new InvalidOperationException("Нет строк расчёта для сохранения.");
+            if (operation.UnifiedCalculation && unifiedWorkspace.Count == 0)
+                throw new InvalidOperationException("Единый расчёт не сформирован: в структуре отсутствует корень «Дебаланс».");
 
             try
             {
-                dateF = await archiveService.SaveArchiveSnapshotAsync(workspace, period, cancellationToken);
+                var archiveRows = operation.UnifiedCalculation
+                    ? unifiedWorkspace.Concat(workspace.Where(IsPointSource)).ToArray()
+                    : workspace;
+                dateF = await archiveService.SaveArchiveSnapshotAsync(archiveRows, period, cancellationToken);
                 saved = true;
             }
             catch (ArchiveFrozenException ex)
@@ -245,6 +257,9 @@ public class SteampowerCalculationWorkflowService(
             UnifiedWorkspace = unifiedWorkspace
         };
     }
+
+    private static bool IsPointSource(MeasurementNodeDto node) =>
+        node.Type == ObjectType.Point && node.DocId is DocumentType.Points or DocumentType.None;
 
     private void RemoveExpiredOperations()
     {

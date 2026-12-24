@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:icons="clr-namespace:EnergyGate.Clients.Common.Assets;assembly=EnergyGate.Clients.Common"
+        xmlns:converters="clr-namespace:Steampower.Wpf.Converters"
         xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:behaviors="clr-namespace:Steampower.Wpf.Behaviors"
         xmlns:views="clr-namespace:Steampower.Wpf.Views"
@@ -9,6 +10,7 @@
         Title="Steampower | Учет энергоресурсов" Width="1500" Height="760" MinWidth="1100" MinHeight="560"
         Background="White" FontFamily="Arial" FontSize="14" Foreground="{StaticResource InkBrush}">
     <Window.Resources>
+        <converters:ArchiveProtectionConverter x:Key="ArchiveProtectionConverter" />
         <Style x:Key="SectionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="Height" Value="34" />
@@ -85,6 +87,17 @@
         <Border DockPanel.Dock="Top" Background="#F9FAFB" Padding="20,5">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Visibility="{Binding IsCalculationSectionSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Visibility="{Binding ShowArchiveProtection, Converter={StaticResource BooleanToVisibilityConverter}}" Command="{Binding ToggleArchiveProtectionCommand}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                            AutomationProperties.Name="{Binding ArchiveProtectionAction}"
+                            ToolTip="{Binding ArchiveProtectionAction}">
+                        <Viewbox>
+                            <Path Data="{Binding IsArchiveFrozen, Converter={StaticResource ArchiveProtectionConverter}}"
+                                  Stroke="{Binding IsArchiveFrozen, Converter={StaticResource ArchiveProtectionConverter}, ConverterParameter=Stroke}"
+                                  StrokeThickness="1.6" />
+                        </Viewbox>
+                    </Button>
                     <TextBlock Text="Дата отчёта" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <DatePicker DisplayDateEnd="{Binding MaxReportDate, Mode=OneWay}"
                                 SelectedDate="{Binding SelectedDate}" Width="140" Margin="0,0,16,0" />
@@ -94,11 +107,7 @@
                         <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.SecondDecade}">Вторая декада</ComboBoxItem>
                             <ComboBoxItem Tag="{x:Static enums:ArchivePeriod.Monthly}">Месяц</ComboBoxItem>
                         </ComboBox>
-                    <Button Style="{StaticResource IconButtonStyle}" ToolTip="Открыть архив" AutomationProperties.Name="Открыть архив"
-                            Command="{Binding RefreshCommand}">
-                        <Viewbox><Path Data="{DynamicResource LoadIcon}" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" /></Viewbox>
-                    </Button>
-                    <Button Content="Рассчитать и сохранить" Padding="8,2" Margin="4,0,0,0"
+                    <Button Content="{Binding PeriodActionText}" Padding="8,2" Margin="4,0,0,0"
                             Command="{Binding CalculateAndSaveCommand}" />
                 </StackPanel>
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Обновить порты" AutomationProperties.Name="Обновить порты"
@@ -114,24 +123,6 @@
                     <Button Style="{StaticResource IconButtonStyle}" ToolTip="Экспорт/Печать PDF/Excel" AutomationProperties.Name="Экспорт/Печать PDF/Excel"
                             Command="{Binding ExportSelectedTabCommand}">
                         <Viewbox><Path Data="{DynamicResource ExcelIcon}" Stroke="#217346" StrokeThickness="1.5" /></Viewbox>
-                    </Button>
-                    <Button Padding="4,0" Height="34" Background="Transparent" BorderThickness="0"
-                            Visibility="{Binding ShowArchiveProtection, Converter={StaticResource BooleanToVisibilityConverter}}" Command="{Binding ToggleArchiveProtectionCommand}"
-                            AutomationProperties.Name="{Binding ArchiveProtectionAction}"
-                            ToolTip="Запретить пересчёт и замену сохранённого архива">
-                        <CheckBox IsChecked="{Binding IsArchiveFrozen, Mode=OneWay}" Focusable="False"
-                                  IsHitTestVisible="False" Content="Защита от изменений">
-                            <CheckBox.Style>
-                                <Style TargetType="CheckBox">
-                                    <Style.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter Property="Foreground" Value="#A15C00" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </CheckBox.Style>
-                        </CheckBox>
                     </Button>
                 </StackPanel>
             </DockPanel>

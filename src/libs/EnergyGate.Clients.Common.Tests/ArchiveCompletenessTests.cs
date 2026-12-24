@@ -21,13 +21,16 @@ namespace EnergyGate.Clients.Common.Tests;
 public class ArchiveCompletenessTests
 {
     [TestMethod]
-    [DataRow(false, "empty", false)]
-    [DataRow(true, "empty", true)]
-    [DataRow(true, "gap", false)]
-    [DataRow(false, "start", true)]
-    [DataRow(true, "gap", true)]
-    [DataRow(false, "complete", true)]
-    public async Task NewArchive_OnlyExplicitPublicationWritesEvenWithGaps(bool http, string scenario, bool publish)
+    [DataRow(false, "empty", false, false)]
+    [DataRow(true, "empty", true, false)]
+    [DataRow(true, "gap", false, false)]
+    [DataRow(false, "start", true, false)]
+    [DataRow(true, "gap", true, false)]
+    [DataRow(false, "complete", true, false)]
+    [DataRow(false, "complete", false, true)]
+    [DataRow(true, "complete", false, true)]
+    public async Task NewArchive_OnlyExplicitPublicationWritesEvenWithGaps(
+        bool http, string scenario, bool publish, bool unifiedCalculation)
     {
         var start = new DateTime(2026, 11, 1);
         var period = new ReportPeriod(start.AddDays(9), ArchivePeriod.FirstDecade);
@@ -64,7 +67,7 @@ public class ArchiveCompletenessTests
         if (http && !publish)
         {
             using var response = await client.PostAsJsonAsync(
-                "api/steampower/operations?replaceArchive=true&structureChoice=CurrentTree", period, timeout.Token);
+                "api/steampower/operations?publish=false&structureChoice=CurrentTree", period, timeout.Token);
             Assert.AreEqual(HttpStatusCode.Accepted, response.StatusCode);
             var id = (await response.Content.ReadFromJsonAsync<Dictionary<string, Guid>>(timeout.Token))!["operationId"];
             SteampowerCalculationWorkflowResult? status;
@@ -73,7 +76,8 @@ public class ArchiveCompletenessTests
                 await Task.Delay(20, timeout.Token);
                 status = await service.GetOperationStatusAsync(id, timeout.Token);
             } while (status?.OperationState == "Running");
-            Assert.AreEqual("Succeeded", status?.OperationState);
+            Assert.IsNotNull(status);
+            Assert.AreEqual("Succeeded", status.OperationState);
             Assert.IsFalse(status.SaveNewArchive);
             using var confirm = await client.PostAsync($"api/steampower/operations/{id}/confirmation?accepted=true", null, timeout.Token);
             Assert.AreEqual(HttpStatusCode.NotFound, confirm.StatusCode);
@@ -81,14 +85,15 @@ public class ArchiveCompletenessTests
         }
 
         var previousLoads = points.RunLoads;
-        var result = await service.RunAsync(period, publish, CalculationStructureChoice.CurrentTree, progress.Add, timeout.Token);
+        var result = await service.RunAsync(
+            period, publish, CalculationStructureChoice.CurrentTree, progress.Add, timeout.Token, unifiedCalculation);
         Assert.AreEqual(previousLoads + 1, points.RunLoads);
         Assert.IsNotNull(result);
         Assert.IsNotEmpty(result.Workspace);
         var hasUnifiedRoot = result.Workspace.Any(node => node.DocId == DocumentType.BalanceTotal
             && node.ParentId == 0 && node.Type == ObjectType.Object
             && node.Name.Contains("Дебаланс", StringComparison.OrdinalIgnoreCase));
-        Assert.AreEqual(hasUnifiedRoot, result.UnifiedWorkspace.Count > 0);
+        Assert.AreEqual(unifiedCalculation && hasUnifiedRoot, result.UnifiedWorkspace.Count > 0);
         Assert.AreEqual(publish, result.HasArchive);
         Assert.AreEqual(publish, result.SaveNewArchive);
         Assert.AreEqual(publish, result.DateF.HasValue);
